@@ -109,7 +109,7 @@ export default function SettingsScreen() {
         showToast({ message: 'Wardrobe backup generated!', type: 'success' });
       }
     } catch (err: any) {
-      Alert.alert('Export Error', err?.message || 'Could not export wardrobe backup.');
+      showToast({ message: `Export failed: ${err?.message || 'could not export wardrobe backup.'}`, type: 'warning' });
     } finally {
       setIsExporting(false);
     }
@@ -133,10 +133,10 @@ export default function SettingsScreen() {
               type: 'success',
             });
           } else {
-            Alert.alert('Restore Failed', res.error || 'Invalid backup file structure.');
+            showToast({ message: `Restore failed: ${res.error || 'invalid backup file.'}`, type: 'warning' });
           }
         } catch (err: any) {
-          Alert.alert('File Read Error', err?.message || 'Could not read backup file.');
+          showToast({ message: `Couldn't read that file: ${err?.message || 'unknown error'}`, type: 'warning' });
         } finally {
           setIsRestoring(false);
         }

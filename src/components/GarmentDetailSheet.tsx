@@ -10,7 +10,6 @@ import {
   Image,
   TextInput,
   ScrollView,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Easing,
@@ -37,6 +36,7 @@ import { useWardrobe } from '../context/WardrobeContext';
 import PressableScale from './PressableScale';
 import StatusBadge from './StatusBadge';
 import { useRewearPrompt } from './RewearPromptModal';
+import ConfirmDialog from './ConfirmDialog';
 import {
   CategoryIcon,
   LocationIcon,
@@ -119,6 +119,8 @@ export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: P
   const [editingNotes, setEditingNotes] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [showSaveBtn, setShowSaveBtn] = useState(false);
+  // Which unsaved-changes prompt is open (in-app dialog, since Alert.alert is a no-op on web)
+  const [confirmKind, setConfirmKind] = useState<null | 'close' | 'editFull'>(null);
 
   // Auto-pop save button animation
   const savePopAnim = useRef(new Animated.Value(0)).current;
@@ -174,6 +176,7 @@ export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: P
       setEditingNotes(false);
       setSavedSuccess(false);
       setShowSaveBtn(false);
+      setConfirmKind(null);
       savePopAnim.setValue(0);
 
       // Reset to off-screen bottom before gliding up
@@ -232,10 +235,11 @@ export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: P
     setEditingNotes(false);
   };
 
-  const handleSaveAll = (shouldClose = true) => {
+  /** Saves drafts; returns the patch that was applied (empty when nothing changed). */
+  const handleSaveAll = (shouldClose = true): Partial<ClothingItem> => {
     if (!activeItem || !hasChanges) {
       if (shouldClose) animateClose();
-      return;
+      return {};
     }
 
     const patch: Partial<ClothingItem> = {};
@@ -299,47 +303,79 @@ export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: P
         animateClose();
       }, 60);
     }
+    return patch;
+  };
+
+  // Slide the sheet back up after an aborted swipe-down
+  const snapSheetBack = () => {
+    Animated.parallel([
+      Animated.timing(translateY, {
+        toValue: 0,
+        duration: 150,
+        easing: Easing.bezier(0.23, 1, 0.32, 1),
+        useNativeDriver: true,
+      }),
+      Animated.timing(backdropOpacity, {
+        toValue: 1,
+        duration: 130,
+        useNativeDriver: true,
+      }),
+    ]).start();
   };
 
   const handleAttemptClose = () => {
     if (isClosing.current) return;
     if (hasChanges) {
-      Alert.alert(
-        'Unsaved Changes',
-        'You have unsaved changes to this clothing item. Would you like to save them before exiting?',
-        [
-          {
-            text: 'Discard & Exit',
-            style: 'destructive',
-            onPress: () => {
-              handleResetDrafts();
-              animateClose();
-            },
-          },
-          {
-            text: 'Keep Editing',
-            style: 'cancel',
-            onPress: () => {
-              Animated.timing(translateY, {
-                toValue: 0,
-                duration: 150,
-                easing: Easing.bezier(0.23, 1, 0.32, 1),
-                useNativeDriver: true,
-              }).start();
-            },
-          },
-          {
-            text: 'Save & Exit',
-            onPress: () => {
-              handleSaveAll(true);
-            },
-          },
-        ],
-      );
+      snapSheetBack();
+      setConfirmKind('close');
     } else {
       animateClose();
     }
   };
+
+  // The PanResponder below is created once, so it must call the *latest*
+  // handleAttemptClose (otherwise it sees hasChanges from the first render and
+  // swipe-down would silently discard edits).
+  const attemptCloseRef = useRef(handleAttemptClose);
+  attemptCloseRef.current = handleAttemptClose;
+
+  const handleEditFull = () => {
+    if (!activeItem || !onEdit) return;
+    if (hasChanges) {
+      setConfirmKind('editFull');
+    } else {
+      animateClose(() => onEdit(activeItem));
+    }
+  };
+
+  const confirmActions = (() => {
+    if (!activeItem) return [];
+    if (confirmKind === 'close') {
+      return [
+        { label: 'Save & Close', variant: 'primary' as const, onPress: () => { setConfirmKind(null); handleSaveAll(true); } },
+        { label: 'Discard Changes', variant: 'destructive' as const, onPress: () => { setConfirmKind(null); handleResetDrafts(); animateClose(); } },
+        { label: 'Keep Editing', onPress: () => setConfirmKind(null) },
+      ];
+    }
+    if (confirmKind === 'editFull' && onEdit) {
+      return [
+        {
+          label: 'Save & Edit Full',
+          variant: 'primary' as const,
+          onPress: () => {
+            setConfirmKind(null);
+            const patch = handleSaveAll(false);
+            // Pass the item exactly as saved (incl. wear count / last worn) to the full editor
+            const saved = { ...activeItem, ...patch };
+            animateClose(() => onEdit(saved));
+          },
+        },
+        { label: 'Discard & Edit Full', variant: 'destructive' as const, onPress: () => { setConfirmKind(null); handleResetDrafts(); animateClose(() => onEdit(activeItem)); } },
+        { label: 'Cancel', onPress: () => setConfirmKind(null) },
+      ];
+    }
+    return [];
+  })();
 
   const handleDuplicate = () => {
     if (!activeItem) return;
@@ -382,7 +418,7 @@ export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: P
       },
       onPanResponderRelease: (_, gestureState) => {
         if (gestureState.dy > 90 || gestureState.vy > 0.5) {
-          handleAttemptClose();
+          attemptCloseRef.current();
         } else {
           Animated.parallel([
             Animated.timing(translateY, {
@@ -759,45 +795,7 @@ export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: P
               {onEdit && (
                 <PressableScale
                   scaleTo={0.96}
-                  onPress={() => {
-                    if (hasChanges) {
-                      Alert.alert(
-                        'Unsaved Changes',
-                        'You have unsaved edits. Save them before editing other details?',
-                        [
-                          {
-                            text: 'Discard & Edit Full',
-                            style: 'destructive',
-                            onPress: () => {
-                              handleResetDrafts();
-                              animateClose(() => {
-                                onEdit(activeItem);
-                              });
-                            },
-                          },
-                          { text: 'Cancel', style: 'cancel' },
-                          {
-                            text: 'Save & Edit Full',
-                            onPress: () => {
-                              handleSaveAll(false);
-                              animateClose(() => {
-                                onEdit({
-                                  ...activeItem,
-                                  status: draftStatus,
-                                  location: draftLocation,
-                                  notes: notesText.trim(),
-                                });
-                              });
-                            },
-                          },
-                        ],
-                      );
-                    } else {
-                      animateClose(() => {
-                        onEdit(activeItem);
-                      });
-                    }
-                  }}
+                  onPress={handleEditFull}
                   style={styles.actionBtnEdit}
                 >
                   <Edit3 size={15} color={Colors.textPrimary} />
@@ -826,6 +824,17 @@ export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: P
           </ScrollView>
         </Animated.View>
         {rewearModal}
+        <ConfirmDialog
+          visible={confirmKind !== null}
+          title="Unsaved changes"
+          message={
+            confirmKind === 'editFull'
+              ? 'Save your edits to this piece before opening the full editor?'
+              : `You changed ${changeCount === 1 ? 'one thing' : `${changeCount} things`} on ${activeItem.name}. Save before closing?`
+          }
+          actions={confirmActions}
+          onDismiss={() => setConfirmKind(null)}
+        />
       </KeyboardAvoidingView>
     </Modal>
   );
