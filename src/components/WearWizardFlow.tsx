@@ -526,30 +526,30 @@ export default function WearWizardFlow({
       return;
     }
 
-    // Safety net: any worn piece that slipped in without a confirmation
-    // (Surprise Me, an outfit loaded from the Lookbook, ...) is checked here.
-    const unconfirmedWorn = recapEntries
-      .map((e) => e.item)
-      .filter((it) => it.status === 'worn' && !confirmedWornIds.has(it.id));
+    // Safety net for pieces that slipped in without a check (Surprise Me, an
+    // outfit loaded from the Lookbook, ...): anything in the laundry or at
+    // another place asks first, then any worn piece not yet confirmed.
+    const pieces = recapEntries.map((e) => e.item);
+    const unconfirmedWorn = pieces.filter(
+      (it) => it.status === 'worn' && !confirmedWornIds.has(it.id),
+    );
 
-    if (unconfirmedWorn.length > 0) {
-      requestWear({
-        items: unconfirmedWorn,
-        onConfirm: () => {
+    requestWear({
+      items: pieces,
+      confirmedWornIds,
+      onConfirm: () => {
+        if (unconfirmedWorn.length > 0) {
           setConfirmedWornIds((prev) => {
             const next = new Set(prev);
             unconfirmedWorn.forEach((it) => next.add(it.id));
             return next;
           });
-          logOutfit(itemIds);
-        },
-        // Those pieces went to laundry: drop them so the user can review the rest / swap in clean ones
-        onSentToLaundry: dropPieces,
-      });
-      return;
-    }
-
-    logOutfit(itemIds);
+        }
+        logOutfit(itemIds);
+      },
+      // Those pieces went to laundry: drop them so the user can review the rest / swap in clean ones
+      onSentToLaundry: dropPieces,
+    });
   };
 
   const logOutfit = (itemIds: string[]) => {

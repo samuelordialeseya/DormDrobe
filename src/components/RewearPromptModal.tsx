@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import {
   ClothingItem,
+  Location,
   getWornCount,
   formatStatusLabel,
   formatTimes,
@@ -24,8 +25,14 @@ import { CategoryIcon, AlertTriangle } from './AppIcons';
 
 interface PromptProps {
   visible: boolean;
-  /** The already-worn pieces the user is about to wear again */
+  /**
+   * 'worn'        → the already-worn pieces the user is about to wear again
+   * 'unavailable' → pieces that are in the laundry or at another place
+   */
+  mode?: 'worn' | 'unavailable';
   items: ClothingItem[];
+  /** For 'unavailable' mode: why each piece can't be worn right now */
+  reasonFor?: (item: ClothingItem) => string;
   onConfirm: () => void;
   onSendToLaundry: () => void;
   onCancel: () => void;
@@ -37,7 +44,9 @@ interface PromptProps {
  */
 export function RewearPromptModal({
   visible,
+  mode = 'worn',
   items,
+  reasonFor,
   onConfirm,
   onSendToLaundry,
   onCancel,
@@ -45,17 +54,30 @@ export function RewearPromptModal({
   const isSingle = items.length === 1;
   const single = isSingle ? items[0] : null;
   const singleCount = single ? getWornCount(single) : 0;
+  const isUnavailable = mode === 'unavailable';
 
-  const title = single
+  const title = isUnavailable
+    ? single
+      ? `${single.name} isn't here`
+      : `${items.length} pieces aren't available`
+    : single
     ? `Worn ${formatTimes(singleCount)} already`
     : `${items.length} pieces already worn`;
 
-  const body = single
+  const body = isUnavailable
+    ? single
+      ? `It's ${reasonFor?.(single).toLowerCase() ?? 'not available'} right now. Wear it anyway?`
+      : 'Some pieces in this outfit are in the laundry or at another place. Wear the outfit anyway?'
+    : single
     ? `${single.name} has been worn ${formatTimes(singleCount)} since its last wash. Are you sure you want to wear it again?`
     : 'These pieces have been worn since their last wash. Are you sure you want to wear them again?';
 
-  const confirmLabel = single ? 'Yes, wear it again' : 'Yes, wear them again';
-  const confirmSub = single ? `Becomes Worn · ${singleCount + 1}x` : null;
+  const confirmLabel = isUnavailable
+    ? 'Wear anyway'
+    : single
+    ? 'Yes, wear it again'
+    : 'Yes, wear them again';
+  const confirmSub = !isUnavailable && single ? `Becomes Worn · ${singleCount + 1}x` : null;
   const laundryLabel = single ? 'Send to laundry instead' : 'Send worn pieces to laundry';
 
   return (
@@ -96,8 +118,12 @@ export function RewearPromptModal({
                 <Text style={styles.rowName} numberOfLines={1}>
                   {it.name}
                 </Text>
-                <View style={styles.countPill}>
-                  <Text style={styles.countPillText}>{formatStatusLabel('worn', getWornCount(it))}</Text>
+                <View style={[styles.countPill, isUnavailable && styles.reasonPill]}>
+                  <Text style={[styles.countPillText, isUnavailable && styles.reasonPillText]}>
+                    {isUnavailable
+                      ? reasonFor?.(it) ?? 'Unavailable'
+                      : formatStatusLabel('worn', getWornCount(it))}
+                  </Text>
                 </View>
               </View>
             ))}
@@ -110,11 +136,13 @@ export function RewearPromptModal({
             </View>
           </PressableScale>
 
-          <PressableScale onPress={onSendToLaundry} scaleTo={0.97} style={styles.fullWidth}>
-            <View style={styles.secondaryBtn}>
-              <Text style={styles.secondaryText}>{laundryLabel}</Text>
-            </View>
-          </PressableScale>
+          {!isUnavailable && (
+            <PressableScale onPress={onSendToLaundry} scaleTo={0.97} style={styles.fullWidth}>
+              <View style={styles.secondaryBtn}>
+                <Text style={styles.secondaryText}>{laundryLabel}</Text>
+              </View>
+            </PressableScale>
+          )}
 
           <PressableScale onPress={onCancel} scaleTo={0.96} style={styles.cancelWrap}>
             <Text style={styles.cancelText}>Cancel</Text>
@@ -134,46 +162,90 @@ interface RewearRequest {
   onSentToLaundry?: (ids: string[]) => void;
   /** Called when the user backs out. */
   onCancel?: () => void;
+  /** Worn pieces the user already confirmed earlier (skip the re-wear question for them). */
+  confirmedWornIds?: Set<string>;
 }
 
 /**
  * Shared re-wear confirmation for every place a piece can be worn
  * (Guided Fit, Fit Gen, Lookbook, Closet card, detail sheet).
  *
- * - All pieces clean → `onConfirm` runs straight away, no prompt.
- * - Any piece already Worn → prompt first.
+ * - Any piece in the laundry, misplaced, or at another place → "isn't available" prompt first.
+ * - Any piece already Worn → re-wear prompt.
+ * - Otherwise `onConfirm` runs straight away, no prompt.
  *
  * Render `rewearModal` once in the calling component.
  */
 export function useRewearPrompt() {
-  const { batchSetStatusByIds } = useWardrobe();
+  const { batchSetStatusByIds, currentLocation, getLocationLabel } = useWardrobe();
   const [pending, setPending] = useState<RewearRequest | null>(null);
+  const [mode, setMode] = useState<'worn' | 'unavailable'>('worn');
   // Keep the last request around so the fade-out doesn't flash an empty dialog
   const [shown, setShown] = useState<ClothingItem[]>([]);
 
-  const requestWear = useCallback((req: RewearRequest) => {
-    const worn = req.items.filter((it) => it.status === 'worn');
+  // A piece is wearable "here" if it is at the current place or in the bag the user carries.
+  const unavailableReason = useCallback(
+    (it: ClothingItem): string | null => {
+      if (it.status === 'in_laundry' || it.status === 'drying') return 'In Laundry';
+      if (it.status === 'misplaced') return 'Misplaced';
+      if (it.location !== currentLocation && it.location !== 'in_transit_bag') {
+        return `At ${getLocationLabel(it.location as Location)}`;
+      }
+      return null;
+    },
+    [currentLocation, getLocationLabel],
+  );
+
+  const wornNeedingConfirm = (req: RewearRequest) =>
+    uniqueById(req.items).filter(
+      (it) => it.status === 'worn' && !req.confirmedWornIds?.has(it.id),
+    );
+
+  // Second step: the re-wear question (or run straight away)
+  const continueToWornCheck = useCallback((req: RewearRequest) => {
+    const worn = wornNeedingConfirm(req);
     if (worn.length === 0) {
+      setPending(null);
       req.onConfirm();
       return;
     }
+    setMode('worn');
     setShown(worn);
     setPending(req);
   }, []);
+
+  const requestWear = useCallback(
+    (req: RewearRequest) => {
+      const unavailable = uniqueById(req.items).filter((it) => unavailableReason(it) !== null);
+      if (unavailable.length > 0) {
+        setMode('unavailable');
+        setShown(unavailable);
+        setPending(req);
+        return;
+      }
+      continueToWornCheck(req);
+    },
+    [unavailableReason, continueToWornCheck],
+  );
 
   const close = useCallback(() => setPending(null), []);
 
   const handleConfirm = useCallback(() => {
     const req = pending;
+    if (!req) return;
+    if (mode === 'unavailable') {
+      continueToWornCheck(req);
+      return;
+    }
     setPending(null);
-    req?.onConfirm();
-  }, [pending]);
+    req.onConfirm();
+  }, [pending, mode, continueToWornCheck]);
 
   const handleLaundry = useCallback(() => {
     const req = pending;
     setPending(null);
     if (!req) return;
-    const wornIds = req.items.filter((it) => it.status === 'worn').map((it) => it.id);
+    const wornIds = wornNeedingConfirm(req).map((it) => it.id);
     batchSetStatusByIds(
       wornIds,
       'in_laundry',
@@ -193,7 +265,9 @@ export function useRewearPrompt() {
   const rewearModal = (
     <RewearPromptModal
       visible={!!pending}
+      mode={mode}
       items={shown}
+      reasonFor={(it) => unavailableReason(it) ?? 'Unavailable'}
       onConfirm={handleConfirm}
       onSendToLaundry={handleLaundry}
       onCancel={handleCancel}
@@ -201,6 +275,11 @@ export function useRewearPrompt() {
   );
 
   return { requestWear, rewearModal };
+}
+
+function uniqueById(list: ClothingItem[]): ClothingItem[] {
+  const seen = new Set<string>();
+  return list.filter((it) => (seen.has(it.id) ? false : (seen.add(it.id), true)));
 }
 
 const styles = StyleSheet.create({
@@ -301,6 +380,12 @@ const styles = StyleSheet.create({
     color: Colors.statusWorn,
     fontSize: 11,
     fontWeight: '700',
+  },
+  reasonPill: {
+    backgroundColor: 'rgba(2, 132, 199, 0.10)',
+  },
+  reasonPillText: {
+    color: Colors.statusLaundry,
   },
   fullWidth: {
     alignSelf: 'stretch',
