@@ -1,9 +1,9 @@
 import React, { useEffect } from 'react';
-import { View, StyleSheet, Platform } from 'react-native';
+import { View, StyleSheet, Platform, ActivityIndicator, Text } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { WardrobeProvider } from './src/context/WardrobeContext';
+import { WardrobeProvider, useWardrobe } from './src/context/WardrobeContext';
 import TabNavigator from './src/navigation/TabNavigator';
 import DeviceFrame from './src/components/DeviceFrame';
 import { Colors } from './src/theme/theme';
@@ -20,6 +20,24 @@ const AppTheme = {
     border: 'transparent',
   },
 };
+
+/**
+ * Holds the whole app on a loading screen until saved wardrobe data has been read.
+ * Without this, an action taken during load (e.g. adding an item) could write a
+ * near-empty list over the real wardrobe in storage.
+ */
+function LoadingGate({ children }: { children: React.ReactNode }) {
+  const { loading } = useWardrobe();
+  if (loading) {
+    return (
+      <View style={styles.loading} accessibilityRole="progressbar" accessibilityLabel="Loading your closet">
+        <ActivityIndicator size="large" color={Colors.textSecondary} />
+        <Text style={styles.loadingText}>Loading your closet…</Text>
+      </View>
+    );
+  }
+  return <>{children}</>;
+}
 
 export default function App() {
   useEffect(() => {
@@ -74,10 +92,12 @@ export default function App() {
       <DeviceFrame>
         <WardrobeProvider>
           <View style={styles.root}>
-            <NavigationContainer theme={AppTheme}>
-              <StatusBar style="dark" />
-              <TabNavigator />
-            </NavigationContainer>
+            <StatusBar style="dark" />
+            <LoadingGate>
+              <NavigationContainer theme={AppTheme}>
+                <TabNavigator />
+              </NavigationContainer>
+            </LoadingGate>
           </View>
         </WardrobeProvider>
       </DeviceFrame>
@@ -89,5 +109,15 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: Colors.bgBase,
+  },
+  loading: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+  },
+  loadingText: {
+    fontSize: 14,
+    color: Colors.textSecondary,
   },
 });
