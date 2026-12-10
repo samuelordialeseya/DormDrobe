@@ -9,6 +9,7 @@ import {
   NativeScrollEvent,
   useWindowDimensions,
   LayoutChangeEvent,
+  Platform,
 } from 'react-native';
 import {
   Category,
@@ -76,13 +77,35 @@ export default function OutfitSwiperRow({
     }
   }, [selectedIndex, ITEM_WIDTH]);
 
-  const handleScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const offsetX = e.nativeEvent.contentOffset.x;
-    const newIndex = Math.round(offsetX / ITEM_WIDTH);
-    if (newIndex >= 0 && newIndex < items.length && newIndex !== selectedIndex) {
+  const settleAt = (offsetX: number) => {
+    const newIndex = Math.max(0, Math.min(items.length - 1, Math.round(offsetX / ITEM_WIDTH)));
+    if (newIndex !== selectedIndex) {
       onSelectIndex(newIndex);
+    } else if (Platform.OS === 'web' && Math.abs(offsetX - newIndex * ITEM_WIDTH) > 1) {
+      // Small drag that didn't change the item: re-center it (no native snapping on web)
+      listRef.current?.scrollToOffset({ offset: newIndex * ITEM_WIDTH, animated: true });
     }
   };
+
+  const handleScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    settleAt(e.nativeEvent.contentOffset.x);
+  };
+
+  // react-native-web never fires onMomentumScrollEnd, so a manual swipe would
+  // move the pictures without changing the selected item. Detect "scroll
+  // stopped" with a short debounce instead.
+  const webScrollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (webScrollTimer.current) clearTimeout(webScrollTimer.current);
+  }, []);
+  const handleScroll =
+    Platform.OS === 'web'
+      ? (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+          const offsetX = e.nativeEvent.contentOffset.x;
+          if (webScrollTimer.current) clearTimeout(webScrollTimer.current);
+          webScrollTimer.current = setTimeout(() => settleAt(offsetX), 140);
+        }
+      : undefined;
 
   if (items.length === 0) {
     return (
@@ -137,11 +160,17 @@ export default function OutfitSwiperRow({
         data={items}
         keyExtractor={(item) => item.id}
         horizontal
+        // The row centers its children (alignItems: 'center'), which lets a horizontal
+        // list grow to its full content width on web. Then nothing can scroll and the
+        // pictures stop following the selected item. Pin it to the row's width.
+        style={styles.carousel}
         showsHorizontalScrollIndicator={false}
         snapToInterval={ITEM_WIDTH}
         decelerationRate="fast"
         bounces={true}
         onMomentumScrollEnd={handleScrollEnd}
+        onScroll={handleScroll}
+        scrollEventThrottle={32}
         contentContainerStyle={{
           paddingHorizontal: SPACER_PADDING,
           alignItems: 'center',
@@ -280,6 +309,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginVertical: 2,
+  },
+  carousel: {
+    width: '100%',
+    alignSelf: 'stretch',
+    flexGrow: 0,
   },
   activeStageFrame: {
     position: 'absolute',
