@@ -12,7 +12,6 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { isSupabaseConfigured } from '../config/supabase';
 import { useWardrobe } from '../context/WardrobeContext';
 import { Colors, Radii, Spacing, Typography } from '../theme/theme';
 import FadeSlideIn from '../components/FadeSlideIn';
@@ -206,7 +205,7 @@ export default function SettingsScreen() {
                   <View style={styles.statusRow}>
                     <View style={[styles.statusDot, { backgroundColor: Colors.statusClean }]} />
                     <Text style={[styles.statusText, { color: Colors.statusClean }]}>
-                      {isSupabaseConfigured ? 'Local-First + Optional Cloud' : 'Zero-Knowledge (Tarsi Model)'}
+                      Zero-Knowledge (Tarsi Model)
                     </Text>
                   </View>
                 </View>

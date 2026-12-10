@@ -18,7 +18,6 @@
   <img src="https://img.shields.io/badge/React%20Native-0.88-61DAFB?logo=react&logoColor=white" alt="React Native" />
   <img src="https://img.shields.io/badge/Expo-SDK%2058-000020?logo=expo&logoColor=white" alt="Expo" />
   <img src="https://img.shields.io/badge/TypeScript-6.0-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
-  <img src="https://img.shields.io/badge/Supabase-PostgreSQL-3ECF8E?logo=supabase&logoColor=white" alt="Supabase" />
   <img src="https://img.shields.io/badge/AsyncStorage-Offline%20First-446B54?logo=sqlite&logoColor=white" alt="Offline First" />
   <img src="https://img.shields.io/badge/React%20Navigation-v7-6B46C1?logo=reactnavigation&logoColor=white" alt="React Navigation" />
 </p>
@@ -45,7 +44,7 @@ DormDrobe's core mechanism: the barrier to wardrobe tracking is effortless (1-ta
 - **Commuter Luggage & 1-Tap Unpack:** Dedicated "In-Transit Bag" buffer with 1-tap arrival unpacking that auto-transfers transit garments to the current dormitory or home closet.
 - **Tactile Botanical Lifecycle:** 5-state condition triage (`Clean`, `Worn`, `In Laundry`, `Drying`, `Misplaced`) with undoable batch actions.
 - **Interactive Fit Studio & Live Lookbook:** Kinetic slot-machine style dice generator, multi-row outfit sliders, wear frequency logs, and real-time location/status validation.
-- **Offline-First Resilience with Cloud Sync:** Operates 100% offline via AsyncStorage with optional cloud backup and real-time multi-device sync via Supabase PostgreSQL.
+- **100% On-Device & Private:** Operates fully offline via AsyncStorage / IndexedDB. Nothing is uploaded; move between phones with a JSON backup file.
 
 ---
 
@@ -65,7 +64,7 @@ DormDrobe's core mechanism: the barrier to wardrobe tracking is effortless (1-ta
   - `/home` — Location switch, transit-bag banner (1-tap unpack), tappable Clean / Laundry / Bag counters, quick actions
   - `/closet` — Three zones (**Clean & Ready**, **Worn & Laundry**, **In Bag**), 1-tap Wear / To Laundry / Mark Clean on every card, and the **Pack Bag** checklist session
   - `/fitgen` — Multi-row Fit Studio, Dice outfit generator, Lookbook bookmarks, and Wear Log history
-  - `/settings` — Profile, Supabase cloud sync status, custom campus locations, local storage reset
+  - `/settings` — On-device privacy status, JSON backup & restore, custom campus locations, local storage reset
   - `/add` — Garment capture with camera/picker, color swatches, uniform flags, and local/AI background removal
 
 ---
@@ -114,10 +113,10 @@ DormDrobe's core mechanism: the barrier to wardrobe tracking is effortless (1-ta
 - **Sonner-Style Undo Toasts:** Floating interactive toast with instant "Undo" capability for accidental clicks
 - **Batch Washing:** Send all dirty dorm clothes to laundry in a single batch tap
 
-### Offline-First Architecture & Supabase Sync
+### Local-Only Architecture
 
 - **Zero-Latency Offline Mode:** Full local persistence via `@react-native-async-storage/async-storage`
-- **Optional Supabase Cloud Backup:** PostgreSQL database sync for multi-device access and cloud backups
+- **JSON Backup & Restore:** Export your whole wardrobe to a file and restore it on any device — no server involved
 - **Pre-Seeded Wardrobe:** 18 pre-configured realistic student garments across Batangas and Calamba for instant testing
 
 ---
@@ -176,8 +175,6 @@ dormdrobe/
 │   │   ├── SonnerToast.tsx       # Floating interactive undo notification toast
 │   │   ├── DeviceFrame.tsx       # Responsive mobile frame for web browser preview
 │   │   └── UnpackPromptModal.tsx # Smart Unpack sheet (+ shared useUnpackFlow hook)
-│   ├── config/
-│   │   └── supabase.ts           # Supabase client initialization & auth setup
 │   ├── context/
 │   │   └── WardrobeContext.tsx   # Unified wardrobe state machine & persistence engine
 │   ├── navigation/
@@ -187,7 +184,7 @@ dormdrobe/
 │   │   ├── ClosetScreen.tsx      # 3-zone closet, laundry actions, bag tab & Pack Bag session
 │   │   ├── FitGeneratorScreen.tsx# Fit Studio, dice mixer, Lookbook, and Wear Log
 │   │   ├── AddItemScreen.tsx     # Photo capture, swatch picker, and garment cataloging
-│   │   └── SettingsScreen.tsx    # User profile, location preferences, Supabase sync
+│   │   └── SettingsScreen.tsx    # Privacy status, backup/restore, location names
 │   ├── theme/
 │   │   └── theme.ts              # Warm Atelier Minimalist design tokens & typography
 │   ├── types/
@@ -198,7 +195,6 @@ dormdrobe/
 │       └── storage.ts            # AsyncStorage serialization & migration wrappers
 ├── App.tsx                       # Root component, providers, and safe-area wrapper
 ├── app.json                      # Expo application manifest
-├── supabase_schema.sql           # PostgreSQL schema, RLS policies, and Realtime triggers
 └── package.json                  # Dependencies and execution scripts
 ```
 
@@ -210,48 +206,10 @@ dormdrobe/
 | **Language** | TypeScript 6.0 |
 | **State & Engine** | React Context + Custom Reducer State Machine |
 | **Local Storage** | `@react-native-async-storage/async-storage` (Offline-First) |
-| **Cloud Backend** | Supabase (PostgreSQL 15, Row-Level Security, Realtime) |
+| **Cloud Backend** | None — fully on-device by design |
 | **Navigation** | `@react-navigation/bottom-tabs` & `@react-navigation/native` v7 |
 | **Media & Photos** | `expo-image-picker`, Canvas-based Background Removal |
 | **Icons & Design** | `react-native-svg`, Custom SVG Icon Registry, Warm Atelier Tokens |
-
-### Supabase Database Schema
-
-```sql
--- 1. Clothing Items
-/clothing_items
-  ├── id (text, primary key)
-  ├── name (text)
-  ├── category (text check: tops, bottoms, underwear, footwear, outerwear, accessories)
-  ├── color (text)
-  ├── brand (text)
-  ├── location (text check: calamba_home, batangas_dorm, in_transit_bag)
-  ├── status (text check: clean, worn, in_laundry, drying, misplaced)
-  ├── image_url (text)
-  ├── is_uniform_white_tee (boolean)
-  ├── last_worn_at (timestamptz)
-  ├── notes (text)
-  └── created_at (timestamptz)
-
--- 2. Lookbook Saved Outfits
-/saved_outfits
-  ├── id (text, primary key)
-  ├── name (text)
-  ├── top_id (text references clothing_items)
-  ├── bottom_id (text references clothing_items)
-  ├── shoes_id (text references clothing_items)
-  ├── accessories_id (text references clothing_items)
-  ├── tags (text[])
-  └── created_at (timestamptz)
-
--- 3. Wear History Ledgers
-/wear_history
-  ├── id (text, primary key)
-  ├── outfit_name (text)
-  ├── item_ids (text[])
-  ├── location (text check: calamba_home, batangas_dorm, in_transit_bag)
-  └── worn_at (timestamptz)
-```
 
 ---
 
@@ -272,26 +230,9 @@ cd DormDrobe
 npm install
 ```
 
-### Setup Environment Variables (Optional)
+### No Configuration Needed
 
-DormDrobe runs out of the box in **100% Local-First / Zero-Knowledge mode** using AsyncStorage. To optionally sync your wardrobe to Supabase:
-
-1. Copy `.env.example` to `.env`:
-   ```bash
-   cp .env.example .env
-   ```
-2. Populate your Supabase project credentials:
-   ```env
-   EXPO_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-   EXPO_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
-   ```
-
-### Setup Supabase Database (Optional)
-
-1. Open your [Supabase Dashboard](https://supabase.com/dashboard).
-2. Navigate to the **SQL Editor**.
-3. Copy the contents of [`supabase_schema.sql`](supabase_schema.sql) and click **Run**.
-4. Row Level Security (RLS) policies and Realtime tables will be provisioned automatically.
+DormDrobe runs out of the box in **100% Local-First / Zero-Knowledge mode**. There are no API keys, accounts, or servers — all data stays on the device.
 
 ### Pre-Seeded Student Wardrobe
 
@@ -343,7 +284,7 @@ flowchart TD
     H --> I[Commute: Batangas Dorm → Calamba Home]
     I --> J[Arrival Banner: Tap Unpack Transit Bag]
     J --> K[All pieces auto-assigned to Calamba Home Closet]
-    K --> L[AsyncStorage + Supabase Cloud Auto-Sync]
+    K --> L[Saved instantly to on-device storage]
 ```
 
 1. **Morning Routine:** The student opens `/fitgen` (Fit Studio) to roll or customize their outfit for the day.
@@ -353,7 +294,7 @@ flowchart TD
 5. **Friday Commute:** Tap **Pack Bag** (Home or Closet) to open the checklist session, tick what you're bringing (or tap **3-Day Weekend**), then **Put N items in Transit Bag**.
 6. **Transit:** All packed garments reside safely in the `in_transit_bag` buffer, visible in **Closet → In Bag**.
 7. **Arrival & Unpack:** Switch to where you arrived and tap **Unpack**. If the bag holds worn / laundry pieces you choose **Mark all clean**, **Send dirty ones to laundry**, or **Keep as they are**; an all-clean bag unpacks in a single tap.
-8. **Cloud Sync:** State changes persist immediately to AsyncStorage and sync to Supabase in the background when connected.
+8. **Saved On-Device:** Every change persists immediately to on-device storage. Nothing leaves the phone.
 
 ---
 
@@ -371,7 +312,6 @@ flowchart TD
 | Botanical laundry cycle | Yes | Yes | — | Yes | — |
 | Interactive undo toast | Yes | Yes | Yes | Yes | Yes |
 | Offline persistence | Yes | Yes | Yes | Yes | Yes |
-| Supabase cloud sync | Yes | Yes | Yes | Yes | Yes |
 
 ---
 
@@ -398,7 +338,7 @@ flowchart TD
 ### 4. Production-Grade Offline-First Architecture
 
 - Operates with zero cloud dependency out of the box via robust AsyncStorage serialization.
-- Opt-in Supabase PostgreSQL backend with Row Level Security (RLS) and real-time multi-device updates.
+- No backend at all: privacy by architecture, with JSON export/restore for moving devices.
 - Optimistic updates backed by Sonner-style undo toasts ensure the interface never hangs.
 
 ---
@@ -438,7 +378,6 @@ npx expo export
 | `GarmentDetailSheet.tsx` | Spring bottom sheet with 1-tap condition cycle and location transfers |
 | `LiquidGlassTabBar.tsx` | Frosted liquid-glass bottom navigation bar with tactile feedback |
 | `WardrobeContext.tsx` | Unified state machine, optimistic updates, and persistence engine |
-| `supabase.ts` | Supabase client configuration, table listeners, and sync hooks |
 
 ---
 

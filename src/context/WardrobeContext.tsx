@@ -23,7 +23,6 @@ import {
   isIntimatesItem,
 } from '../types/wardrobe';
 import { MOCK_CLOTHING } from '../utils/mockData';
-import { supabase, isSupabaseConfigured } from '../config/supabase';
 import { AppStorage } from '../utils/storage';
 import SonnerToast, { ToastConfig } from '../components/SonnerToast';
 
@@ -34,43 +33,6 @@ const LOCATION_NAMES_KEY = '@dormdrobe/location_names';
 const OUTFITS_KEY = '@dormdrobe/saved_outfits';
 const WEAR_LOGS_KEY = '@dormdrobe/wear_history';
 
-
-// ─── Supabase Snake <-> Camel mapping helpers ────────────────────────
-function toDbItem(it: ClothingItem) {
-  return {
-    id: it.id,
-    name: it.name,
-    category: it.category,
-    color: it.color,
-    brand: it.brand,
-    location: it.location,
-    status: it.status,
-    wear_count: it.wearCount ?? 0,
-    image_url: it.imageUrl,
-    is_uniform_white_tee: it.isUniformWhiteTee,
-    last_worn_at: it.lastWornAt,
-    notes: it.notes,
-    created_at: it.createdAt,
-  };
-}
-
-function fromDbItem(db: any): ClothingItem {
-  return {
-    id: db.id,
-    name: db.name,
-    category: db.category,
-    color: db.color,
-    brand: db.brand ?? null,
-    location: db.location,
-    status: db.status,
-    wearCount: typeof db.wear_count === 'number' ? db.wear_count : undefined,
-    imageUrl: db.image_url ?? null,
-    isUniformWhiteTee: !!db.is_uniform_white_tee,
-    lastWornAt: db.last_worn_at ?? null,
-    notes: db.notes ?? '',
-    createdAt: db.created_at ?? new Date().toISOString(),
-  };
-}
 
 // ─── Legacy status normalization ─────────────────────────────────────
 // The UI now uses a 3-step lifecycle (Clean → Worn → In Laundry). Any stored
@@ -257,7 +219,7 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  // ── Load from Supabase (or fallback to AsyncStorage / mock) ───────
+  // ── Load from on-device storage (or seed with sample data) ────────
   useEffect(() => {
     (async () => {
       try {
@@ -342,57 +304,6 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
           }
         }
 
-        if (isSupabaseConfigured) {
-          const { data, error } = await supabase
-            .from('clothing_items')
-            .select('*')
-            .order('created_at', { ascending: false });
-
-          if (!error && data && data.length > 0) {
-            const parsed = data.map(fromDbItem);
-            let hasBackfill = false;
-            const enriched = parsed.map((item) => {
-              if (isIntimatesItem(item) && item.imageUrl) {
-                hasBackfill = true;
-                return { ...item, imageUrl: null };
-              }
-              const mockMatch = MOCK_CLOTHING.find(
-                (m) => m.id === item.id || m.name.toLowerCase() === item.name.toLowerCase()
-              );
-              if (mockMatch?.imageUrl && (!item.imageUrl || item.imageUrl.includes('unsplash.com'))) {
-                hasBackfill = true;
-                return { ...item, imageUrl: mockMatch.imageUrl };
-              }
-              return item;
-            });
-
-            const { items: normalized, changed: hadDrying } = normalizeLegacyStatuses(enriched);
-            if (hadDrying) {
-              supabase
-                .from('clothing_items')
-                .update({ status: 'in_laundry' })
-                .eq('status', 'drying')
-                .then(() => {});
-            }
-
-            setItems(normalized);
-            await persist(normalized);
-            if (hasBackfill) {
-              enriched.forEach((item) => {
-                if (item.imageUrl) {
-                  supabase
-                    .from('clothing_items')
-                    .update({ image_url: item.imageUrl })
-                    .eq('id', item.id)
-                    .then(() => {});
-                }
-              });
-            }
-            setLoading(false);
-            return;
-          }
-        }
-
         // Local storage / first launch
         const stored = await AppStorage.getItem(STORAGE_KEY);
         if (stored) {
@@ -422,14 +333,6 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
         } else {
           setItems(MOCK_CLOTHING);
           await persist(MOCK_CLOTHING);
-
-          // Seed Supabase if newly connected and empty
-          if (isSupabaseConfigured) {
-            supabase
-              .from('clothing_items')
-              .insert(MOCK_CLOTHING.map(toDbItem))
-              .then(() => console.log('[DormDrobe] Seeded Supabase with initial wardrobe'));
-          }
         }
       } catch (err) {
         console.warn('[DormDrobe] Load error, using mock data:', err);
@@ -449,14 +352,6 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
         return next;
       });
 
-      if (isSupabaseConfigured) {
-        supabase
-          .from('clothing_items')
-          .insert(toDbItem(item))
-          .then(({ error }) => {
-            if (error) console.warn('[DormDrobe] Supabase insert error:', error.message);
-          });
-      }
     },
     [persist],
   );
@@ -470,14 +365,6 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
         return next;
       });
 
-      if (isSupabaseConfigured) {
-        supabase
-          .from('clothing_items')
-          .insert(newItems.map(toDbItem))
-          .then(({ error }) => {
-            if (error) console.warn('[DormDrobe] Supabase batch insert error:', error.message);
-          });
-      }
 
       showToast({
         message: `Added ${newItems.length} items to wardrobe`,
@@ -491,13 +378,6 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
               persist(next);
               return next;
             });
-            if (isSupabaseConfigured) {
-              supabase
-                .from('clothing_items')
-                .delete()
-                .in('id', Array.from(addedIds))
-                .then(() => {});
-            }
           },
         },
       });
@@ -533,12 +413,6 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
         return next;
       });
 
-      if (isSupabaseConfigured) {
-        supabase
-          .from('clothing_items')
-          .insert(toDbItem(duplicate))
-          .then(() => {});
-      }
 
       showToast({
         message: `Duplicated as "${newName}"`,
@@ -551,13 +425,6 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
               persist(next);
               return next;
             });
-            if (isSupabaseConfigured) {
-              supabase
-                .from('clothing_items')
-                .delete()
-                .eq('id', duplicate.id)
-                .then(() => {});
-            }
           },
         },
       });
@@ -575,28 +442,6 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
         return next;
       });
 
-      if (isSupabaseConfigured) {
-        const dbPatch: any = {};
-        if (patch.name !== undefined) dbPatch.name = patch.name;
-        if (patch.category !== undefined) dbPatch.category = patch.category;
-        if (patch.color !== undefined) dbPatch.color = patch.color;
-        if (patch.brand !== undefined) dbPatch.brand = patch.brand;
-        if (patch.location !== undefined) dbPatch.location = patch.location;
-        if (patch.status !== undefined) dbPatch.status = patch.status;
-        if (patch.wearCount !== undefined) dbPatch.wear_count = patch.wearCount;
-        if (patch.imageUrl !== undefined) dbPatch.image_url = patch.imageUrl;
-        if (patch.isUniformWhiteTee !== undefined) dbPatch.is_uniform_white_tee = patch.isUniformWhiteTee;
-        if (patch.lastWornAt !== undefined) dbPatch.last_worn_at = patch.lastWornAt;
-        if (patch.notes !== undefined) dbPatch.notes = patch.notes;
-
-        supabase
-          .from('clothing_items')
-          .update(dbPatch)
-          .eq('id', id)
-          .then(({ error }) => {
-            if (error) console.warn('[DormDrobe] Supabase update error:', error.message);
-          });
-      }
     },
     [persist],
   );
@@ -623,15 +468,6 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
         return next;
       });
 
-      if (isSupabaseConfigured) {
-        supabase
-          .from('clothing_items')
-          .delete()
-          .eq('id', id)
-          .then(({ error }) => {
-            if (error) console.warn('[DormDrobe] Supabase delete error:', error.message);
-          });
-      }
     },
     [persist, persistOutfits],
   );
@@ -648,20 +484,11 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
         return next;
       });
 
-      if (isSupabaseConfigured) {
-        supabase
-          .from('clothing_items')
-          .update({ location: to })
-          .in('id', ids)
-          .then(({ error }) => {
-            if (error) console.warn('[DormDrobe] Supabase batch move error:', error.message);
-          });
-      }
     },
     [persist],
   );
 
-  // Writes an explicit status + wearCount per item (state + storage + Supabase). No toast.
+  // Writes an explicit status + wearCount per item (state + storage). No toast.
   // Used for Undo so every item gets back its *own* previous status and wear count.
   const writeStatusAndWear = useCallback(
     (entries: { id: string; status: Status; wearCount: number }[]) => {
@@ -676,29 +503,11 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
         return next;
       });
 
-      if (isSupabaseConfigured) {
-        const groups = new Map<string, { status: Status; wearCount: number; ids: string[] }>();
-        entries.forEach((e) => {
-          const key = `${e.status}:${e.wearCount}`;
-          const g = groups.get(key) ?? { status: e.status, wearCount: e.wearCount, ids: [] };
-          g.ids.push(e.id);
-          groups.set(key, g);
-        });
-        groups.forEach((g) => {
-          supabase
-            .from('clothing_items')
-            .update({ status: g.status, wear_count: g.wearCount })
-            .in('id', g.ids)
-            .then(({ error }) => {
-              if (error) console.warn('[DormDrobe] Supabase status/wear error:', error.message);
-            });
-        });
-      }
     },
     [persist],
   );
 
-  // Applies one status to a set of ids (state + storage + Supabase). No toast.
+  // Applies one status to a set of ids (state + storage). No toast.
   // Wear count follows the lifecycle: Clean → 0, Worn → at least 1, Laundry → unchanged.
   const applyStatusToIds = useCallback(
     (ids: string[], newStatus: Status) => {
@@ -719,15 +528,6 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
         return next;
       });
 
-      if (isSupabaseConfigured) {
-        supabase
-          .from('clothing_items')
-          .update(newStatus === 'clean' ? { status: newStatus, wear_count: 0 } : { status: newStatus })
-          .in('id', ids)
-          .then(({ error }) => {
-            if (error) console.warn('[DormDrobe] Supabase batch status error:', error.message);
-          });
-      }
     },
     [persist],
   );
@@ -856,7 +656,7 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
   );
 
   // ── Unpack Transit Bag (with optional status update for dirty pieces) ──
-  // Writes a location + status per item (state, storage and Supabase).
+  // Writes a location + status per item (state and storage).
   // `wearCount` is optional: when omitted it is reset to 0 for Clean pieces and left alone otherwise.
   const writeLocationAndStatus = useCallback(
     (entries: { id: string; location: Location; status: Status; wearCount?: number }[]) => {
@@ -876,41 +676,6 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
         return next;
       });
 
-      if (isSupabaseConfigured) {
-        const byLocation = new Map<Location, string[]>();
-        const byStatus = new Map<string, { status: Status; wearCount: number | null; ids: string[] }>();
-        entries.forEach((e) => {
-          byLocation.set(e.location, [...(byLocation.get(e.location) ?? []), e.id]);
-          // Only write wear_count to the DB when it is known (explicit, or reset by Clean).
-          const wear = e.wearCount ?? (e.status === 'clean' ? 0 : null);
-          const key = `${e.status}:${wear}`;
-          const g = byStatus.get(key) ?? { status: e.status, wearCount: wear, ids: [] };
-          g.ids.push(e.id);
-          byStatus.set(key, g);
-        });
-        byLocation.forEach((ids, location) => {
-          supabase
-            .from('clothing_items')
-            .update({ location })
-            .in('id', ids)
-            .then(({ error }) => {
-              if (error) console.warn('[DormDrobe] Supabase unpack error:', error.message);
-            });
-        });
-        byStatus.forEach((g) => {
-          supabase
-            .from('clothing_items')
-            .update(
-              g.wearCount === null
-                ? { status: g.status }
-                : { status: g.status, wear_count: g.wearCount },
-            )
-            .in('id', g.ids)
-            .then(({ error }) => {
-              if (error) console.warn('[DormDrobe] Supabase unpack status error:', error.message);
-            });
-        });
-      }
     },
     [persist],
   );
@@ -1045,20 +810,6 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
         });
       }
 
-      if (isSupabaseConfigured) {
-        // Group by new wear count so each distinct count is one request
-        const byWear = new Map<number, string[]>();
-        nextWearById.forEach((count, id) => {
-          byWear.set(count, [...(byWear.get(count) ?? []), id]);
-        });
-        byWear.forEach((ids, count) => {
-          supabase
-            .from('clothing_items')
-            .update({ status: 'worn', wear_count: count, last_worn_at: nowIso })
-            .in('id', ids)
-            .then(() => {});
-        });
-      }
 
       // Add wear log entry
       const logEntry: WearLogEntry = {
