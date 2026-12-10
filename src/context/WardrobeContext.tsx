@@ -34,6 +34,15 @@ const OUTFITS_KEY = '@dormdrobe/saved_outfits';
 const WEAR_LOGS_KEY = '@dormdrobe/wear_history';
 
 
+// ─── Undo helper ─────────────────────────────────────────────────────
+// Puts a removed entry back near where it was, without disturbing anything
+// that was added or changed after it was removed.
+function reinsertAt<T extends { id: string }>(list: T[], entry: T, index: number): T[] {
+  if (list.some((x) => x.id === entry.id)) return list;
+  const at = Math.max(0, Math.min(index, list.length));
+  return [...list.slice(0, at), entry, ...list.slice(at)];
+}
+
 // ─── Legacy status normalization ─────────────────────────────────────
 // The UI now uses a 3-step lifecycle (Clean → Worn → In Laundry). Any stored
 // `drying` rows are folded into `in_laundry` so nothing gets orphaned.
@@ -747,8 +756,8 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
 
   const deleteSavedOutfit = useCallback(
     (id: string) => {
-      const prevOutfits = [...savedOutfits];
-      const target = savedOutfits.find((o) => o.id === id);
+      const index = savedOutfits.findIndex((o) => o.id === id);
+      const target = savedOutfits[index];
       setSavedOutfits((prev) => {
         const next = prev.filter((o) => o.id !== id);
         persistOutfits(next);
@@ -757,13 +766,19 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       showToast({
         message: `Removed "${target?.name ?? 'outfit'}" from Lookbook`,
         type: 'info',
-        action: {
-          label: 'Undo',
-          onPress: () => {
-            setSavedOutfits(prevOutfits);
-            persistOutfits(prevOutfits);
-          },
-        },
+        action: target
+          ? {
+              label: 'Undo',
+              // Put back only the removed outfit, keeping anything saved since.
+              onPress: () => {
+                setSavedOutfits((prev) => {
+                  const next = reinsertAt(prev, target, index);
+                  persistOutfits(next);
+                  return next;
+                });
+              },
+            }
+          : undefined,
       });
     },
     [savedOutfits, persistOutfits, showToast],
@@ -772,14 +787,23 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
   const logOutfitWorn = useCallback(
     (itemIds: string[], outfitName?: string, outfitId?: string) => {
       const nowIso = new Date().toISOString();
-      const previousItems = [...items];
-      const previousOutfits = [...savedOutfits];
+      const idSet = new Set(itemIds);
+
+      // Snapshot only what this action changes, so Undo never reverts unrelated
+      // edits made in the meantime (e.g. an outfit saved to the Lookbook just before).
+      const itemSnapshot = new Map(
+        items
+          .filter((it) => idSet.has(it.id))
+          .map((it) => [it.id, { status: it.status, wearCount: it.wearCount, lastWornAt: it.lastWornAt }]),
+      );
+      const prevOutfitLastWornAt = outfitId
+        ? savedOutfits.find((o) => o.id === outfitId)?.lastWornAt ?? null
+        : null;
 
       // Update garment lastWornAt, mark as worn and bump the wear count:
       // clean → Worn 1x, already worn → +1 (the UI confirms re-wears before calling this).
-      const idSet = new Set(itemIds);
       const nextWearById = new Map<string, number>();
-      previousItems.forEach((it) => {
+      items.forEach((it) => {
         if (!idSet.has(it.id)) return;
         nextWearById.set(it.id, (it.status === 'worn' ? Math.max(1, it.wearCount ?? 1) : 0) + 1);
       });
@@ -810,7 +834,6 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
         });
       }
 
-
       // Add wear log entry
       const logEntry: WearLogEntry = {
         id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
@@ -832,11 +855,22 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
         action: {
           label: 'Undo',
           onPress: () => {
-            setItems(previousItems);
-            persist(previousItems);
+            setItems((prev) => {
+              const next = prev.map((it) => {
+                const snap = itemSnapshot.get(it.id);
+                return snap ? { ...it, ...snap } : it;
+              });
+              persist(next);
+              return next;
+            });
             if (outfitId) {
-              setSavedOutfits(previousOutfits);
-              persistOutfits(previousOutfits);
+              setSavedOutfits((prev) => {
+                const next = prev.map((o) =>
+                  o.id === outfitId ? { ...o, lastWornAt: prevOutfitLastWornAt } : o,
+                );
+                persistOutfits(next);
+                return next;
+              });
             }
             setWearHistory((prev) => {
               const reverted = prev.filter((l) => l.id !== logEntry.id);
@@ -852,8 +886,8 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
 
   const deleteWearLog = useCallback(
     (id: string) => {
-      const prevLogs = [...wearHistory];
-      const target = wearHistory.find((l) => l.id === id);
+      const index = wearHistory.findIndex((l) => l.id === id);
+      const target = wearHistory[index];
       setWearHistory((prev) => {
         const next = prev.filter((l) => l.id !== id);
         persistWearHistory(next);
@@ -862,13 +896,18 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       showToast({
         message: `Removed ${target?.outfitName || 'wear entry'} from log`,
         type: 'info',
-        action: {
-          label: 'Undo',
-          onPress: () => {
-            setWearHistory(prevLogs);
-            persistWearHistory(prevLogs);
-          },
-        },
+        action: target
+          ? {
+              label: 'Undo',
+              onPress: () => {
+                setWearHistory((prev) => {
+                  const next = reinsertAt(prev, target, index);
+                  persistWearHistory(next);
+                  return next;
+                });
+              },
+            }
+          : undefined,
       });
     },
     [wearHistory, persistWearHistory, showToast],

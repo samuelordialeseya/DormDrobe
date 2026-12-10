@@ -73,8 +73,9 @@ export default function SonnerToast({ toast, onDismiss }: Props) {
         }),
       ]).start();
 
-      // Auto dismiss with asymmetric quick exit
-      const duration = toast.duration ?? 3200;
+      // Auto dismiss with asymmetric quick exit. Toasts with an Undo action stay up
+      // longer so there is a realistic chance to reach the button.
+      const duration = toast.duration ?? (toast.action ? 6000 : 3200);
       timerRef.current = setTimeout(() => {
         dismissWithAnimation();
       }, duration);
@@ -106,8 +107,11 @@ export default function SonnerToast({ toast, onDismiss }: Props) {
         duration: 150,
         useNativeDriver: true,
       }),
-    ]).start(() => {
-      onDismiss();
+    ]).start(({ finished }) => {
+      // A new toast arriving mid-exit restarts the entrance animation, which
+      // interrupts this one (finished === false). Only clear when the exit
+      // really completed, otherwise the new toast (and its Undo) would vanish.
+      if (finished) onDismiss();
     });
   };
 
