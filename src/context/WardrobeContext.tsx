@@ -5,6 +5,7 @@ import React, {
   useMemo,
   useState,
   useCallback,
+  useRef,
   type ReactNode,
 } from 'react';
 import {
@@ -181,6 +182,8 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
   const [wearHistory, setWearHistory] = useState<WearLogEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<ToastConfig | null>(null);
+  const currentLocationRef = useRef<Location>(currentLocation);
+  currentLocationRef.current = currentLocation;
 
   // ── Toast helper ───────────────────────────────────────────────────
   const showToast = useCallback((config: Omit<ToastConfig, 'id'>) => {
@@ -218,6 +221,38 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       console.warn('[DormDrobe] Failed to persist wear history', e);
     }
   }, []);
+
+  // Wear Log entries for a single piece worn on its own (Closet card / detail sheet).
+  // Returns the entry id so Undo can remove exactly that entry.
+  const addSingleWearLog = useCallback(
+    (item: ClothingItem, wornAt: string): string => {
+      const entry: WearLogEntry = {
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        outfitName: item.name,
+        itemIds: [item.id],
+        wornAt,
+        location: item.location === 'in_transit_bag' ? currentLocationRef.current : item.location,
+      };
+      setWearHistory((prev) => {
+        const next = [entry, ...prev];
+        persistWearHistory(next);
+        return next;
+      });
+      return entry.id;
+    },
+    [persistWearHistory],
+  );
+
+  const removeWearLogEntry = useCallback(
+    (id: string) => {
+      setWearHistory((prev) => {
+        const next = prev.filter((l) => l.id !== id);
+        persistWearHistory(next);
+        return next;
+      });
+    },
+    [persistWearHistory],
+  );
 
   const setCurrentLocation = useCallback(async (loc: Location) => {
     setCurrentLocationState(loc);
@@ -581,14 +616,16 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       const nextStatus: Status =
         prevStatus === 'clean' ? 'worn' : prevStatus === 'worn' ? 'in_laundry' : 'clean';
 
+      const nowIso = new Date().toISOString();
       updateItem(
         id,
         nextStatus === 'worn'
-          ? { status: nextStatus, wearCount: 1, lastWornAt: new Date().toISOString() }
+          ? { status: nextStatus, wearCount: 1, lastWornAt: nowIso }
           : nextStatus === 'clean'
           ? { status: nextStatus, wearCount: 0 }
           : { status: nextStatus },
       );
+      const logId = nextStatus === 'worn' ? addSingleWearLog(target, nowIso) : null;
 
       const message =
         nextStatus === 'worn'
@@ -602,16 +639,18 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
         type: 'success',
         action: {
           label: 'Undo',
-          onPress: () =>
+          onPress: () => {
             updateItem(id, {
               status: prevStatus,
               wearCount: prevWearCount,
               lastWornAt: prevLastWornAt,
-            }),
+            });
+            if (logId) removeWearLogEntry(logId);
+          },
         },
       });
     },
-    [items, updateItem, showToast],
+    [items, updateItem, showToast, addSingleWearLog, removeWearLogEntry],
   );
 
   const wearItemAgain = useCallback(
@@ -624,27 +663,31 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       const prevWearCount = target.wearCount ?? 0;
       const nextCount = (prevStatus === 'worn' ? Math.max(1, prevWearCount) : 0) + 1;
 
+      const nowIso = new Date().toISOString();
       updateItem(id, {
         status: 'worn',
         wearCount: nextCount,
-        lastWornAt: new Date().toISOString(),
+        lastWornAt: nowIso,
       });
+      const logId = addSingleWearLog(target, nowIso);
 
       showToast({
         message: `Wearing ${target.name} again · Worn ${nextCount}x`,
         type: 'success',
         action: {
           label: 'Undo',
-          onPress: () =>
+          onPress: () => {
             updateItem(id, {
               status: prevStatus,
               wearCount: prevWearCount,
               lastWornAt: prevLastWornAt,
-            }),
+            });
+            removeWearLogEntry(logId);
+          },
         },
       });
     },
-    [items, updateItem, showToast],
+    [items, updateItem, showToast, addSingleWearLog, removeWearLogEntry],
   );
 
   const updateLocationNames = useCallback(async (patch: Partial<LocationNames>) => {

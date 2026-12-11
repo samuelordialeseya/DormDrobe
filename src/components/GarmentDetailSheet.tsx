@@ -29,6 +29,7 @@ import {
   isIntimatesItem,
   getWornCount,
   formatTimes,
+  calendarDaysAgo,
 } from '../types/wardrobe';
 import IntimatesMockupBadge from './IntimatesMockupBadge';
 import { Colors, Radii, Spacing, Typography } from '../theme/theme';
@@ -78,10 +79,8 @@ const COLOR_MAP: Record<string, string> = {
 
 function formatRelativeTime(isoString: string | null): string {
   if (!isoString) return 'Never worn yet';
-  const then = new Date(isoString).getTime();
-  const now = Date.now();
-  const diffDays = Math.floor((now - then) / (1000 * 60 * 60 * 24));
-  if (diffDays === 0) return 'Worn today';
+  const diffDays = calendarDaysAgo(isoString);
+  if (diffDays <= 0) return 'Worn today';
   if (diffDays === 1) return 'Worn yesterday';
   if (diffDays < 7) return `Worn ${diffDays} days ago`;
   if (diffDays < 30) return `Worn ${Math.floor(diffDays / 7)}w ago`;

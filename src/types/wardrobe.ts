@@ -103,6 +103,16 @@ export const DIRTY_STATUSES: Status[] = ['worn', 'in_laundry', 'drying'];
 export const isDirtyStatus = (status: Status): boolean => DIRTY_STATUSES.includes(status);
 
 /**
+ * Whole calendar days between a timestamp and now, in local time.
+ * Worn at 11pm and checked at 8am the next morning → 1 ("yesterday"), not 0.
+ */
+export function calendarDaysAgo(isoString: string, now: Date = new Date()): number {
+  const then = new Date(isoString);
+  const startOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  return Math.round((startOf(now) - startOf(then)) / 86_400_000);
+}
+
+/**
  * True when a piece can actually be worn today: not dirty and not misplaced.
  * Use this for "ready" counts, supply estimates and outfit picking.
  */

@@ -26,6 +26,7 @@ import {
   getWornCount,
   formatStatusLabel,
   COLOR_SWATCHES,
+  calendarDaysAgo,
 } from '../types/wardrobe';
 import IntimatesMockupBadge from './IntimatesMockupBadge';
 import PressableScale from './PressableScale';
@@ -52,9 +53,7 @@ const TAG_PRESETS = ['Campus', 'Uniform', 'Casual', 'Friday', 'Rainy Day', 'Libr
 
 function formatRelativeTime(isoString: string | null | undefined): string {
   if (!isoString) return 'Never worn';
-  const then = new Date(isoString).getTime();
-  const now = Date.now();
-  const diffDays = Math.floor((now - then) / (1000 * 60 * 60 * 24));
+  const diffDays = calendarDaysAgo(isoString);
   if (diffDays <= 0) return 'Worn today';
   if (diffDays === 1) return 'Worn yesterday';
   if (diffDays < 7) return `Worn ${diffDays}d ago`;
