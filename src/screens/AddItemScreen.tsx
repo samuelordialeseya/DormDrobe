@@ -30,6 +30,7 @@ import { useWardrobe } from '../context/WardrobeContext';
 import FadeSlideIn from '../components/FadeSlideIn';
 import PressableScale from '../components/PressableScale';
 import { removeImageBackground } from '../utils/backgroundRemoval';
+import { persistPhoto } from '../utils/photoStorage';
 import {
   CategoryIcon,
   LocationIcon,
@@ -116,7 +117,8 @@ export default function AddItemScreen() {
       quality: 0.8,
     });
     if (!result.canceled && result.assets[0]) {
-      const uri = result.assets[0].uri;
+      // Copy out of the picker's cache so the photo survives the OS clearing it
+      const uri = await persistPhoto(result.assets[0].uri);
       setOriginalUri(uri);
       setCutoutUri(null);
       setIsCutoutActive(false);
@@ -136,7 +138,8 @@ export default function AddItemScreen() {
       quality: 0.8,
     });
     if (!result.canceled && result.assets[0]) {
-      const uri = result.assets[0].uri;
+      // Copy out of the picker's cache so the photo survives the OS clearing it
+      const uri = await persistPhoto(result.assets[0].uri);
       setOriginalUri(uri);
       setCutoutUri(null);
       setIsCutoutActive(false);
@@ -206,6 +209,11 @@ export default function AddItemScreen() {
         brand: brand.trim() || null,
         location,
         status,
+        // Changing to Worn in the full editor counts as wearing it now
+        lastWornAt:
+          status === 'worn' && editItem.status !== 'worn'
+            ? new Date().toISOString()
+            : editItem.lastWornAt,
         imageUrl: finalImage,
         isUniformWhiteTee: isUniform,
         notes: notes.trim(),
