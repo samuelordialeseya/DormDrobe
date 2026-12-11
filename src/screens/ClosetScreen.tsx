@@ -21,6 +21,7 @@ import ClothingCard from '../components/ClothingCard';
 import FadeSlideIn from '../components/FadeSlideIn';
 import PressableScale from '../components/PressableScale';
 import LiquidGlassLocationSwitch from '../components/LiquidGlassLocationSwitch';
+import ScreenHeader from '../components/ScreenHeader';
 import GarmentDetailSheet from '../components/GarmentDetailSheet';
 import { useUnpackFlow } from '../components/UnpackPromptModal';
 import {
@@ -560,18 +561,19 @@ export default function ClosetScreen() {
           {/* Child [0]: Collapsible top area (title row + location row + zone actions) */}
           <View style={styles.topScrollableHeader}>
             {/* Row 1: Title + count, global actions as quiet icon buttons */}
-            <View style={styles.header}>
-              <View style={styles.headerTitleWrap}>
-                <Text style={styles.title}>My Closet</Text>
-                <Text style={styles.subtitle} numberOfLines={1}>
-                  {showAllPlaces
-                    ? `${items.length} pieces across all places`
-                    : zoneItems.bag.length > 0
-                    ? `${zoneItems.all.length - zoneItems.bag.length} at ${place} · ${zoneItems.bag.length} in bag`
-                    : `${zoneItems.all.length} pieces at ${place}`}
-                </Text>
-              </View>
-              <View style={styles.headerActions}>
+            <ScreenHeader
+              title="My Closet"
+              place={currentLocation}
+              hidePlaceTile
+              subtitle={
+                showAllPlaces
+                  ? `${items.length} pieces across all places`
+                  : zoneItems.bag.length > 0
+                  ? `${zoneItems.all.length - zoneItems.bag.length} at ${place} · ${zoneItems.bag.length} in bag`
+                  : `${zoneItems.all.length} pieces at ${place}`
+              }
+              trailing={
+                <>
                 <IconButton
                   label={showSearchBar ? 'Close search' : 'Search closet'}
                   active={showSearchBar}
@@ -589,8 +591,9 @@ export default function ClosetScreen() {
                   onPress={() => navigation.navigate('Add', { editItem: undefined })}
                   icon={(color) => <Plus size={16} color={color} strokeWidth={2.4} />}
                 />
-              </View>
-            </View>
+                </>
+              }
+            />
 
             {/* Row 2: Where am I + quiet "show all places" toggle */}
             <View style={styles.locationRow}>
@@ -972,15 +975,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingTop: 16,
     paddingBottom: Spacing.sm,
-  },
-  headerTitleWrap: {
-    flex: 1,
-    paddingRight: Spacing.sm,
-  },
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
   },
   iconBtn: {
     width: 36,

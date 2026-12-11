@@ -26,6 +26,7 @@ import {
 import FadeSlideIn from '../components/FadeSlideIn';
 import PressableScale from '../components/PressableScale';
 import LiquidGlassLocationSwitch from '../components/LiquidGlassLocationSwitch';
+import ScreenHeader from '../components/ScreenHeader';
 import { useUnpackFlow } from '../components/UnpackPromptModal';
 import { Colors, Radii, Spacing, Typography } from '../theme/theme';
 import {
@@ -74,13 +75,23 @@ export default function HomeScreen() {
   const isDorm = displayedLocation === 'batangas_dorm';
   const placeColor = isDorm ? Colors.locBatangas : Colors.locCalamba;
 
-  // Date & Greeting
-  const now = new Date();
-  const hour = now.getHours();
-  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-  const dateString = now
-    .toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
-    .toUpperCase();
+  // Header: the place is the title; one honest status line says what's here right now.
+  const dateString = new Date().toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  });
+  const statusLine =
+    items.length === 0
+      ? 'Nothing logged yet'
+      : [
+          `${readyCount} clean`,
+          laundryCount > 0 ? `${laundryCount} to wash` : null,
+          bagItems.length > 0 ? `${bagItems.length} in bag` : null,
+        ]
+          .filter(Boolean)
+          .join(' · ');
+  const [scrolled, setScrolled] = useState(false);
 
   // ── Navigation shortcuts into the Closet zones & categories ─────
   const openZone = (zone: ClosetSubTab) => {
@@ -307,19 +318,29 @@ export default function HomeScreen() {
   return (
     <View style={styles.container}>
       <SafeAreaView style={styles.safe} edges={['top']}>
-        {/* Anchored Top Header — Native iOS app feel, anchored firmly at top */}
-        <View style={styles.header}>
-          <View style={styles.headerLeft}>
-            <Text style={styles.dateBadge}>{dateString}</Text>
-            <Text style={styles.greeting}>{greeting}</Text>
-          </View>
+        {/* Place-first header: title = where you are, subtitle = what's here, switch = change it */}
+        <ScreenHeader
+          title={place}
+          titleColor={placeColor}
+          place={displayedLocation}
+          subtitle={statusLine}
+          inset={Spacing.lg}
+          scrolled={scrolled}
+          textOpacity={contentOpacity}
+          trailing={<Text style={styles.dateText}>{dateString}</Text>}
+        >
           <LiquidGlassLocationSwitch
             currentLocation={currentLocation}
             onChange={handleSwitchLocation}
           />
-        </View>
+        </ScreenHeader>
 
         <ScrollView
+          onScroll={(e) => {
+            const past = e.nativeEvent.contentOffset.y > 2;
+            if (past !== scrolled) setScrolled(past);
+          }}
+          scrollEventThrottle={16}
           contentContainerStyle={styles.scroll}
           showsVerticalScrollIndicator={false}
           showsHorizontalScrollIndicator={false}
@@ -398,7 +419,7 @@ export default function HomeScreen() {
               <View style={styles.statusCard}>
                 <View style={styles.statusHeader}>
                   <LocationIcon location={displayedLocation} size={18} color={placeColor} strokeWidth={2} />
-                  <Text style={styles.statusTitle}>Right now at {place}</Text>
+                  <Text style={styles.statusTitle}>In your closet</Text>
                   <TouchableOpacity
                     onPress={() => openZone('all')}
                     activeOpacity={0.7}
@@ -441,7 +462,7 @@ export default function HomeScreen() {
                   <View style={styles.supplyHeader}>
                     <View style={styles.supplyTitleRow}>
                       <Text style={styles.supplyTitle}>WARDROBE SUPPLY</Text>
-                      <Text style={styles.supplySub}>Clean readiness at {place}</Text>
+                      <Text style={styles.supplySub}>Clean readiness</Text>
                     </View>
                     <PressableScale
                       onPress={() => openZone('clean')}
@@ -749,31 +770,10 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.xs,
     paddingBottom: 120,
   },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingTop: 16,
-    paddingBottom: Spacing.sm,
-    paddingHorizontal: 24,
-    backgroundColor: Colors.bgBase,
-    zIndex: 10,
-  },
-  headerLeft: {
-    flex: 1,
-    paddingRight: Spacing.sm,
-  },
-  dateBadge: {
+  dateText: {
     color: Colors.textTertiary,
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.8,
-    marginBottom: 2,
-  },
-  greeting: {
-    color: Colors.textPrimary,
-    ...Typography.title1,
-    fontSize: 26,
+    fontSize: 13,
+    fontWeight: '500',
   },
 
   // Transit bag banner

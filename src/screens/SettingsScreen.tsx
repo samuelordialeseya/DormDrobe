@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useWardrobe } from '../context/WardrobeContext';
 import { Colors, Radii, Spacing, Typography } from '../theme/theme';
 import FadeSlideIn from '../components/FadeSlideIn';
+import ScreenHeader from '../components/ScreenHeader';
 import PressableScale from '../components/PressableScale';
 import { AppStorage, isStoragePersisted, requestPersistentStorage } from '../utils/storage';
 import {
@@ -182,10 +183,10 @@ export default function SettingsScreen() {
     <View style={styles.container}>
       <SafeAreaView style={styles.safe} edges={['top']}>
         {/* Anchored Header — Native iOS feel, never scrolls away */}
-        <View style={styles.header}>
-          <Text style={styles.title}>Settings</Text>
-          <Text style={styles.subtitle}>Privacy, backups & storage architecture</Text>
-        </View>
+        <ScreenHeader
+          title="Settings"
+          subtitle="Privacy, backups & storage architecture"
+        />
 
         <ScrollView
           contentContainerStyle={styles.scroll}
@@ -478,22 +479,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.xs,
     paddingBottom: 120,
-  },
-  header: {
-    paddingHorizontal: 24,
-    paddingTop: 16,
-    paddingBottom: Spacing.sm,
-    backgroundColor: Colors.bgBase,
-    zIndex: 10,
-  },
-  title: {
-    color: Colors.textPrimary,
-    ...Typography.title1,
-    marginBottom: 4,
-  },
-  subtitle: {
-    color: Colors.textTertiary,
-    fontSize: 14,
   },
   card: {
     backgroundColor: '#FFFFFF',

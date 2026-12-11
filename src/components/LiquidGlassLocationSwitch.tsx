@@ -9,6 +9,7 @@ import {
   ViewStyle,
   LayoutChangeEvent,
   Platform,
+  AccessibilityInfo,
 } from 'react-native';
 import { Location } from '../types/wardrobe';
 import { Colors, Radii } from '../theme/theme';
@@ -16,8 +17,11 @@ import { LocationIcon } from './AppIcons';
 import { useWardrobe } from '../context/WardrobeContext';
 import haptics from '../utils/haptics';
 
-const TRACK_HEIGHT = 36;
+// 44pt is the minimum comfortable touch target; this is the most consequential
+// control in the app (it re-scopes every screen), so it must not be fiddly.
+const TRACK_HEIGHT = 44;
 const PADDING = 3;
+const ICON_SIZE = 15;
 const PILL_HEIGHT = TRACK_HEIGHT - PADDING * 2;
 const DEFAULT_TOTAL_WIDTH = 166;
 
@@ -50,8 +54,28 @@ export default function LiquidGlassLocationSwitch({
   // Single source of truth: 0 = Dorm (left), 1 = Home (right)
   const slideAnim = useRef(new Animated.Value(isHome ? 1 : 0)).current;
 
+  // Respect the OS "reduce motion" setting: snap instead of springing.
+  const reduceMotion = useRef(false);
+  useEffect(() => {
+    let mounted = true;
+    AccessibilityInfo.isReduceMotionEnabled?.().then((v) => {
+      if (mounted) reduceMotion.current = v;
+    });
+    const sub = AccessibilityInfo.addEventListener?.('reduceMotionChanged', (v) => {
+      reduceMotion.current = v;
+    });
+    return () => {
+      mounted = false;
+      sub?.remove?.();
+    };
+  }, []);
+
   // Smooth, responsive spring physics for instant, buttery sliding
   const springTo = (toValue: number) => {
+    if (reduceMotion.current) {
+      slideAnim.setValue(toValue);
+      return;
+    }
     Animated.spring(slideAnim, {
       toValue,
       tension: 340,
@@ -141,7 +165,12 @@ export default function LiquidGlassLocationSwitch({
 
   return (
     <View style={[styles.outerContainer, style]}>
-      <View style={styles.glassTrack} onLayout={handleLayout}>
+      <View
+        style={styles.glassTrack}
+        onLayout={handleLayout}
+        accessibilityRole="radiogroup"
+        accessibilityLabel="Current location"
+      >
         {/* Top bevel specular edge for liquid glass refraction */}
         <View style={styles.trackSpecular} />
 
@@ -166,9 +195,10 @@ export default function LiquidGlassLocationSwitch({
           onPress={() => handleSelect('batangas_dorm')}
           delayPressIn={0}
           activeOpacity={0.82}
-          accessibilityRole="button"
-          accessibilityLabel="Switch location to Dorm"
-          accessibilityState={{ selected: isDorm }}
+          accessibilityRole="radio"
+          accessibilityLabel={dormFull}
+          aria-checked={isDorm}
+          accessibilityState={{ checked: isDorm, selected: isDorm }}
           style={styles.segmentBtn}
           hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
         >
@@ -185,7 +215,7 @@ export default function LiquidGlassLocationSwitch({
               <Animated.View style={[styles.iconLayer, { opacity: dormInactiveOpacity }]}>
                 <LocationIcon
                   location="batangas_dorm"
-                  size={13}
+                  size={ICON_SIZE}
                   color={Colors.textSecondary}
                   weight="light"
                 />
@@ -193,15 +223,30 @@ export default function LiquidGlassLocationSwitch({
               <Animated.View style={[styles.iconLayer, { opacity: dormActiveOpacity }]}>
                 <LocationIcon
                   location="batangas_dorm"
-                  size={13}
+                  size={ICON_SIZE}
                   color={Colors.locBatangas}
                   weight="regular"
                 />
               </Animated.View>
             </View>
-            <Text style={styles.segmentText} numberOfLines={1}>
-              {dormText}
-            </Text>
+            <View style={styles.textStack}>
+              <Animated.Text
+                style={[styles.segmentText, { opacity: dormInactiveOpacity }]}
+                numberOfLines={1}
+              >
+                {dormText}
+              </Animated.Text>
+              <Animated.Text
+                style={[
+                  styles.segmentText,
+                  styles.segmentTextOverlay,
+                  { color: Colors.locBatangas, opacity: dormActiveOpacity },
+                ]}
+                numberOfLines={1}
+              >
+                {dormText}
+              </Animated.Text>
+            </View>
             <Animated.View
               style={[
                 styles.activeDot,
@@ -220,9 +265,10 @@ export default function LiquidGlassLocationSwitch({
           onPress={() => handleSelect('calamba_home')}
           delayPressIn={0}
           activeOpacity={0.82}
-          accessibilityRole="button"
-          accessibilityLabel="Switch location to Home"
-          accessibilityState={{ selected: isHome }}
+          accessibilityRole="radio"
+          accessibilityLabel={homeFull}
+          aria-checked={isHome}
+          accessibilityState={{ checked: isHome, selected: isHome }}
           style={styles.segmentBtn}
           hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
         >
@@ -239,7 +285,7 @@ export default function LiquidGlassLocationSwitch({
               <Animated.View style={[styles.iconLayer, { opacity: homeInactiveOpacity }]}>
                 <LocationIcon
                   location="calamba_home"
-                  size={13}
+                  size={ICON_SIZE}
                   color={Colors.textSecondary}
                   weight="light"
                 />
@@ -247,15 +293,30 @@ export default function LiquidGlassLocationSwitch({
               <Animated.View style={[styles.iconLayer, { opacity: homeActiveOpacity }]}>
                 <LocationIcon
                   location="calamba_home"
-                  size={13}
+                  size={ICON_SIZE}
                   color={Colors.locCalamba}
                   weight="regular"
                 />
               </Animated.View>
             </View>
-            <Text style={styles.segmentText} numberOfLines={1}>
-              {homeText}
-            </Text>
+            <View style={styles.textStack}>
+              <Animated.Text
+                style={[styles.segmentText, { opacity: homeInactiveOpacity }]}
+                numberOfLines={1}
+              >
+                {homeText}
+              </Animated.Text>
+              <Animated.Text
+                style={[
+                  styles.segmentText,
+                  styles.segmentTextOverlay,
+                  { color: Colors.locCalamba, opacity: homeActiveOpacity },
+                ]}
+                numberOfLines={1}
+              >
+                {homeText}
+              </Animated.Text>
+            </View>
             <Animated.View
               style={[
                 styles.activeDot,
@@ -343,8 +404,8 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   iconStack: {
-    width: 13,
-    height: 13,
+    width: ICON_SIZE,
+    height: ICON_SIZE,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -357,11 +418,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  textStack: {
+    justifyContent: 'center',
+  },
   segmentText: {
-    fontSize: 11.5,
-    letterSpacing: 0.15,
+    fontSize: 13.5,
+    letterSpacing: 0,
     color: Colors.textPrimary,
     fontWeight: '600',
+  },
+  // Same glyphs stacked on the base text so the place color cross-fades in with the pill.
+  segmentTextOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
   activeDot: {
     width: 4,

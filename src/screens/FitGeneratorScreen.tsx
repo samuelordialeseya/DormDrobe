@@ -20,6 +20,7 @@ import { useRewearPrompt } from '../components/RewearPromptModal';
 import PressableScale from '../components/PressableScale';
 import FadeSlideIn from '../components/FadeSlideIn';
 import LiquidGlassLocationSwitch from '../components/LiquidGlassLocationSwitch';
+import ScreenHeader from '../components/ScreenHeader';
 import {
   SavedOutfit,
   ClothingItem,
@@ -467,16 +468,16 @@ export default function FitGeneratorScreen() {
       <SafeAreaView style={styles.safe} edges={['top']}>
         {/* Top Header & Sub-Tabs */}
         <FadeSlideIn delay={0} fromY={-8}>
-          <View style={styles.topHeader}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.screenTitle}>Outfits</Text>
-              <Text style={styles.screenSubtitle}>Ready to wear at {place}</Text>
-            </View>
+          <ScreenHeader
+            title="Outfits"
+            subtitle={`Ready to wear at ${place}`}
+            place={currentLocation}
+          >
             <LiquidGlassLocationSwitch
               currentLocation={currentLocation}
               onChange={setCurrentLocation}
             />
-          </View>
+          </ScreenHeader>
         </FadeSlideIn>
 
         <FadeSlideIn delay={30} fromY={6}>
@@ -1179,23 +1180,6 @@ const styles = StyleSheet.create({
   },
   safe: {
     flex: 1,
-  },
-  topHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 24,
-    paddingTop: 16,
-    paddingBottom: Spacing.sm,
-  },
-  screenTitle: {
-    color: Colors.textPrimary,
-    ...Typography.title1,
-  },
-  screenSubtitle: {
-    color: Colors.textTertiary,
-    fontSize: 12.5,
-    marginTop: 2,
   },
   subTabsContainer: {
     flexDirection: 'row',

@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Shared `ScreenHeader`** (`src/components/ScreenHeader.tsx`): one title / subtitle / trailing-actions / switch-row layout used by Home, Closet, Outfits and Settings, so the tabs line up. It shows a hairline once content scrolls under it.
+- **Place wash and icon tile**: Home, Closet and Outfits headers get a soft wash of the current place's color (indigo for the dorm, ochre for home) that cross-fades when you switch, and Home and Outfits add a place icon tile beside the title. Settings stays neutral.
 - **Installable, native-feeling PWA shell** (`public/index.html`, `public/manifest.webmanifest`): edge-to-edge safe areas (`viewport-fit=cover`), iOS/Android home-screen tags, a DormDrobe home-screen icon made from the brand mark (`public/icons/`), a linen status bar instead of a black one, and a launch screen that shows right away and fades out once the closet has loaded.
 - **Works offline**: a service worker (`public/sw.js`) caches the app so it opens instantly and without a connection. Wardrobe data still lives only on the device.
 - **Haptic feedback** (`src/utils/haptics.ts`, Android only; iOS browsers don't allow it): ticks on tab switches, the Dorm/Home switch, status and location chips, Wear / status buttons, toasts, confirm dialogs, and swipe-to-close.
@@ -26,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The tab bar is announced as tabs, with the selected tab, to screen readers.
 
 ### Changed
+- **Place-first Home header**: the title is now where you are ("Batangas Dorm" / "Calamba Home", in that place's color) with a one-line status under it ("28 clean · 6 to wash · 4 in bag") and the date moved to the side, replacing the generic "Good morning". The Home cards no longer repeat the place name, and the header now lines up with the cards (it sat 8px in).
+- **Bigger Dorm / Home switch**: 44pt tall with larger labels, the active label takes the place's color, it's announced to screen readers as a "Current location" radio group, and it skips its spring animation when the device's "reduce motion" setting is on.
 - **Smooth Apple Page-Sheet Transition for Pack Bag**: Replaced the abrupt screen cut of the Pack Bag checklist session with a hardware-accelerated spring-based modal sheet transition (`Easing.bezier(0.23, 1, 0.32, 1)`). The underlying closet view gently recedes with subtle depth scaling (0.955) and dark scrim backdrop while preserving scroll position and filters. Supports interactive swipe-down gesture to dismiss, tactile micro-press haptics, and snappy drawer sweep exit (`Easing.bezier(0.32, 0.72, 0, 1)`).
 - Bottom navigation is now 4 tabs (Home, Closet, Outfits, Settings); the separate Pack & Wash tab is gone.
 - Enhanced liquid glassmorphism texture on bottom navigation bar with dual specular sheen, beveled top rim reflection, multi-stop diffusion, and blur backdrop.
