@@ -8,6 +8,7 @@ import { Colors, Radii, Spacing } from '../theme/theme';
 import { CategoryIcon, LocationIcon, Check } from './AppIcons';
 import { useWardrobe } from '../context/WardrobeContext';
 import { useRewearPrompt } from './RewearPromptModal';
+import haptics from '../utils/haptics';
 
 interface Props {
   item: ClothingItem;
@@ -247,7 +248,7 @@ export default function ClothingCard({
               </View>
             </PressableScale>
             <PressableScale
-              onPress={() => advanceItemStatus(item.id)}
+              onPress={() => { haptics.light(); advanceItemStatus(item.id); }}
               scaleTo={0.92}
               style={styles.quickWrapStacked}
             >
@@ -270,7 +271,7 @@ export default function ClothingCard({
         ) : (
           quick && (
             <PressableScale
-              onPress={() => advanceItemStatus(item.id)}
+              onPress={() => { haptics.light(); advanceItemStatus(item.id); }}
               scaleTo={0.92}
               style={styles.quickWrap}
             >

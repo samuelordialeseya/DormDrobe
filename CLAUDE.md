@@ -1,0 +1,3 @@
+- Wait for the loading gate before writing wardrobe data, since early writes can overwrite saved items.
+- Show underwear and socks with `IntimatesMockupBadge` instead of photographic images.
+- Add an entry for notable changes in `CHANGELOG.md` under Unreleased.

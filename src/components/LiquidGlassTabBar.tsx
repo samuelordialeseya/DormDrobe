@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Home, Shirt, Sparkles, Settings } from './AppIcons';
+import haptics from '../utils/haptics';
 import { Colors, Radii } from '../theme/theme';
 import { useWardrobe } from '../context/WardrobeContext';
 
@@ -76,6 +77,9 @@ function TabButton({ route, isFocused, tabWidth, onPress }: TabButtonProps) {
       onPress={onPress}
       activeOpacity={0.72}
       style={[styles.tabItem, { width: tabWidth }]}
+      accessibilityRole="tab"
+      accessibilityState={{ selected: isFocused }}
+      accessibilityLabel={tab.label}
     >
       <Animated.View
         style={[
@@ -299,7 +303,7 @@ export default function LiquidGlassTabBar({
           )}
 
           {/* 7. Tab interactive buttons */}
-          <View style={styles.tabsRow}>
+          <View style={styles.tabsRow} accessibilityRole="tablist">
             {visibleRoutes.map((route, index) => {
               const isFocused = activeVisibleIndex === index;
 
@@ -310,6 +314,7 @@ export default function LiquidGlassTabBar({
                   canPreventDefault: true,
                 });
                 if (!isFocused && !event.defaultPrevented) {
+                  haptics.selection();
                   navigation.navigate(route.name);
                 }
               };

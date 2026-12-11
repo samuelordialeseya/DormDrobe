@@ -14,6 +14,7 @@ import { Location } from '../types/wardrobe';
 import { Colors, Radii } from '../theme/theme';
 import { LocationIcon } from './AppIcons';
 import { useWardrobe } from '../context/WardrobeContext';
+import haptics from '../utils/haptics';
 
 const TRACK_HEIGHT = 36;
 const PADDING = 3;
@@ -73,6 +74,7 @@ export default function LiquidGlassLocationSwitch({
 
   const handleSelect = (loc: Location) => {
     if (loc === currentLocation) return;
+    haptics.selection();
     // Optimistic instant spring on tap — zero latency, ultra-fluid response
     springTo(loc === 'calamba_home' ? 1 : 0);
     onChange(loc);

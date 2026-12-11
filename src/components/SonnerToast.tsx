@@ -12,6 +12,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Radii, Spacing } from '../theme/theme';
 import { Check, AlertTriangle, Info } from './AppIcons';
+import haptics from '../utils/haptics';
 
 export interface ToastConfig {
   id: string;
@@ -51,6 +52,9 @@ export default function SonnerToast({ toast, onDismiss }: Props) {
   useEffect(() => {
     if (toast) {
       if (timerRef.current) clearTimeout(timerRef.current);
+      if (toast.type === 'warning') haptics.warning();
+      else if (toast.type === 'info') haptics.light();
+      else haptics.success();
 
       // Spring entrance: descend fluidly from the top
       Animated.parallel([

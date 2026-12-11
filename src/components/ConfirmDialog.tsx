@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableWithoutFeedback } from 'react-native';
 import { Colors, Radii, Spacing } from '../theme/theme';
 import PressableScale from './PressableScale';
+import haptics from '../utils/haptics';
 
 export interface ConfirmDialogAction {
   label: string;
@@ -44,7 +45,11 @@ export default function ConfirmDialog({ visible, title, message, actions, onDism
             <PressableScale
               key={a.label}
               scaleTo={0.97}
-              onPress={a.onPress}
+              onPress={() => {
+                if (a.variant === 'destructive') haptics.warning();
+                else haptics.light();
+                a.onPress();
+              }}
               accessibilityRole="button"
               accessibilityLabel={a.label}
               style={[styles.btn, a.variant === 'primary' && styles.btnPrimary]}

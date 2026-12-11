@@ -27,7 +27,7 @@
       "display": "standalone",
       "orientation": "portrait",
       "backgroundColor": "#F6F5F0",
-      "themeColor": "#141413"
+      "themeColor": "#F6F5F0"
     },
     "plugins": [
       "expo-status-bar",

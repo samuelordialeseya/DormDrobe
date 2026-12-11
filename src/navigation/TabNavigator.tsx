@@ -18,6 +18,10 @@ export default function TabNavigator() {
       tabBar={(props) => <LiquidGlassTabBar {...props} />}
       screenOptions={{
         headerShown: false,
+        // Native-style quick crossfade between tabs (screens stay mounted after first visit)
+        animation: 'fade',
+        transitionSpec: { animation: 'timing', config: { duration: 160 } },
+        lazy: true,
       }}
     >
       <Tab.Screen name="Home" component={HomeScreen} />

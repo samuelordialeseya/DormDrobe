@@ -38,6 +38,7 @@ import PressableScale from './PressableScale';
 import StatusBadge from './StatusBadge';
 import { useRewearPrompt } from './RewearPromptModal';
 import ConfirmDialog from './ConfirmDialog';
+import haptics from '../utils/haptics';
 import {
   CategoryIcon,
   LocationIcon,
@@ -417,6 +418,7 @@ export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: P
       },
       onPanResponderRelease: (_, gestureState) => {
         if (gestureState.dy > 90 || gestureState.vy > 0.5) {
+          haptics.medium();
           attemptCloseRef.current();
         } else {
           Animated.parallel([
@@ -615,7 +617,7 @@ export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: P
                     <TouchableOpacity
                       key={st}
                       activeOpacity={0.7}
-                      onPress={() => setDraftStatus(st)}
+                      onPress={() => { haptics.selection(); setDraftStatus(st); }}
                       style={[
                         styles.statusBtn,
                         active && {
@@ -694,7 +696,7 @@ export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: P
                     <TouchableOpacity
                       key={loc}
                       activeOpacity={0.7}
-                      onPress={() => setDraftLocation(loc)}
+                      onPress={() => { haptics.selection(); setDraftLocation(loc); }}
                       style={[
                         styles.locBtn,
                         active && { backgroundColor: activeBg, borderColor: activeBg },

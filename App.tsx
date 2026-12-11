@@ -28,6 +28,18 @@ const AppTheme = {
  */
 function LoadingGate({ children }: { children: React.ReactNode }) {
   const { loading } = useWardrobe();
+
+  // Fade out the HTML launch screen (public/index.html) once the closet is ready,
+  // so web launch looks like a native splash → app hand-off instead of blank → spinner.
+  useEffect(() => {
+    if (loading || Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const splash = document.getElementById('boot-splash');
+    if (!splash) return;
+    splash.classList.add('is-leaving');
+    const t = setTimeout(() => splash.remove(), 320);
+    return () => clearTimeout(t);
+  }, [loading]);
+
   if (loading) {
     return (
       <View style={styles.loading} accessibilityRole="progressbar" accessibilityLabel="Loading your closet">

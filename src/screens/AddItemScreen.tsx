@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   ScrollView,
   StyleSheet,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Image,
@@ -129,7 +128,7 @@ export default function AddItemScreen() {
   const takeWithCamera = async () => {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert('Camera Permission', 'Please allow camera access to take garment photos.');
+      showToast({ message: 'Camera is blocked. Allow camera access in your browser or phone settings, or pick a photo instead.', type: 'warning' });
       return;
     }
     const result = await ImagePicker.launchCameraAsync({
@@ -158,7 +157,7 @@ export default function AddItemScreen() {
       setIsCutoutActive(true);
       setBgTolerance(toleranceValue);
     } catch (err) {
-      Alert.alert('Error', 'Could not process background cutout.');
+      showToast({ message: "Couldn't remove the background. Try a photo with a plainer backdrop, or keep the original.", type: 'warning' });
     } finally {
       setIsProcessingBg(false);
     }
