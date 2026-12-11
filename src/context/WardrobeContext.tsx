@@ -25,7 +25,7 @@ import {
   DEFAULT_LOCATION_NAMES,
   isIntimatesItem,
 } from '../types/wardrobe';
-import { MOCK_CLOTHING } from '../utils/mockData';
+import { MOCK_CLOTHING, LEGACY_SEED_VALUES } from '../utils/mockData';
 import { AppStorage } from '../utils/storage';
 import SonnerToast, { ToastConfig } from '../components/SonnerToast';
 
@@ -393,6 +393,16 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
           // Auto-backfill sample images for seeded mock items that lacked images
           let hasBackfill = false;
           const updated = parsed.map((item) => {
+            // Sample items whose name/photo didn't match were corrected; refresh any
+            // sample item the user hasn't edited (still has the old name and photo).
+            const legacy = LEGACY_SEED_VALUES[item.id];
+            if (legacy && item.name === legacy.name && item.imageUrl === legacy.imageUrl) {
+              const fresh = MOCK_CLOTHING.find((m) => m.id === item.id);
+              if (fresh) {
+                hasBackfill = true;
+                return { ...item, name: fresh.name, color: fresh.color, imageUrl: fresh.imageUrl };
+              }
+            }
             if (isIntimatesItem(item) && item.imageUrl) {
               hasBackfill = true;
               return { ...item, imageUrl: null };
