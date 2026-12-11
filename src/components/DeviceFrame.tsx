@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -20,6 +20,8 @@ export default function DeviceFrame({ children }: Props) {
 
   // View mode on PC: 'iphone' (390x844) or 'fullscreen'
   const [viewMode, setViewMode] = useState<'iphone' | 'fullscreen'>('iphone');
+  const frameRef = useRef<any>(null);
+  useContainModalsInFrame(frameRef, isDesktop && viewMode === 'iphone', windowWidth, windowHeight);
 
   // If on actual mobile phone or small viewport, render native 100% full screen
   if (!isDesktop) {
@@ -73,6 +75,7 @@ export default function DeviceFrame({ children }: Props) {
 
       {/* Main Container */}
       <View
+        ref={frameRef}
         style={[
           styles.frameWrapper,
           isIPhoneMode
@@ -138,6 +141,62 @@ export default function DeviceFrame({ children }: Props) {
       </View>
     </View>
   );
+}
+
+/**
+ * On web, React Native's <Modal> renders into a full-viewport fixed layer
+ * attached to <body>, so sheets and dialogs spill across the whole desktop
+ * instead of staying inside the simulated iPhone. While the iPhone frame is
+ * shown, pin every modal layer to the frame's on-screen rectangle.
+ */
+function useContainModalsInFrame(
+  frameRef: React.RefObject<any>,
+  active: boolean,
+  windowWidth: number,
+  windowHeight: number,
+) {
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const STYLE_ID = 'dormdrobe-modal-in-frame';
+    const remove = () => document.getElementById(STYLE_ID)?.remove();
+    if (!active) {
+      remove();
+      return;
+    }
+
+    const apply = () => {
+      const node = frameRef.current as unknown as HTMLElement | null;
+      if (!node?.getBoundingClientRect) return;
+      const r = node.getBoundingClientRect();
+      let el = document.getElementById(STYLE_ID);
+      if (!el) {
+        el = document.createElement('style');
+        el.id = STYLE_ID;
+        document.head.appendChild(el);
+      }
+      // 4px frame border; 44px inner radius matches the 48px outer corner.
+      el.textContent = `
+        [role="dialog"][aria-modal="true"] {
+          left: ${r.left + 4}px !important;
+          top: ${r.top + 4}px !important;
+          width: ${r.width - 8}px !important;
+          height: ${r.height - 8}px !important;
+          right: auto !important;
+          bottom: auto !important;
+          border-radius: 44px !important;
+          overflow: hidden !important;
+        }
+      `;
+    };
+
+    apply();
+    // Layout settles a frame after mount / resize
+    const raf = requestAnimationFrame(apply);
+    return () => {
+      cancelAnimationFrame(raf);
+      remove();
+    };
+  }, [frameRef, active, windowWidth, windowHeight]);
 }
 
 const styles = StyleSheet.create({
