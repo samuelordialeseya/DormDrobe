@@ -19,6 +19,8 @@ import {
   UnpackStatusAction,
   DIRTY_STATUSES,
   LOCATION_LABELS,
+  STATUS_LABELS,
+  CATEGORY_LABELS,
   LocationNames,
   DEFAULT_LOCATION_NAMES,
   isIntimatesItem,
@@ -34,6 +36,42 @@ const LOCATION_NAMES_KEY = '@dormdrobe/location_names';
 const OUTFITS_KEY = '@dormdrobe/saved_outfits';
 const WEAR_LOGS_KEY = '@dormdrobe/wear_history';
 
+
+// ─── Backup validation ───────────────────────────────────────────────
+// Repairs or drops malformed entries from a backup file so one bad row
+// can't crash search/filtering (which call .toLowerCase() on these fields).
+const isStr = (v: unknown): v is string => typeof v === 'string';
+
+function sanitizeBackupItems(raw: unknown[]): { items: ClothingItem[]; skipped: number } {
+  const items: ClothingItem[] = [];
+  const seen = new Set<string>();
+  let skipped = 0;
+  raw.forEach((r: any) => {
+    if (!r || !isStr(r.id) || !r.id || seen.has(r.id) || !isStr(r.name) || !r.name.trim()) {
+      skipped++;
+      return;
+    }
+    seen.add(r.id);
+    const status: Status = r.status in STATUS_LABELS ? r.status : 'clean';
+    items.push({
+      ...r,
+      id: r.id,
+      name: r.name,
+      category: r.category in CATEGORY_LABELS ? r.category : 'tops',
+      color: isStr(r.color) ? r.color : 'Other',
+      brand: isStr(r.brand) ? r.brand : null,
+      location: r.location in LOCATION_LABELS ? r.location : 'batangas_dorm',
+      status,
+      wearCount: typeof r.wearCount === 'number' && r.wearCount >= 0 ? r.wearCount : status === 'worn' ? 1 : 0,
+      imageUrl: isStr(r.imageUrl) ? r.imageUrl : null,
+      isUniformWhiteTee: !!r.isUniformWhiteTee,
+      lastWornAt: isStr(r.lastWornAt) ? r.lastWornAt : null,
+      notes: isStr(r.notes) ? r.notes : '',
+      createdAt: isStr(r.createdAt) ? r.createdAt : new Date().toISOString(),
+    });
+  });
+  return { items, skipped };
+}
 
 // ─── Undo helper ─────────────────────────────────────────────────────
 // Puts a removed entry back near where it was, without disturbing anything
@@ -1077,35 +1115,65 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
           };
         }
 
+        const { items: restoredItems, skipped } = sanitizeBackupItems(data.items);
+        if (restoredItems.length === 0 && data.items.length > 0) {
+          return {
+            success: false,
+            count: 0,
+            error: 'No valid clothing items found in this backup.',
+          };
+        }
+
         // Restore items
-        setItems(data.items);
-        await persist(data.items);
+        setItems(restoredItems);
+        await persist(restoredItems);
 
-        // Restore outfits if present
+        // Restore outfits if present (only well-formed entries)
         if (Array.isArray(data.savedOutfits)) {
-          setSavedOutfits(data.savedOutfits);
-          await persistOutfits(data.savedOutfits);
+          const outfits: SavedOutfit[] = data.savedOutfits
+            .filter((o: any) => o && isStr(o.id) && isStr(o.name))
+            .map((o: any) => ({
+              ...o,
+              topId: isStr(o.topId) ? o.topId : '',
+              bottomId: isStr(o.bottomId) ? o.bottomId : '',
+              tags: Array.isArray(o.tags) ? o.tags.filter(isStr) : [],
+              createdAt: isStr(o.createdAt) ? o.createdAt : new Date().toISOString(),
+            }));
+          setSavedOutfits(outfits);
+          await persistOutfits(outfits);
         }
 
-        // Restore wear history if present
+        // Restore wear history if present (only well-formed entries)
         if (Array.isArray(data.wearHistory)) {
-          setWearHistory(data.wearHistory);
-          await persistWearHistory(data.wearHistory);
+          const logs: WearLogEntry[] = data.wearHistory.filter(
+            (l: any) => l && isStr(l.id) && isStr(l.wornAt) && Array.isArray(l.itemIds),
+          );
+          setWearHistory(logs);
+          await persistWearHistory(logs);
         }
 
-        // Restore active location if present
-        if (data.currentLocation) {
+        if (skipped > 0) {
+          console.warn(`[DormDrobe] Restore skipped ${skipped} malformed item(s)`);
+        }
+
+        // Restore active location if present (only a real place, never the bag)
+        if (data.currentLocation === 'batangas_dorm' || data.currentLocation === 'calamba_home') {
           setCurrentLocationState(data.currentLocation);
           await AppStorage.setItem(LOCATION_KEY, data.currentLocation);
         }
 
         // Restore custom location names if present
-        if (data.locationNames) {
-          setLocationNames(data.locationNames);
-          await AppStorage.setItem(LOCATION_NAMES_KEY, JSON.stringify(data.locationNames));
+        if (data.locationNames && typeof data.locationNames === 'object') {
+          const names: LocationNames = { ...DEFAULT_LOCATION_NAMES };
+          (Object.keys(DEFAULT_LOCATION_NAMES) as (keyof LocationNames)[]).forEach((k) => {
+            const v = data.locationNames[k];
+            if (isStr(v) && v.trim()) names[k] = v.trim();
+          });
+          setLocationNames(names);
+          await AppStorage.setItem(LOCATION_NAMES_KEY, JSON.stringify(names));
         }
 
-        return { success: true, count: data.items.length };
+        return { success: true, count: restoredItems.length };
       } catch (err: any) {
         return {
           success: false,
