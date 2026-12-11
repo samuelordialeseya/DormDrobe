@@ -43,12 +43,15 @@ interface TabButtonProps {
   onPress: () => void;
 }
 
+const INACTIVE_TAB_OPACITY = 0.85;
+
 function TabButton({ route, isFocused, tabWidth, onPress }: TabButtonProps) {
   const tab = TABS.find((t) => t.name === route.name) ?? TABS[0];
   const IconComponent = tab.Icon;
 
   const scaleAnim = useRef(new Animated.Value(isFocused ? 1.02 : 0.90)).current;
-  const opacityAnim = useRef(new Animated.Value(isFocused ? 1 : 0.52)).current;
+  // Inactive tabs are dimmed slightly; 0.52 made the labels unreadable (WCAG contrast)
+  const opacityAnim = useRef(new Animated.Value(isFocused ? 1 : INACTIVE_TAB_OPACITY)).current;
 
   useEffect(() => {
     Animated.parallel([
@@ -59,14 +62,14 @@ function TabButton({ route, isFocused, tabWidth, onPress }: TabButtonProps) {
         friction: 26,
       }),
       Animated.timing(opacityAnim, {
-        toValue: isFocused ? 1 : 0.52,
+        toValue: isFocused ? 1 : INACTIVE_TAB_OPACITY,
         duration: 180,
         useNativeDriver: true,
       }),
     ]).start();
   }, [isFocused]);
 
-  const iconColor = isFocused ? Colors.textPrimary : Colors.textTertiary;
+  const iconColor = isFocused ? Colors.textPrimary : Colors.textSecondary;
 
   return (
     <TouchableOpacity
@@ -450,7 +453,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   tabLabelInactive: {
-    color: Colors.textTertiary,
+    color: Colors.textSecondary,
     fontWeight: '500',
   },
 });

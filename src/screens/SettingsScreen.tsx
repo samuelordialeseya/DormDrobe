@@ -219,7 +219,7 @@ export default function SettingsScreen() {
               <View style={styles.techPillRow}>
                 <View style={styles.techPill}>
                   <Check size={12} color={Colors.statusClean} />
-                  <Text style={styles.techPillText}>IndexedDB (Unlimited MB)</Text>
+                  <Text style={styles.techPillText}>{Platform.OS === 'web' ? 'Saved in this browser' : 'Saved on this phone'}</Text>
                 </View>
                 <PressableScale onPress={handleEnablePersistence}>
                   <View style={[styles.techPill, isPersisted && styles.techPillActive]}>

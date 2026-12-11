@@ -22,7 +22,7 @@ export default function TabNavigator() {
     >
       <Tab.Screen name="Home" component={HomeScreen} />
       <Tab.Screen name="Closet" component={ClosetScreen} />
-      <Tab.Screen name="FitGen" component={FitGeneratorScreen} />
+      <Tab.Screen name="FitGen" component={FitGeneratorScreen} options={{ title: 'Outfits' }} />
       <Tab.Screen name="Settings" component={SettingsScreen} />
       <Tab.Screen
         name="Add"
