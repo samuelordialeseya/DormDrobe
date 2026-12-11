@@ -23,7 +23,7 @@ import LiquidGlassLocationSwitch from '../components/LiquidGlassLocationSwitch';
 import {
   SavedOutfit,
   ClothingItem,
-  isDirtyStatus,
+  isReadyStatus,
   isSockItem,
   isUndergarmentItem,
   isIntimatesItem,
@@ -133,7 +133,7 @@ export default function FitGeneratorScreen() {
   const tops = useMemo(() => {
     return items.filter((i) => {
       if (i.location !== currentLocation) return false;
-      if (cleanOnly && isDirtyStatus(i.status)) return false;
+      if (cleanOnly && !isReadyStatus(i.status)) return false;
       if (uniformOnly && !i.isUniformWhiteTee) return false;
       return i.category === 'tops' || i.category === 'outerwear';
     });
@@ -142,7 +142,7 @@ export default function FitGeneratorScreen() {
   const bottoms = useMemo(() => {
     return items.filter((i) => {
       if (i.location !== currentLocation) return false;
-      if (cleanOnly && isDirtyStatus(i.status)) return false;
+      if (cleanOnly && !isReadyStatus(i.status)) return false;
       return i.category === 'bottoms';
     });
   }, [items, currentLocation, cleanOnly]);
@@ -150,7 +150,7 @@ export default function FitGeneratorScreen() {
   const shoes = useMemo(() => {
     return items.filter((i) => {
       if (i.location !== currentLocation) return false;
-      if (cleanOnly && isDirtyStatus(i.status)) return false;
+      if (cleanOnly && !isReadyStatus(i.status)) return false;
       return i.category === 'footwear';
     });
   }, [items, currentLocation, cleanOnly]);
@@ -158,7 +158,7 @@ export default function FitGeneratorScreen() {
   const accessories = useMemo(() => {
     return items.filter((i) => {
       if (i.location !== currentLocation) return false;
-      if (cleanOnly && isDirtyStatus(i.status)) return false;
+      if (cleanOnly && !isReadyStatus(i.status)) return false;
       return i.category === 'accessories';
     });
   }, [items, currentLocation, cleanOnly]);
@@ -166,7 +166,7 @@ export default function FitGeneratorScreen() {
   const socks = useMemo(() => {
     return items.filter((i) => {
       if (i.location !== currentLocation) return false;
-      if (cleanOnly && isDirtyStatus(i.status)) return false;
+      if (cleanOnly && !isReadyStatus(i.status)) return false;
       return isSockItem(i);
     });
   }, [items, currentLocation, cleanOnly]);
@@ -174,7 +174,7 @@ export default function FitGeneratorScreen() {
   const undergarments = useMemo(() => {
     return items.filter((i) => {
       if (i.location !== currentLocation) return false;
-      if (cleanOnly && isDirtyStatus(i.status)) return false;
+      if (cleanOnly && !isReadyStatus(i.status)) return false;
       return isUndergarmentItem(i);
     });
   }, [items, currentLocation, cleanOnly]);

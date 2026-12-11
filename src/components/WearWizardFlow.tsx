@@ -21,6 +21,7 @@ import {
   DEFAULT_ESSENTIAL_SLOTS,
   doesItemMatchWizardSlot,
   isDirtyStatus,
+  isReadyStatus,
   isIntimatesItem,
   getWornCount,
   formatStatusLabel,
@@ -298,7 +299,7 @@ export default function WearWizardFlow({
       if (!stillValid) {
         // Only ever pre-pick a clean piece. A worn piece must be chosen (and confirmed) by the user.
         const cleanCandidate = hereItems.find(
-          (it) => doesItemMatchWizardSlot(it, slot) && !isDirtyStatus(it.status),
+          (it) => doesItemMatchWizardSlot(it, slot) && isReadyStatus(it.status),
         );
         if (cleanCandidate) {
           nextSelections[slot] = cleanCandidate.id;
@@ -331,7 +332,7 @@ export default function WearWizardFlow({
   const slotFilteredItems = useMemo(() => {
     return slotAllWearableItems
       .filter((it) => {
-        if (cleanOnly && isDirtyStatus(it.status)) return false;
+        if (cleanOnly && !isReadyStatus(it.status)) return false;
         if (currentSlot === 'tops' && uniformOnly && !it.isUniformWhiteTee) return false;
         return true;
       })

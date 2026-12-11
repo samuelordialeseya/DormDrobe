@@ -20,6 +20,8 @@ import {
   Category,
   CATEGORY_LABELS,
   isDirtyStatus,
+  isReadyStatus,
+  isSockItem,
 } from '../types/wardrobe';
 import FadeSlideIn from '../components/FadeSlideIn';
 import PressableScale from '../components/PressableScale';
@@ -63,7 +65,7 @@ export default function HomeScreen() {
 
   // ── Stats for the closet I'm at right now ────────────────────────
   const hereItems = items.filter((i) => i.location === displayedLocation);
-  const readyCount = hereItems.filter((i) => !isDirtyStatus(i.status)).length;
+  const readyCount = hereItems.filter((i) => isReadyStatus(i.status)).length;
   const laundryCount = hereItems.filter((i) => isDirtyStatus(i.status)).length;
   const bagItems = items.filter((i) => i.location === 'in_transit_bag');
   const bagDirtyCount = bagItems.filter((i) => isDirtyStatus(i.status)).length;
@@ -116,7 +118,7 @@ export default function HomeScreen() {
   const categoryStats = useMemo(() => {
     return SUPPLY_CATEGORIES.map((cat) => {
       const catItems = hereItems.filter((i) => i.category === cat);
-      const cleanCount = catItems.filter((i) => !isDirtyStatus(i.status)).length;
+      const cleanCount = catItems.filter((i) => isReadyStatus(i.status)).length;
       const dirtyCount = catItems.filter((i) => isDirtyStatus(i.status)).length;
       const totalCount = catItems.length;
 
@@ -152,15 +154,18 @@ export default function HomeScreen() {
     });
   }, [hereItems]);
 
-  // Essential daily supply calculation (Underwear, Tops, Bottoms)
+  // Essential daily supply calculation (Underwear, Tops, Bottoms).
+  // Socks live in the underwear category but don't count as a day of underwear.
+  const isUnderwearProper = (i: { category: Category; name?: string; notes?: string }) =>
+    i.category === 'underwear' && !isSockItem(i);
   const underwearClean = hereItems.filter(
-    (i) => i.category === 'underwear' && !isDirtyStatus(i.status)
+    (i) => isUnderwearProper(i) && isReadyStatus(i.status)
   ).length;
   const topsClean = hereItems.filter(
-    (i) => i.category === 'tops' && !isDirtyStatus(i.status)
+    (i) => i.category === 'tops' && isReadyStatus(i.status)
   ).length;
   const bottomsClean = hereItems.filter(
-    (i) => i.category === 'bottoms' && !isDirtyStatus(i.status)
+    (i) => i.category === 'bottoms' && isReadyStatus(i.status)
   ).length;
 
   const essentialBreakdown = useMemo(() => {
@@ -168,7 +173,7 @@ export default function HomeScreen() {
       {
         label: 'Underwear',
         count: underwearClean,
-        exists: hereItems.some((i) => i.category === 'underwear'),
+        exists: hereItems.some(isUnderwearProper),
       },
       {
         label: 'Tops',

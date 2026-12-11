@@ -29,6 +29,8 @@ import {
   ClothingItem,
   CATEGORY_LABELS,
   isDirtyStatus,
+  isReadyStatus,
+  isSockItem,
 } from '../types/wardrobe';
 import { Colors, Radii, Spacing, Typography } from '../theme/theme';
 import {
@@ -338,9 +340,12 @@ export default function ClosetScreen() {
 
   // 3-Day Weekend formula: 3 tops + 2 bottoms + 3 underwear + 1 footwear (clean ones here)
   const handleWeekendPreset = () => {
-    const cleanHere = packSource.filter((it) => !isDirtyStatus(it.status));
+    const cleanHere = packSource.filter((it) => isReadyStatus(it.status));
     const pick = (cat: Category, n: number) =>
-      cleanHere.filter((it) => it.category === cat).slice(0, n);
+      cleanHere
+        // Socks share the underwear category but aren't a day's underwear
+        .filter((it) => it.category === cat && (cat !== 'underwear' || !isSockItem(it)))
+        .slice(0, n);
     const picked = [
       ...pick('tops', 3),
       ...pick('bottoms', 2),
@@ -561,6 +566,8 @@ export default function ClosetScreen() {
                 <Text style={styles.subtitle} numberOfLines={1}>
                   {showAllPlaces
                     ? `${items.length} pieces across all places`
+                    : zoneItems.bag.length > 0
+                    ? `${zoneItems.all.length - zoneItems.bag.length} at ${place} · ${zoneItems.bag.length} in bag`
                     : `${zoneItems.all.length} pieces at ${place}`}
                 </Text>
               </View>

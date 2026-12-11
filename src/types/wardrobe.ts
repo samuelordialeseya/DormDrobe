@@ -103,6 +103,13 @@ export const DIRTY_STATUSES: Status[] = ['worn', 'in_laundry', 'drying'];
 export const isDirtyStatus = (status: Status): boolean => DIRTY_STATUSES.includes(status);
 
 /**
+ * True when a piece can actually be worn today: not dirty and not misplaced.
+ * Use this for "ready" counts, supply estimates and outfit picking.
+ */
+export const isReadyStatus = (status: Status): boolean =>
+  !isDirtyStatus(status) && status !== 'misplaced';
+
+/**
  * Times a piece has been worn since its last wash.
  * Worn pieces always count as at least 1; every other status counts as 0.
  */
