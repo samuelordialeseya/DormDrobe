@@ -500,14 +500,17 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
 
       // Safely update saved outfits referencing this item
       setSavedOutfits((prev) => {
-        const next = prev.map((o) => {
-          if (o.outerwearId === id) return { ...o, outerwearId: null };
-          if (o.shoesId === id) return { ...o, shoesId: null };
-          if (o.accessoriesId === id) return { ...o, accessoriesId: null };
-          if (o.socksId === id) return { ...o, socksId: null };
-          if (o.underwearId === id) return { ...o, underwearId: null };
-          return o;
-        });
+        // Clear the deleted piece from every slot it occupies (not just the first match)
+        const next = prev.map((o) => ({
+          ...o,
+          topId: o.topId === id ? '' : o.topId,
+          bottomId: o.bottomId === id ? '' : o.bottomId,
+          outerwearId: o.outerwearId === id ? null : o.outerwearId,
+          shoesId: o.shoesId === id ? null : o.shoesId,
+          accessoriesId: o.accessoriesId === id ? null : o.accessoriesId,
+          socksId: o.socksId === id ? null : o.socksId,
+          underwearId: o.underwearId === id ? null : o.underwearId,
+        }));
         persistOutfits(next);
         return next;
       });
@@ -828,7 +831,8 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
   );
 
   const logOutfitWorn = useCallback(
-    (itemIds: string[], outfitName?: string, outfitId?: string) => {
+    (rawItemIds: string[], outfitName?: string, outfitId?: string) => {
+      const itemIds = Array.from(new Set(rawItemIds));
       const nowIso = new Date().toISOString();
       const idSet = new Set(itemIds);
 

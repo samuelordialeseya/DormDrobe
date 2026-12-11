@@ -945,7 +945,9 @@ export default function FitGeneratorScreen() {
                       showsHorizontalScrollIndicator={false}
                       contentContainerStyle={styles.collageRow}
                     >
-                      {[top, outerwear, bottom, shoe, acc, sock, und].filter(Boolean).map((piece, idx) => (
+                      {[top, outerwear, bottom, shoe, acc, sock, und]
+                        .filter((p, i, arr) => !!p && arr.findIndex((q) => q?.id === p.id) === i)
+                        .map((piece, idx) => (
                         <View key={piece?.id ?? idx} style={styles.collageThumb}>
                           {piece && isIntimatesItem(piece) ? (
                             <IntimatesMockupBadge item={piece} variant="thumb" size={56} />
@@ -1049,7 +1051,9 @@ export default function FitGeneratorScreen() {
                   month: 'short',
                   day: 'numeric',
                 });
-                const wornPieces = log.itemIds.map((id) => items.find((i) => i.id === id)).filter(Boolean);
+                const wornPieces = Array.from(new Set(log.itemIds))
+                  .map((id) => items.find((i) => i.id === id))
+                  .filter(Boolean);
 
                 return (
                   <View key={log.id} style={styles.wearLogCard}>

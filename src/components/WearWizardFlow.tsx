@@ -558,8 +558,10 @@ export default function WearWizardFlow({
     let finalOutfitName = trimmedName || undefined;
 
     if (saveToLookbook) {
-      const topId = selections.tops ?? selections.outerwear ?? itemIds[0];
-      const bottomId = selections.bottoms ?? itemIds[1] ?? itemIds[0];
+      // Each piece goes in its own slot only. An outfit without a top or bottom
+      // (e.g. underwear only) leaves those slots empty instead of repeating a piece.
+      const topId = selections.tops ?? '';
+      const bottomId = selections.bottoms ?? '';
       const newOutfitId = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
       const lookbookName = trimmedName || `Outfit #${savedOutfits.length + 1}`;
 

@@ -312,7 +312,9 @@ export function doesItemMatchWizardSlot(item: ClothingItem, slot: WizardSlot): b
 export interface SavedOutfit {
   id: string;
   name: string;
+  /** Empty string when the outfit has no top */
   topId: string;
+  /** Empty string when the outfit has no bottom */
   bottomId: string;
   outerwearId?: string | null;
   shoesId?: string | null;
