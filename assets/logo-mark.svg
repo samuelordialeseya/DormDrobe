@@ -1,0 +1,6 @@
+<svg width="204" height="256" viewBox="0 0 204 256" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- DormDrobe Primary Mark (Dark Ink) -->
+  <rect x="0" y="0" width="96" height="256" fill="#141413"/>
+  <path d="M108 0H160C184.301 0 204 19.6995 204 44V212C204 236.301 184.301 256 160 256H108V0Z" fill="#141413"/>
+  <circle cx="131" cy="128" r="10" fill="#486A51"/>
+</svg>

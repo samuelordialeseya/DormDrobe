@@ -1,10 +1,9 @@
 <p align="center">
-  <img
-    src="assets/brand-dormdrobe.svg"
-    alt="DormDrobe Logo"
-    width="72"
-    style="background:#141413;padding:20px;border-radius:18px;display:inline-block;"
-  />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-lockup-light.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/logo-lockup.svg" />
+    <img src="assets/logo-lockup.svg" alt="DormDrobe Logo" height="56" />
+  </picture>
 </p>
 
 <h1 align="center">DormDrobe — Smart Split-Wardrobe & Commuter Luggage Assistant</h1>
