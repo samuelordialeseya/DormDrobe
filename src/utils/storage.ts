@@ -35,134 +35,82 @@ function getIndexedDB(): Promise<IDBDatabase> {
   return dbPromise;
 }
 
-async function idbGet(key: string): Promise<string | null> {
-  const db = await getIndexedDB();
-  return new Promise((resolve) => {
-    try {
-      const tx = db.transaction(STORE_NAME, 'readonly');
-      const store = tx.objectStore(STORE_NAME);
-      const req = store.get(key);
-      req.onsuccess = () => resolve(req.result ?? null);
-      req.onerror = () => resolve(null);
-    } catch {
-      resolve(null);
-    }
-  });
+
+function warn() {
+  window.dispatchEvent(new Event('dormdrobe:storage'));
 }
 
-async function idbSet(key: string, value: string): Promise<void> {
-  const db = await getIndexedDB();
-  return new Promise((resolve, reject) => {
-    try {
+// Commit all wardrobe records together. Wait for the transaction, not just put().
+async function commit(entries: [string, string][], reset = false) {
+  if (Platform.OS !== 'web') return AsyncStorage.multiSet(entries);
+  try {
+    const db = await getIndexedDB().catch(() => null);
+    if (!db) {
+      if (reset) {
+        for (const key of Object.keys(localStorage)) {
+          if (key.startsWith('@dormdrobe/')) localStorage.removeItem(key);
+        }
+        throw Error('Local storage cleared. IndexedDB is unavailable. Clear browser site data to finish deletion.');
+      }
+      // Single-key fallback for browsers without IndexedDB.
+      const data = JSON.parse(localStorage.getItem('@dormdrobe/fallback') || '{}');
+      localStorage.setItem('@dormdrobe/fallback', JSON.stringify({...data,...Object.fromEntries(entries)}));
+      return;
+    }
+    await new Promise<void>((resolve,reject) => {
       const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error || Error('Could not save wardrobe'));
       const store = tx.objectStore(STORE_NAME);
-      const req = store.put(value, key);
-      req.onsuccess = () => resolve();
-      req.onerror = () => reject(req.error);
-    } catch (e) {
-      reject(e);
+      if (reset) store.clear();
+      for (const [key,value] of entries) store.put(value,key);
+    });
+    // Retire old duplicate copies only after the new record is durable.
+    for (const [key] of entries) {
+      try { localStorage.removeItem(key); } catch { /* restricted browser */ }
     }
-  });
+  } catch (error) {
+    warn();
+    throw error;
+  }
 }
 
-async function idbRemove(key: string): Promise<void> {
-  const db = await getIndexedDB();
-  return new Promise((resolve) => {
-    try {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      const store = tx.objectStore(STORE_NAME);
-      const req = store.delete(key);
-      req.onsuccess = () => resolve();
-      req.onerror = () => resolve();
-    } catch {
-      resolve();
-    }
-  });
-}
-
-/**
- * Universal storage adapter:
- * - On Web: Prefers IndexedDB (unlimited, asynchronous, persists photos safely).
- *           Falls back to window.localStorage if IndexedDB is blocked.
- * - On Native (iOS/Android): uses @react-native-async-storage/async-storage.
- */
 export const AppStorage = {
   async getItem(key: string): Promise<string | null> {
-    if (Platform.OS === 'web' && typeof window !== 'undefined') {
-      try {
-        const idbVal = await idbGet(key);
-        if (idbVal !== null) return idbVal;
-      } catch {
-        // Fall back to localStorage
-      }
-      try {
-        if (window.localStorage) {
-          return window.localStorage.getItem(key);
-        }
-      } catch {
-        return null;
-      }
-    }
+    if (Platform.OS !== 'web') return AsyncStorage.getItem(key);
+    const db = await getIndexedDB().catch(() => null);
     try {
-      return await AsyncStorage.getItem(key);
-    } catch {
-      return null;
+      if (!db && key === '@dormdrobe/current_location') {
+        window.dispatchEvent(new Event('dormdrobe:fallback'));
+      }
+      if (db) {
+        const value = await new Promise<string | undefined>((resolve,reject) => {
+          const req = db.transaction(STORE_NAME).objectStore(STORE_NAME).get(key);
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+        if (value != null) return value;
+      }
+      const fallback = JSON.parse(localStorage.getItem('@dormdrobe/fallback') || '{}');
+      return fallback[key] ?? localStorage.getItem(key);
+    } catch (error) {
+      warn();
+      throw error;
     }
   },
-
-  async setItem(key: string, value: string): Promise<void> {
-    if (Platform.OS === 'web' && typeof window !== 'undefined') {
-      let savedInIdb = false;
-      try {
-        await idbSet(key, value);
-        savedInIdb = true;
-      } catch {
-        // Fall back to localStorage if IndexedDB fails
-      }
-      try {
-        if (window.localStorage) {
-          window.localStorage.setItem(key, value);
-        }
-      } catch (err) {
-        // If localStorage fails because of quota but IndexedDB succeeded, ignore the error
-        if (!savedInIdb) {
-          console.warn('[DormDrobe] Storage setItem failed across both IndexedDB and localStorage:', err);
-        }
-      }
-      return;
-    }
-    try {
-      await AsyncStorage.setItem(key, value);
-    } catch (e) {
-      console.warn('[DormDrobe] Storage setItem error:', e);
-    }
+  setItem(key: string, value: string) {
+    return commit([[key,value]]);
   },
-
-  async removeItem(key: string): Promise<void> {
-    if (Platform.OS === 'web' && typeof window !== 'undefined') {
-      try {
-        await idbRemove(key);
-      } catch {}
-      try {
-        if (window.localStorage) {
-          window.localStorage.removeItem(key);
-        }
-      } catch {}
-      return;
-    }
-    try {
-      await AsyncStorage.removeItem(key);
-    } catch (e) {
-      console.warn('[DormDrobe] Storage removeItem error:', e);
+  commit,
+  async erase() {
+    // Keep only empty lists so first-run demo items do not reappear.
+    await commit(['clothing','saved_outfits','wear_history'].map(k => ['@dormdrobe/'+k,'[]']), true);
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith('@dormdrobe/')) localStorage.removeItem(key);
     }
   },
 };
 
-/**
- * Tells Safari (iOS) and Chromium (Android) to mark storage as "persistent"
- * instead of "best-effort". When granted, iOS will not automatically purge
- * the PWA's cached data under storage pressure or periodic cleanups.
- */
 export async function requestPersistentStorage(): Promise<boolean> {
   if (
     Platform.OS === 'web' &&

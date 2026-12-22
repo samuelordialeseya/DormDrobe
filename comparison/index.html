@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DormDrobe • Release comparison</title>
+<style>
+body{margin:0 auto;padding:5vw;max-width:920px;background:#f6f5ef;color:#22382e;font:16px/1.5 system-ui}
+h1{font-size:clamp(34px,6vw,60px);line-height:1;letter-spacing:-.05em;margin:18px 0}
+h2{letter-spacing:-.035em;margin:0}
+a{color:#175c43}
+header,section{padding:32px 0;border-bottom:1px solid #ccd3ca}
+div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(10px,3vw,36px)}
+figure{margin:0}
+img{width:100%;display:block;border-radius:16px;box-shadow:0 5px 22px #233d3112}
+figcaption,small{display:block;text-transform:uppercase;font-size:12px;letter-spacing:.12em;font-weight:700;padding:14px 0}
+table{width:100%;text-align:left;border-collapse:collapse;background:white}
+th,td{padding:10px;border-bottom:1px solid #e3e9df}
+@media(max-width:520px){table{font-size:13px}th,td{padding:6px}}
+</style>
+<header><small>DormDrobe / Web release review</small><h1>Before &amp; after</h1>
+<p>Actual production exports in fresh Microsoft Edge profiles on Windows. Mobile viewport 390 × 844. Select any image to open the original. <a href="#pages">Jump to new screens</a></p>
+<table><tr><th>Check</th><th>Before</th><th>After</th></tr>
+<tr><td>Offline startup</td><td>Splash only</td><td>Home usable</td></tr>
+<tr><td>External requests</td><td>31</td><td>0</td></tr>
+<tr><td>Home axe rule violations</td><td>4</td><td>0</td></tr>
+<tr><td>Settings axe rule violations</td><td>5</td><td>0</td></tr>
+<tr><td>Expo JS bundle</td><td>1,247,973 B</td><td>1,251,072 B</td></tr>
+<tr><td>First contentful paint</td><td>1,280 ms</td><td>748 ms</td></tr></table>
+<p>Network counts include attempted requests across the sampled session. Bundle sizes are uncompressed and exclude the service worker, separate site script, illustrations and HTML. Single local paint samples show different first screens and cannot establish a speed improvement. Automated accessibility results cover only sampled states.</p>
+<a href="before/stats.json">Baseline data</a> · <a href="after/stats.json">Updated data</a></header>
+<section><h2>First visit</h2><p>The original opened directly to Home. The welcome screen now links to both policies before the wardrobe opens.</p><div><figure><figcaption>before</figcaption><a href="before/home.png"><img alt="before home" loading="lazy" src="before/home.png"></a></figure><figure><figcaption>after</figcaption><a href="after/launch.png"><img alt="after launch" loading="lazy" src="after/launch.png"></a></figure></div></section>
+<section><h2>Home</h2><p>The same starter wardrobe after continuing.</p><div><figure><figcaption>before</figcaption><a href="before/home.png"><img alt="before home" loading="lazy" src="before/home.png"></a></figure><figure><figcaption>after</figcaption><a href="after/home.png"><img alt="after home" loading="lazy" src="after/home.png"></a></figure></div></section>
+<section><h2>Closet</h2><p>Local garment illustrations replace remote photos.</p><div><figure><figcaption>before</figcaption><a href="before/closet.png"><img alt="before closet" loading="lazy" src="before/closet.png"></a></figure><figure><figcaption>after</figcaption><a href="after/closet.png"><img alt="after closet" loading="lazy" src="after/closet.png"></a></figure></div></section>
+<section><h2>Settings</h2><p>Inventory and location controls come first.</p><div><figure><figcaption>before</figcaption><a href="before/settings.png"><img alt="before settings" loading="lazy" src="before/settings.png"></a></figure><figure><figcaption>after</figcaption><a href="after/settings.png"><img alt="after settings" loading="lazy" src="after/settings.png"></a></figure></div></section>
+<section><h2>Privacy and backups</h2><p>Storage and backup guidance now covers browser deletion and unencrypted exports.</p><div><figure><figcaption>before</figcaption><a href="before/settings.png"><img alt="before settings" loading="lazy" src="before/settings.png"></a></figure><figure><figcaption>after</figcaption><a href="after/settings1.png"><img alt="after settings1" loading="lazy" src="after/settings1.png"></a></figure></div></section>
+<section><h2>Managing your data</h2><p>Clearing clothing and deleting all local data are separate actions.</p><div><figure><figcaption>before</figcaption><a href="before/settings1.png"><img alt="before settings1" loading="lazy" src="before/settings1.png"></a></figure><figure><figcaption>after</figcaption><a href="after/settings2.png"><img alt="after settings2" loading="lazy" src="after/settings2.png"></a></figure></div></section>
+<section><h2>Offline startup</h2><p>A fresh tab without a network connection after online setup. The original stopped at the splash screen.</p><div><figure><figcaption>before</figcaption><a href="before/offline.png"><img alt="before offline" loading="lazy" src="before/offline.png"></a></figure><figure><figcaption>after</figcaption><a href="after/offline.png"><img alt="after offline" loading="lazy" src="after/offline.png"></a></figure></div></section>
+<section><h2>Desktop Settings</h2><p>Both captures use a 1366 × 900 viewport.</p><div><figure><figcaption>before</figcaption><a href="before/desktop.png"><img alt="before desktop" loading="lazy" src="before/desktop.png"></a></figure><figure><figcaption>after</figcaption><a href="after/desktop.png"><img alt="after desktop" loading="lazy" src="after/desktop.png"></a></figure></div></section>
+<section id="pages"><h2>New screens</h2><p>Preview build with contact details pending. The update prompt used a simulated second release.</p><div>
+<figure><figcaption>App update</figcaption><a href="after/update.png"><img alt="App update update" loading="lazy" src="after/update.png"></a></figure>
+<figure><figcaption>Delete confirmation</figcaption><a href="after/delete.png"><img alt="Delete confirmation delete" loading="lazy" src="after/delete.png"></a></figure>
+<figure><figcaption>Privacy Policy</figcaption><a href="after/privacy.png"><img alt="Privacy Policy privacy" loading="lazy" src="after/privacy.png"></a></figure>
+<figure><figcaption>Terms of Service</figcaption><a href="after/terms.png"><img alt="Terms of Service terms" loading="lazy" src="after/terms.png"></a></figure>
+<figure><figcaption>Installation and support</figcaption><a href="after/support.png"><img alt="Installation and support support" loading="lazy" src="after/support.png"></a></figure>
+<figure><figcaption>About DormDrobe</figcaption><a href="after/about.png"><img alt="About DormDrobe about" loading="lazy" src="after/about.png"></a></figure>
+<figure><figcaption>License list excerpt</figcaption><a href="after/licenses.png"><img alt="License list excerpt licenses" loading="lazy" src="after/licenses.png"></a></figure></div></section></html>

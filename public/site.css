@@ -1,0 +1,32 @@
+#app {height:100%}
+.sr {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#welcome,.guide,#notice {font:16px/1.58 system-ui,sans-serif;color:#243c31}
+#welcome,.guide {background:radial-gradient(ellipse at 0 0,#d5e6d7,transparent 60%),radial-gradient(ellipse at 95% 100%,#ede1ce,transparent 60%),#f6f5f0}
+#welcome:not([hidden]) {position:fixed;inset:0;overflow:auto;display:flex;text-align:center;padding:24px 16px}
+#welcome article,.guide article,#notice {background:#ffffffdc;border:1px solid white;border-radius:30px;box-shadow:0 16px 52px #23432812}
+#welcome article {margin:auto;max-width:340px;padding:32px 24px 24px}
+#welcome img,.guide img {border-radius:25%}
+#welcome h1,.guide h1 {font-size:clamp(32px,8vw,42px);line-height:1.07;letter-spacing:-.045em;margin:16px 0}
+#welcome ul {list-style:none;text-align:left;background:#edf3eb;padding:16px;border-radius:18px;font-weight:550;font-size:15px;line-height:2.2}
+#welcome li:before {content:"✓";margin-right:10px;color:#316645}
+#welcome a,.guide a {color:#24583c;text-underline-offset:3px;font-weight:600}
+#welcome .fine,.guide small {font-size:14px}
+#welcome button,#notice button {border:0;background:#244f3a;color:white;font:bold 16px system-ui;border-radius:24px;padding:14px 20px;cursor:pointer}
+#welcome button {width:100%;margin:6px 0 14px}
+#notice {position:fixed;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(82%,400px);padding:18px;z-index:999999;background:white}
+#notice button {margin:8px 8px 0 0;font-size:14px}
+.guide {margin:0;padding:24px 14px;min-height:100vh}
+.guide article {max-width:640px;margin:0 auto;padding:clamp(20px,5vw,48px);overflow-wrap:anywhere}
+.guide header,.guide nav {display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:14px}
+.guide header {margin-bottom:32px}
+.guide h2 {margin:28px 0 4px;font-size:20px;letter-spacing:-.02em}
+.guide p {margin:6px 0 16px}
+.guide nav {border-top:1px solid #cbd9cc;padding-top:20px;margin-top:32px}
+.guide pre {white-space:pre-wrap;font-size:13px}
+.guide summary {cursor:pointer;padding:10px 0}
+:focus-visible {outline:3px solid #21659b;outline-offset:3px}
+.settingsLink {display:block;min-height:44px;box-sizing:border-box;text-align:left;font:550 15px/1.4 system-ui;color:#28553d;text-decoration:none;padding:12px 0;border:none;border-bottom:1px solid #254b3020;background:none;cursor:pointer}
+.settingsLink:hover {text-decoration:underline}
+.settingsLink.erase {color:#a12525;text-align:center}
+/* React Navigation keeps inactive screens mounted. Exclude them from keyboard navigation. */
+#root div[aria-hidden="true"][style*="opacity: 0;"] {visibility:hidden}

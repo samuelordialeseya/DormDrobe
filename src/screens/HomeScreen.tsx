@@ -145,7 +145,7 @@ export default function HomeScreen() {
         healthStatus = 'empty';
         statusText = '0 clean left!';
       } else if (cleanCount <= 2) {
-        healthColor = '#D97706'; // Warm Amber
+        healthColor = '#975009'; // Warm Amber
         healthStatus = 'low';
         statusText = `${cleanCount} left · low`;
       } else {
@@ -492,9 +492,9 @@ export default function HomeScreen() {
                       {minDaysLeft === 0 ? (
                         <AlertTriangle size={15} color="#DC2626" />
                       ) : minDaysLeft <= 2 ? (
-                        <AlertTriangle size={15} color="#D97706" />
+                        <AlertTriangle size={15} color="#975009" />
                       ) : (
-                        <Check size={14} color="#16A34A" strokeWidth={2.5} />
+                        <Check size={14} color="#116B39" strokeWidth={2.5} />
                       )}
                       <Text
                         style={[
@@ -504,8 +504,8 @@ export default function HomeScreen() {
                               minDaysLeft === 0
                                 ? '#DC2626'
                                 : minDaysLeft <= 2
-                                ? '#D97706'
-                                : '#16A34A',
+                                ? '#975009'
+                                : '#116B39',
                           },
                         ]}
                         numberOfLines={1}

@@ -8,7 +8,9 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
     />
-    <title>%WEB_TITLE%</title>
+    <title>DormDrobe | Your wardrobe at home and away</title>
+    <link rel="stylesheet" href="/site.css">
+    <meta name="description" content="Plan outfits, track laundry and pack between home and dorm. Free, with no account required.">
 
     <!-- Installed-app (standalone) behaviour on iOS and Android -->
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -110,13 +112,23 @@
       <img src="/icons/icon-180.png" alt="" />
       <span>DormDrobe</span>
     </div>
-    <div id="root"></div>
-    <script>
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', function () {
-          navigator.serviceWorker.register('/sw.js').catch(function () {});
-        });
-      }
-    </script>
+    <main id="welcome" hidden>
+      <article>
+        <img src="/icons/icon-192.png" alt="" width="82" height="82">
+        <h1>Welcome to<br>DormDrobe</h1>
+        <p>One wardrobe, from home to dorm.</p>
+        <ul>
+          <li>Photos stay in this browser</li>
+          <li>No account or tracking</li>
+          <li>Works offline after setup</li>
+        </ul>
+        <p class="fine">Back up before clearing your browser data. By continuing, you agree to the <a href="/terms">Terms of Service</a> and acknowledge the <a href="/privacy">Privacy Policy</a>.</p>
+        <button id="start">Get Started</button>
+        <a class="fine" href="/support">Installation &amp; help</a>
+      </article>
+    </main>
+    <main id="app" hidden><h1 class="sr">DormDrobe</h1><div id="root"></div></main>
+    <aside id="notice" hidden aria-live="polite"></aside>
+    <script src="/site.js"></script>
   </body>
 </html>

@@ -23,6 +23,10 @@
 
 ---
 
+## Web release
+
+[Firebase build and release checks](RELEASE.md) · [Before and after gallery](comparison/index.html)
+
 ## About DormDrobe
 
 DormDrobe is a smart split-location capsule wardrobe and commuter luggage assistant designed specifically for **Batangas State University (BatStateU)** dormers, commuters, and students who split their living spaces between **Batangas Dorm** and **Calamba Home**.
@@ -43,7 +47,7 @@ DormDrobe's core mechanism: the barrier to wardrobe tracking is effortless (1-ta
 - **Commuter Luggage & 1-Tap Unpack:** Dedicated "In-Transit Bag" buffer with 1-tap arrival unpacking that auto-transfers transit garments to the current dormitory or home closet.
 - **Tactile Botanical Lifecycle:** 5-state condition triage (`Clean`, `Worn`, `In Laundry`, `Drying`, `Misplaced`) with undoable batch actions.
 - **Interactive Fit Studio & Live Lookbook:** Kinetic slot-machine style dice generator, multi-row outfit sliders, wear frequency logs, and real-time location/status validation.
-- **100% On-Device & Private:** Operates fully offline via AsyncStorage / IndexedDB. Nothing is uploaded; move between phones with a JSON backup file.
+- **Local wardrobe storage** — The PWA works offline after setup. Keep a private JSON backup before changing devices or clearing browser data.
 
 ---
 
@@ -231,7 +235,7 @@ npm install
 
 ### No Configuration Needed
 
-DormDrobe runs out of the box in **100% Local-First / Zero-Knowledge mode**. There are no API keys, accounts, or servers — all data stays on the device.
+DormDrobe keeps the web wardrobe in IndexedDB with a local storage fallback. No account or wardrobe server is required. Hosting processes requests for app files.
 
 ### Pre-Seeded Student Wardrobe
 

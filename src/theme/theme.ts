@@ -36,8 +36,8 @@ export const Colors = {
   locInTransitBg: '#F0FDF4',
 
   // Semantic Status Tints (Botanical & Mineral Cleanliness Spectrum)
-  statusClean: '#16A34A',     // Laurel Forest Green (Clean & Ready)
-  statusWorn: '#D97706',      // Golden Ochre (Worn / Wearable)
+  statusClean: '#116B39',     // Laurel Forest Green (Clean & Ready)
+  statusWorn: '#975009',      // Golden Ochre (Worn / Wearable)
   statusLaundry: '#0284C7',   // Fresh Cerulean Wash Blue (In Laundry - crisp & distinct from worn)
   statusDrying: '#2563EB',    // Cobalt Air (Drying)
   statusMisplaced: '#DC2626', // Brick Crimson (Misplaced)

@@ -45,7 +45,7 @@ export default function SettingsScreen() {
   const [isPersisted, setIsPersisted] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [isRestoring, setIsRestoring] = useState(false);
-  const [confirmAction, setConfirmAction] = useState<'reset' | 'clear' | null>(null);
+  const [confirmAction, setConfirmAction] = useState<'reset' | 'clear' | 'erase' | null>(null);
   const [isActionLoading, setIsActionLoading] = useState(false);
 
   const [dormName, setDormName] = useState(locationNames.batangas_dorm);
@@ -58,13 +58,17 @@ export default function SettingsScreen() {
     setBagName(locationNames.in_transit_bag);
   }, [locationNames]);
 
-  const handleSaveLocationNames = () => {
-    updateLocationNames({
-      batangas_dorm: dormName.trim() || 'Batangas Dorm',
-      calamba_home: homeName.trim() || 'Calamba Home',
-      in_transit_bag: bagName.trim() || 'Transit Bag',
-    });
-    showToast({ message: 'Custom location names saved!', type: 'success' });
+  const handleSaveLocationNames = async () => {
+    try {
+      await updateLocationNames({
+        batangas_dorm: dormName.trim() || 'Batangas Dorm',
+        calamba_home: homeName.trim() || 'Calamba Home',
+        in_transit_bag: bagName.trim() || 'Transit Bag',
+      });
+      showToast({ message: 'Custom location names saved!', type: 'success' });
+    } catch {
+      showToast({ message: 'Could not save location names.', type: 'warning' });
+    }
   };
 
   useEffect(() => {
@@ -78,7 +82,7 @@ export default function SettingsScreen() {
     const granted = await requestPersistentStorage();
     setIsPersisted(granted);
     if (granted) {
-      showToast({ message: 'Persistent storage active — iOS will not purge data', type: 'success' });
+      showToast({ message: 'Persistent storage granted. Keep a backup too.', type: 'success' });
     } else {
       showToast({ message: 'Storage is running in best-effort local mode', type: 'info' });
     }
@@ -126,6 +130,8 @@ export default function SettingsScreen() {
         if (!file) return;
         setIsRestoring(true);
         try {
+          if (file.size > 100 * 1024 * 1024 && !window.confirm('Large backup (over 100 MB). Continue only if you created this file and your device has enough memory.')) return;
+          if (!window.confirm('Replace this wardrobe, outfits, history and places? Export a backup first to keep the current data.')) return;
           const text = await file.text();
           const res = await restoreBackup(text);
           if (res.success) {
@@ -155,12 +161,15 @@ export default function SettingsScreen() {
     if (!confirmAction) return;
     setIsActionLoading(true);
     try {
-      if (confirmAction === 'clear') {
+      if (confirmAction === 'erase') {
+        await AppStorage.erase();
+        window.location.replace('/');
+      } else if (confirmAction === 'clear') {
         await clearAllData();
         showToast({ message: 'Wardrobe cleared to 0 items.', type: 'info' });
       } else if (confirmAction === 'reset') {
         await resetToSeedData();
-        showToast({ message: 'Loaded sample student wardrobe (42 pieces)!', type: 'success' });
+        showToast({ message: 'Sample wardrobe loaded.', type: 'success' });
       }
     } catch (err: any) {
       showToast({ message: err?.message || 'Action failed', type: 'warning' });
@@ -185,7 +194,7 @@ export default function SettingsScreen() {
         {/* Anchored Header — Native iOS feel, never scrolls away */}
         <ScreenHeader
           title="Settings"
-          subtitle="Privacy, backups & storage architecture"
+          subtitle="Your wardrobe, privacy and support"
         />
 
         <ScrollView
@@ -193,6 +202,98 @@ export default function SettingsScreen() {
           showsVerticalScrollIndicator={false}
           showsHorizontalScrollIndicator={false}
         >
+          {/* Stats */}
+          <FadeSlideIn delay={180} fromY={16}>
+            <View style={styles.card}>
+              <View style={styles.specular} />
+              <View style={styles.cardHeader}>
+                <View style={styles.cardIconBox}>
+                  <BarChart3 size={20} color={Colors.textPrimary} strokeWidth={2} />
+                </View>
+                <View style={styles.cardHeaderText}>
+                  <Text style={styles.cardTitle}>Wardrobe Inventory</Text>
+                  <Text style={styles.cardSubtitle}>{items.length} items logged</Text>
+                </View>
+              </View>
+              <View style={styles.statsGrid}>
+                {stats.map((s) => (
+                  <View key={s.label} style={styles.statCell}>
+                    <Text style={[styles.statNum, { color: s.color }]}>{s.value}</Text>
+                    <Text style={styles.statLabel}>{s.label}</Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          </FadeSlideIn>
+
+          {/* Custom Locations Configuration */}
+          <FadeSlideIn delay={150} fromY={16}>
+            <View style={styles.card}>
+              <View style={styles.specular} />
+              <View style={styles.cardHeader}>
+                <View style={styles.cardIconBox}>
+                  <LocationIcon location="batangas_dorm" size={20} color={Colors.textPrimary} />
+                </View>
+                <View style={styles.cardHeaderText}>
+                  <Text style={styles.cardTitle}>Custom Location Names</Text>
+                  <Text style={styles.cardSubtitle}>Personalize for your school, dorm, or city</Text>
+                </View>
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>DORM / CAMPUS RESIDENCE</Text>
+                <View style={styles.inputRow}>
+                  <LocationIcon location="batangas_dorm" size={16} color={Colors.locBatangas} />
+                  <TextInput
+                    style={styles.textInput}
+                    accessibilityLabel="Dorm name"
+                    value={dormName}
+                    onChangeText={setDormName}
+                    placeholder="e.g. Batangas Dorm, Taft Condo, UP Dorm"
+                    placeholderTextColor={Colors.textTertiary}
+                  />
+                </View>
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>HOME / FAMILY RESIDENCE</Text>
+                <View style={styles.inputRow}>
+                  <LocationIcon location="calamba_home" size={16} color={Colors.locCalamba} />
+                  <TextInput
+                    style={styles.textInput}
+                    accessibilityLabel="Home name"
+                    value={homeName}
+                    onChangeText={setHomeName}
+                    placeholder="e.g. Calamba Home, Family House, Cavite Home"
+                    placeholderTextColor={Colors.textTertiary}
+                  />
+                </View>
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>LUGGAGE / TRANSIT BAG</Text>
+                <View style={styles.inputRow}>
+                  <LocationIcon location="in_transit_bag" size={16} color={Colors.locInTransit} />
+                  <TextInput
+                    style={styles.textInput}
+                    accessibilityLabel="Bag name"
+                    value={bagName}
+                    onChangeText={setBagName}
+                    placeholder="e.g. In-Transit Bag, Weekend Duffel"
+                    placeholderTextColor={Colors.textTertiary}
+                  />
+                </View>
+              </View>
+
+              <PressableScale onPress={handleSaveLocationNames} scaleTo={0.96} style={{ marginTop: Spacing.sm }}>
+                <View style={styles.saveBtn}>
+                  <Check size={16} color="#FFFFFF" strokeWidth={2.4} />
+                  <Text style={styles.saveBtnText}>Save Location Names</Text>
+                </View>
+              </PressableScale>
+            </View>
+          </FadeSlideIn>
+
           {/* 100% On-Device Privacy Card (Tarsi Model) */}
           <FadeSlideIn delay={60} fromY={16}>
             <View style={[styles.card, styles.privacyCard]}>
@@ -202,18 +303,18 @@ export default function SettingsScreen() {
                   <ShieldCheck size={20} color={Colors.statusClean} strokeWidth={2} />
                 </View>
                 <View style={styles.cardHeaderText}>
-                  <Text style={styles.cardTitle}>100% On-Device & Private</Text>
+                  <Text style={styles.cardTitle}>Privacy & Data</Text>
                   <View style={styles.statusRow}>
                     <View style={[styles.statusDot, { backgroundColor: Colors.statusClean }]} />
                     <Text style={[styles.statusText, { color: Colors.statusClean }]}>
-                      Zero-Knowledge (Tarsi Model)
+                      Local storage
                     </Text>
                   </View>
                 </View>
               </View>
 
               <Text style={styles.privacyBody}>
-                Your clothes, cutout photos, and wear logs live strictly inside your device. No photos or wardrobe data are ever uploaded to a central database or viewed by developers.
+                Your photos, clothing, place names and wear logs stay on this device. Clearing browser data can erase them. Export a backup before switching devices.
               </Text>
 
               {/* Technical indicators */}
@@ -244,12 +345,12 @@ export default function SettingsScreen() {
                 </View>
                 <View style={styles.cardHeaderText}>
                   <Text style={styles.cardTitle}>Wardrobe Backup & Restore</Text>
-                  <Text style={styles.cardSubtitle}>Never lose your clothes if switching phones</Text>
+                  <Text style={styles.cardSubtitle}>Keep a private copy</Text>
                 </View>
               </View>
 
               <Text style={styles.backupHint}>
-                Export a single JSON file to your iPhone Files app or Google Drive. You can restore this file on any device anytime.
+                Backups are unencrypted JSON files and can contain your photos. Store them privately. Restore replaces your current wardrobe (large files need more memory).
               </Text>
 
               <View style={styles.backupActionRow}>
@@ -274,96 +375,21 @@ export default function SettingsScreen() {
             </View>
           </FadeSlideIn>
 
-          {/* Custom Locations Configuration */}
-          <FadeSlideIn delay={150} fromY={16}>
+          {Platform.OS === 'web' && <>
             <View style={styles.card}>
-              <View style={styles.specular} />
-              <View style={styles.cardHeader}>
-                <View style={styles.cardIconBox}>
-                  <LocationIcon location="batangas_dorm" size={20} color={Colors.textPrimary} />
-                </View>
-                <View style={styles.cardHeaderText}>
-                  <Text style={styles.cardTitle}>Custom Location Names</Text>
-                  <Text style={styles.cardSubtitle}>Personalize for your school, dorm, or city</Text>
-                </View>
-              </View>
-
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>DORM / CAMPUS RESIDENCE</Text>
-                <View style={styles.inputRow}>
-                  <LocationIcon location="batangas_dorm" size={16} color={Colors.locBatangas} />
-                  <TextInput
-                    style={styles.textInput}
-                    value={dormName}
-                    onChangeText={setDormName}
-                    placeholder="e.g. Batangas Dorm, Taft Condo, UP Dorm"
-                    placeholderTextColor={Colors.textTertiary}
-                  />
-                </View>
-              </View>
-
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>HOME / FAMILY RESIDENCE</Text>
-                <View style={styles.inputRow}>
-                  <LocationIcon location="calamba_home" size={16} color={Colors.locCalamba} />
-                  <TextInput
-                    style={styles.textInput}
-                    value={homeName}
-                    onChangeText={setHomeName}
-                    placeholder="e.g. Calamba Home, Family House, Cavite Home"
-                    placeholderTextColor={Colors.textTertiary}
-                  />
-                </View>
-              </View>
-
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>LUGGAGE / TRANSIT BAG</Text>
-                <View style={styles.inputRow}>
-                  <LocationIcon location="in_transit_bag" size={16} color={Colors.locInTransit} />
-                  <TextInput
-                    style={styles.textInput}
-                    value={bagName}
-                    onChangeText={setBagName}
-                    placeholder="e.g. In-Transit Bag, Weekend Duffel"
-                    placeholderTextColor={Colors.textTertiary}
-                  />
-                </View>
-              </View>
-
-              <PressableScale onPress={handleSaveLocationNames} scaleTo={0.96} style={{ marginTop: Spacing.sm }}>
-                <View style={styles.saveBtn}>
-                  <Check size={16} color="#FFFFFF" strokeWidth={2.4} />
-                  <Text style={styles.saveBtnText}>Save Location Names</Text>
-                </View>
-              </PressableScale>
+              <Text style={styles.cardTitle}>Help &amp; Support</Text>
+              <a className="settingsLink" href="/support">Installation guide &amp; FAQs ↗</a>
+              <a className="settingsLink" href="/support#contact">Report a problem or contact Samuel ↗</a>
             </View>
-          </FadeSlideIn>
-
-          {/* Stats */}
-          <FadeSlideIn delay={180} fromY={16}>
             <View style={styles.card}>
-              <View style={styles.specular} />
-              <View style={styles.cardHeader}>
-                <View style={styles.cardIconBox}>
-                  <BarChart3 size={20} color={Colors.textPrimary} strokeWidth={2} />
-                </View>
-                <View style={styles.cardHeaderText}>
-                  <Text style={styles.cardTitle}>Wardrobe Inventory</Text>
-                  <Text style={styles.cardSubtitle}>{items.length} items logged</Text>
-                </View>
-              </View>
-              <View style={styles.statsGrid}>
-                {stats.map((s) => (
-                  <View key={s.label} style={styles.statCell}>
-                    <Text style={[styles.statNum, { color: s.color }]}>{s.value}</Text>
-                    <Text style={styles.statLabel}>{s.label}</Text>
-                  </View>
-                ))}
-              </View>
+              <Text style={styles.cardTitle}>Legal &amp; About</Text>
+              <a className="settingsLink" href="/privacy">Privacy Policy ↗</a>
+              <a className="settingsLink" href="/terms">Terms of Service ↗</a>
+              <a className="settingsLink" href="/licenses">Open-source licenses ↗</a>
+              <a className="settingsLink" href="/about">About DormDrobe ↗</a>
+              <button className="settingsLink" onClick={() => window.dispatchEvent(new Event('dormdrobe:update'))}>Check for Updates</button>
             </View>
-          </FadeSlideIn>
-
-          {/* Data management / Testing & Seed Data */}
+          </>}
           <FadeSlideIn delay={240} fromY={16}>
             <View style={styles.card}>
               <View style={styles.specular} />
@@ -372,27 +398,28 @@ export default function SettingsScreen() {
                   <Layers size={20} color={Colors.textPrimary} strokeWidth={2} />
                 </View>
                 <View style={styles.cardHeaderText}>
-                  <Text style={styles.cardTitle}>Wardrobe Data Management</Text>
-                  <Text style={styles.cardSubtitle}>Testing controls for empty closet & demo seeds</Text>
+                  <Text style={styles.cardTitle}>Data Reset</Text>
+                  <Text style={styles.cardSubtitle}>Back up before replacing or deleting data.</Text>
                 </View>
               </View>
 
               <View style={{ gap: 10, marginTop: 4 }}>
                 <PressableScale onPress={() => setConfirmAction('reset')} scaleTo={0.96}>
                   <View style={styles.primaryActionBtn}>
-                    <Text style={styles.primaryActionBtnText}>Load Sample Demo Wardrobe (42 items)</Text>
+                    <Text style={styles.primaryActionBtnText}>Load Sample Wardrobe</Text>
                   </View>
                 </PressableScale>
 
                 <PressableScale onPress={() => setConfirmAction('clear')} scaleTo={0.96}>
                   <View style={styles.dangerBtn}>
-                    <Text style={styles.dangerBtnText}>Clear to Empty Closet (0 items)</Text>
+                    <Text style={styles.dangerBtnText}>Clear Wardrobe</Text>
                   </View>
                 </PressableScale>
               </View>
 
+              {Platform.OS === 'web' && <button className="settingsLink erase" onClick={() => setConfirmAction('erase')}>Delete All Local Data</button>}
               <Text style={styles.hint}>
-                Use "Clear" to test the first-run empty closet onboarding, or "Load Sample" to instantly populate seeded outfits and test all features.
+                Clear Wardrobe keeps location settings. Downloaded backups must be deleted separately.
               </Text>
             </View>
           </FadeSlideIn>
@@ -409,9 +436,9 @@ export default function SettingsScreen() {
               <Text style={styles.aboutAppName}>DormDrobe</Text>
               <Text style={styles.aboutTagline}>Your private multi-location wardrobe companion</Text>
               <Text style={styles.aboutDesc}>
-                Architected for students commuting between Batangas Dorm and Calamba Home. Zero tracking. 100% Local-First.
+                Made by Samuel Ordiales for life between home and dorm.
               </Text>
-              <Text style={styles.version}>v1.0.0 (Local-First PWA Edition)</Text>
+              <Text style={styles.version}>Version 1.0.0</Text>
             </View>
           </FadeSlideIn>
         </ScrollView>
@@ -426,14 +453,14 @@ export default function SettingsScreen() {
           <View style={styles.modalBackdrop}>
             <View style={styles.modalCard}>
               <Text style={styles.modalTitle}>
-                {confirmAction === 'clear'
+                {confirmAction === 'erase' ? 'Delete All Local Data?' : confirmAction === 'clear'
                   ? 'Clear All Wardrobe Data?'
                   : 'Load Sample Wardrobe?'}
               </Text>
               <Text style={styles.modalSubtitle}>
-                {confirmAction === 'clear'
-                  ? 'This will wipe all local clothing items, lookbook outfits, and wear history so you can test starting with a fresh empty closet.'
-                  : 'This will restore the curated 42-item sample wardrobe (Batangas Dorm, Calamba Home, and Lookbook fits) for testing.'}
+                {confirmAction === 'erase' ? 'Export a backup first. This permanently removes your wardrobe, photos, history, location names, preferences and terms acknowledgment from this browser. Downloaded files remain.' : confirmAction === 'clear'
+                  ? 'Remove clothes, photos, outfits and wear history? Your settings will stay.'
+                  : 'Replace your wardrobe, outfits and history with the sample collection?'}
               </Text>
 
               <View style={styles.modalBtnRow}>
@@ -449,7 +476,7 @@ export default function SettingsScreen() {
                   onPress={executeConfirmedAction}
                   style={[
                     styles.modalConfirmBtn,
-                    confirmAction === 'clear'
+                    confirmAction !== 'reset'
                       ? styles.modalConfirmDanger
                       : styles.modalConfirmPrimary,
                   ]}
@@ -458,7 +485,7 @@ export default function SettingsScreen() {
                   <Text style={styles.modalConfirmText}>
                     {isActionLoading
                       ? 'Processing...'
-                      : confirmAction === 'clear'
+                      : confirmAction === 'erase' ? 'Delete All' : confirmAction === 'clear'
                       ? 'Yes, Clear All'
                       : 'Yes, Load Samples'}
                   </Text>
@@ -678,7 +705,7 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   dangerBtnText: {
-    color: '#DC2626',
+    color: '#B02121',
     fontSize: 14,
     fontWeight: '600',
   },
@@ -722,7 +749,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
   },
   version: {
-    color: Colors.textInactive,
+    color: Colors.textTertiary,
     fontSize: 12,
     fontWeight: '500',
     letterSpacing: 0.3,
@@ -829,7 +856,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.accent,
   },
   modalConfirmDanger: {
-    backgroundColor: '#DC2626',
+    backgroundColor: '#B02121',
   },
   modalConfirmText: {
     fontSize: 13,

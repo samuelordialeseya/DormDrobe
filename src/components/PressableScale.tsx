@@ -59,7 +59,7 @@ export default function PressableScale({
       onPressIn={disabled ? undefined : handlePressIn}
       onPressOut={disabled ? undefined : handlePressOut}
       disabled={disabled}
-      accessibilityRole={accessibilityRole}
+      accessibilityRole={accessibilityRole ?? (onPress ? 'button' : undefined)}
       accessibilityLabel={accessibilityLabel}
       hitSlop={hitSlop}
     >

@@ -1,10 +1,11 @@
+import { Platform } from 'react-native';
 import { ClothingItem } from '../types/wardrobe';
 
 /**
  * Realistic starter wardrobe data with high-res lookbook sample product images
  * so the app feels alive, tactile, and visually rich immediately.
  */
-export const MOCK_CLOTHING: ClothingItem[] = [
+const samples: ClothingItem[] = [
   // ─── White Tees (school uniform staples) ────────────────────────────
   {
     id: '1a',
@@ -752,6 +753,12 @@ export const MOCK_CLOTHING: ClothingItem[] = [
     createdAt: '2026-08-20T00:00:00Z',
   },
 ];
+
+export const MOCK_CLOTHING = samples.map(item => ({
+  ...item,
+  imageUrl: Platform.OS === 'web' && item.category !== 'underwear'
+    ? '/samples/' + item.id + '.png' : item.imageUrl,
+}));
 
 /**
  * Previous name + photo of sample items that were corrected to match their photos.

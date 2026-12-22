@@ -82,8 +82,8 @@ export const STATUS_LABELS: Record<Status, string> = {
 };
 
 export const STATUS_COLORS: Record<Status, string> = {
-  clean: '#16A34A',
-  worn: '#D97706',
+  clean: '#116B39',
+  worn: '#975009',
   in_laundry: '#0284C7',
   drying: '#2563EB',
   misplaced: '#DC2626',
