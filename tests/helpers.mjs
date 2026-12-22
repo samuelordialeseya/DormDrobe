@@ -11,7 +11,8 @@ export const outfit = (id, slots = {}) => ({
 })
 export const backupOf = (items, extra = {}) =>
   ({app: 'DormDrobe', version: '1.0.0', items, savedOutfits: [], wearHistory: [], ...extra})
-/** A 1×1 PNG standing in for a photo the user took. */
+/** 1×1 pictures standing in for photos the user took. */
+export const photoB = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'
 export const photo = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
 
 /** Reads or writes DormDrobe's IndexedDB records directly, bypassing the app. */
@@ -34,7 +35,24 @@ export const db = {
       request.onsuccess = () => { open.result.close(); done(request.result) }
     }
   }), key),
-  items: async page => JSON.parse(await db.get(page, 'clothing')),
+  /** Separately stored photos, by the reference the clothing list uses. */
+  photos: page => page.evaluate(() => new Promise(done => {
+    const open = indexedDB.open('DormDrobeDB', 1)
+    open.onsuccess = () => {
+      const store = open.result.transaction('wardrobe_store').objectStore('wardrobe_store')
+      const range = IDBKeyRange.bound('@dormdrobe/photo/', '@dormdrobe/photo/\uffff')
+      const keys = store.getAllKeys(range), values = store.getAll(range)
+      values.onsuccess = () => {
+        open.result.close()
+        done(Object.fromEntries(keys.result.map((key, i) => [key.slice('@dormdrobe/photo/'.length), values.result[i]])))
+      }
+    }
+  })),
+  /** The clothing list as the app sees it, with each photo in place. */
+  items: async page => {
+    const photos = await db.photos(page)
+    return JSON.parse(await db.get(page, 'clothing')).map(i => ({...i, imageUrl: photos[i.imageUrl] ?? i.imageUrl}))
+  },
 }
 
 /** Wraps a page with the handful of things every test does. */

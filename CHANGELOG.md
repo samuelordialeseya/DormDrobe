@@ -43,6 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - **Photos are shrunk when added** (longest side 1200px; a 6.8 MB test photo became 0.75 MB) and lose their hidden location data.
+- **Photos are stored separately from the clothing list**, so a tap no longer rewrites every picture. Wardrobes from earlier versions are converted at the first launch, and backup files stay the same. An older version opened afterwards shows those photos as missing, but keeps them.
 - **A big Closet opens quickly**: cards are drawn in batches as you scroll.
 - The UNIFORM tag sits beside the brand so the garment name has the full width.
 - Garment and unpack sheets keep a readable width in the full PC view.

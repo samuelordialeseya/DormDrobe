@@ -10,6 +10,7 @@ import {
   STATUS_LABELS,
   isIntimatesItem,
 } from '../types/wardrobe';
+import { fillPhotos, type Photos } from './photoRecords';
 import { LEGACY_SEED_VALUES, MOCK_CLOTHING, SAMPLE_ID_BY_PHOTO_URL, sampleOutfits } from './mockData';
 
 // Turns stored or imported JSON into safe records. Nothing here reads or writes storage.
@@ -104,15 +105,17 @@ function updateSamples(item: ClothingItem): ClothingItem {
 // ─── Reading what is stored on this device ───────────────────────────
 
 export interface LoadedWardrobe extends WardrobeRecords {
+  /** An older version stored photos inside the clothing list. */
+  hasPhotosInList: boolean;
   /** Records that were repaired, migrated or seeded and should be saved. */
-  changed: [string, string][];
+  changed: (keyof typeof KEYS)[];
   /** Keys whose stored text could not be fully understood. */
   unreadable: (keyof typeof KEYS)[];
 }
 
 /** Never throws: an unreadable record comes back empty and is listed in `unreadable`. */
-export function readStored(raw: Record<string, string | null | undefined>): LoadedWardrobe {
-  const changed: [string, string][] = [];
+export function readStored(raw: Record<string, string | null | undefined>, photos: Photos): LoadedWardrobe {
+  const changed: (keyof typeof KEYS)[] = [];
   const unreadable: (keyof typeof KEYS)[] = [];
 
   function list<T>(name: 'items' | 'outfits' | 'logs', seed: () => T[], valid: (row: any) => boolean, fix: (row: any) => T): T[] {
@@ -127,12 +130,18 @@ export function readStored(raw: Record<string, string | null | undefined>): Load
       if (!Array.isArray(rows) || usable.length !== rows.length) unreadable.push(name);
       result = uniqueIds(usable).map(fix);
     }
-    const next = JSON.stringify(result);
-    if (next !== text) changed.push([KEYS[name], next]);
+    if (JSON.stringify(result) !== text) changed.push(name);
     return result;
   }
 
-  const items = list('items', () => MOCK_CLOTHING, (r) => isStr(r.name), (r) => updateSamples(completeItem(r)));
+  const listed = list('items', () => MOCK_CLOTHING, (r) => isStr(r.name), (r) => updateSamples(completeItem(r)));
+  const hasPhotosInList = listed.some((item) => item.imageUrl?.startsWith('data:'));
+  const { items, missing } = fillPhotos(listed, photos);
+  if (missing) {
+    // Should never happen. Treated as damage so the user is told and the original is kept.
+    if (!unreadable.includes('items')) unreadable.push('items');
+    if (!changed.includes('items')) changed.push('items');
+  }
   const outfits = list<SavedOutfit>('outfits', sampleOutfits, (r) => isStr(r.name), (r) => {
     const outfit = { ...r, tags: Array.isArray(r.tags) ? r.tags.filter(isStr) : [] };
     for (const slot of OUTFIT_SLOTS) {
@@ -151,11 +160,11 @@ export function readStored(raw: Record<string, string | null | undefined>): Load
       }
     } catch {
       unreadable.push('names');
-      changed.push([KEYS.names, JSON.stringify(names)]);
+      changed.push('names');
     }
   }
   const location = raw[KEYS.location];
-  return { items, outfits, logs, names, location: isHome(location) ? location : 'batangas_dorm', changed, unreadable };
+  return { items, outfits, logs, names, location: isHome(location) ? location : 'batangas_dorm', changed, unreadable, hasPhotosInList };
 }
 
 /**

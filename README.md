@@ -195,6 +195,7 @@ dormdrobe/
 │   └── utils/
 │       ├── backgroundRemoval.ts  # Client-side canvas background removal utility
 │       ├── mockData.ts           # 51 sample garments
+│       ├── photoRecords.ts       # Keeps photos out of the clothing list when saving
 │       ├── records.ts            # Reads, repairs and checks saved data and backups
 │       └── storage.ts            # All-or-nothing saves (IndexedDB on web, AsyncStorage on native)
 ├── App.tsx                       # Root component, providers, and safe-area wrapper

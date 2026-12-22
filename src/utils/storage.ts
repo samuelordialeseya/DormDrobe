@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
+import { fillPhotosInText, type Photos } from './photoRecords';
 
 const DB_NAME = 'DormDrobeDB';
 const DB_VERSION = 1;
@@ -11,6 +12,12 @@ const FALLBACK_KEY = '@dormdrobe/fallback';
 const USED_DB_KEY = '@dormdrobe/uses_indexeddb';
 /** IndexedDB record that changes on every write, so tabs can tell they are stale. */
 const REVISION_KEY = '@dormdrobe/revision';
+/** Each photo has its own IndexedDB record, named by the reference in the clothing list. */
+const PHOTO_PREFIX = '@dormdrobe/photo/';
+const photoKey = (reference: string) => PHOTO_PREFIX + reference;
+const photoKeys = () => IDBKeyRange.bound(PHOTO_PREFIX, PHOTO_PREFIX + '\uffff');
+/** A clothing list that couldn't be read. Photos it mentions are kept for repair. */
+const UNREADABLE_ITEMS_KEY = '@dormdrobe/clothing.unreadable';
 
 export type StorageEntries = [string, string][];
 
@@ -127,11 +134,39 @@ let queue: Promise<unknown> = Promise.resolve();
 const channel = isWeb && typeof BroadcastChannel !== 'undefined'
   ? new BroadcastChannel('dormdrobe') : null;
 
-interface CommitOptions {
+export interface CommitOptions {
   /** Restoring and resetting replace whatever is stored, even if another tab saved. */
   replaceAll?: boolean;
   /** Remove every other record too. */
   erase?: boolean;
+  /** Every photo the saved clothing list refers to. Needed whenever that list is saved. */
+  photos?: Photos;
+  /** Don't show the storage notice on failure, because the caller has another way. */
+  quiet?: boolean;
+}
+
+/**
+ * Set when a wardrobe from an older version couldn't be converted, usually for lack of
+ * space. Photos then stay inside the clothing list until the next launch tries again.
+ */
+let photosInList = false;
+
+const withPhotosInList = (entries: StorageEntries, photos?: Photos): StorageEntries =>
+  photos?.size ? entries.map(([key, value]) => [key, fillPhotosInText(value, photos)]) : entries;
+
+/** Within a save: adds photos that aren't stored yet and removes those no longer used. */
+function savePhotos(store: IDBObjectStore, photos: Photos) {
+  const damaged = store.get(UNREADABLE_ITEMS_KEY);
+  const stored = store.getAllKeys(photoKeys());
+  stored.onsuccess = () => {
+    const existing = new Set(stored.result as string[]);
+    for (const [reference, photo] of photos) {
+      if (!existing.delete(photoKey(reference))) store.put(photo, photoKey(reference));
+    }
+    for (const key of existing) {
+      if (!damaged.result?.includes(key.slice(PHOTO_PREFIX.length))) store.delete(key);
+    }
+  };
 }
 
 /**
@@ -144,9 +179,9 @@ function commit(entries: StorageEntries, options: CommitOptions = {}): Promise<v
   return run;
 }
 
-async function write(entries: StorageEntries, { replaceAll, erase }: CommitOptions) {
+async function write(entries: StorageEntries, { replaceAll, erase, photos, quiet }: CommitOptions) {
   if (!isWeb) {
-    await AsyncStorage.multiSet(entries);
+    await AsyncStorage.multiSet(withPhotosInList(entries, photos));
     return;
   }
   try {
@@ -160,7 +195,8 @@ async function write(entries: StorageEntries, { replaceAll, erase }: CommitOptio
             return;
           }
           if (erase) store.clear();
-          for (const [key, value] of entries) store.put(value, key);
+          for (const [key, value] of photosInList ? withPhotosInList(entries, photos) : entries) store.put(value, key);
+          if (photos && !photosInList) savePhotos(store, photos);
           store.put(next, REVISION_KEY);
         };
         return () => {};
@@ -174,22 +210,33 @@ async function write(entries: StorageEntries, { replaceAll, erase }: CommitOptio
       clearLocal();
       throw Error('Local storage cleared. IndexedDB is unavailable. Clear browser site data to finish deletion.');
     } else {
-      localStorage.setItem(FALLBACK_KEY, JSON.stringify({ ...readFallback(), ...Object.fromEntries(entries) }));
+      localStorage.setItem(FALLBACK_KEY, JSON.stringify({ ...readFallback(), ...Object.fromEntries(withPhotosInList(entries, photos)) }));
     }
     announce('storage-ok');
   } catch (error) {
-    if (!(error instanceof StaleTabError)) announce('storage');
+    if (!quiet && !(error instanceof StaleTabError)) announce('storage');
     throw error;
   }
 }
 
-async function readNow(keys: string[], adopt: boolean): Promise<Record<string, string | null>> {
-  if (!isWeb) return Object.fromEntries(await AsyncStorage.multiGet(keys));
+export interface StoredRecords {
+  records: Record<string, string | null>;
+  photos: Photos;
+}
+
+async function readNow(keys: string[], adopt: boolean): Promise<StoredRecords> {
+  const photos: Photos = new Map();
+  if (!isWeb) return { records: Object.fromEntries(await AsyncStorage.multiGet(keys)), photos };
   let stored: Record<string, string | undefined>;
   if (await databaseReady()) {
     stored = await transact('readonly', (store) => {
       const requests = [...keys, REVISION_KEY].map((key) => [key, store.get(key)] as const);
-      return () => Object.fromEntries(requests.map(([key, request]) => [key, request.result]));
+      const names = store.getAllKeys(photoKeys());
+      const images = store.getAll(photoKeys());
+      return () => {
+        names.result.forEach((key, i) => photos.set(String(key).slice(PHOTO_PREFIX.length), images.result[i]));
+        return Object.fromEntries(requests.map(([key, request]) => [key, request.result]));
+      };
     });
     if (adopt) revision = stored[REVISION_KEY];
   } else {
@@ -197,7 +244,7 @@ async function readNow(keys: string[], adopt: boolean): Promise<Record<string, s
     stored = readFallback();
   }
   // Versions before IndexedDB kept each record in localStorage.
-  return Object.fromEntries(keys.map((key) => [key, stored[key] ?? readLocal(key)]));
+  return { records: Object.fromEntries(keys.map((key) => [key, stored[key] ?? readLocal(key)])), photos };
 }
 
 export const AppStorage = {
@@ -205,7 +252,7 @@ export const AppStorage = {
    * Reads all wardrobe records from one consistent moment, to show them. From here on
    * this tab counts as up to date, so the caller must replace what is on screen.
    */
-  read(keys: string[]): Promise<Record<string, string | null>> {
+  read(keys: string[]): Promise<StoredRecords> {
     // Waits for earlier saves, so none of them can mistake what is read here for their own.
     const run = queue.then(() => readNow(keys, true));
     queue = run.catch(() => {});
@@ -215,6 +262,9 @@ export const AppStorage = {
   peek: (keys: string[]) => readNow(keys, false),
 
   commit,
+
+  /** Goes on saving the way older versions did. The next launch tries to convert again. */
+  keepPhotosInList() { photosInList = true; },
 
   /** Records saved while IndexedDB was unavailable, once it is available again. */
   async readStrandedFallback(): Promise<Record<string, string> | null> {

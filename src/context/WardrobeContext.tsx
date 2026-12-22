@@ -23,7 +23,8 @@ import {
   DEFAULT_LOCATION_NAMES,
 } from '../types/wardrobe';
 import { MOCK_CLOTHING, sampleOutfits } from '../utils/mockData';
-import { AppStorage, StaleTabError, type StorageEntries } from '../utils/storage';
+import { AppStorage, StaleTabError, type CommitOptions, type StorageEntries } from '../utils/storage';
+import { fillPhotosInText, splitPhotos } from '../utils/photoRecords';
 import { KEYS, WardrobeRecords, mergeStranded, readBackup, readStored, toEntries, BACKUP_FORMAT } from '../utils/records';
 import SonnerToast, { ToastConfig } from '../components/SonnerToast';
 
@@ -136,6 +137,16 @@ interface WardrobeState {
   }) => number;
 }
 
+type RecordName = keyof WardrobeRecords;
+const ALL_RECORDS = Object.keys(KEYS) as RecordName[];
+
+/** Saves the named records, and the photos when the clothing list is one of them. */
+function saveRecords(records: WardrobeRecords, names = ALL_RECORDS, options?: CommitOptions, extra: StorageEntries = []) {
+  if (!names.includes('items')) return AppStorage.commit([...toEntries(records, names), ...extra], options);
+  const { items, photos } = splitPhotos(records.items);
+  return AppStorage.commit([...toEntries({ ...records, items }, names), ...extra], { ...options, photos });
+}
+
 const WardrobeContext = createContext<WardrobeState | null>(null);
 
 // ─── Provider ────────────────────────────────────────────────────────
@@ -188,27 +199,39 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // ── Load from on-device storage (or seed with sample data) ────────
-  const load = useCallback(async () => {
-    const raw = await AppStorage.read(Object.values(KEYS));
+  const loadOnce = useCallback(async () => {
+    const { records: raw, photos } = await AppStorage.read(Object.values(KEYS));
     const stranded = await AppStorage.readStrandedFallback();
     // Everything lives in the fallback when the main storage never held a wardrobe.
-    const loaded = readStored(stranded && raw[KEYS.items] == null ? { ...raw, ...stranded } : raw);
+    const loaded = readStored(stranded && raw[KEYS.items] == null ? { ...raw, ...stranded } : raw, photos);
     let records: WardrobeRecords = loaded;
-    let changed: StorageEntries = loaded.changed;
+    let changed: RecordName[] = loaded.changed;
     let recovered = 0;
     if (stranded) {
       if (raw[KEYS.items] != null) {
-        const result = mergeStranded(loaded, readStored({ [KEYS.outfits]: '[]', [KEYS.items]: '[]', ...stranded }));
+        const result = mergeStranded(loaded, readStored({ [KEYS.outfits]: '[]', [KEYS.items]: '[]', ...stranded }, new Map()));
         records = result.merged;
         recovered = result.added;
       }
-      changed = toEntries(records);
+      changed = ALL_RECORDS;
     }
     // Keep the original text of anything unreadable, in the same save that replaces it.
     const unreadable = loaded.unreadable.map(
       (name): [string, string] => [`${KEYS[name]}.unreadable`, raw[KEYS[name]] ?? ''],
     );
-    if (changed.length || unreadable.length) await AppStorage.commit([...changed, ...unreadable]);
+    const convert = loaded.hasPhotosInList;
+    if (changed.length || unreadable.length || convert) {
+      const names = convert ? [...new Set<RecordName>([...changed, 'items'])] : changed;
+      try {
+        await saveRecords(records, names, { quiet: convert }, unreadable);
+      } catch (error) {
+        if (!convert || error instanceof StaleTabError) throw error;
+        // Not enough space for the new layout, most likely. The old one still works.
+        console.warn('[DormDrobe] Photos were not moved to their own records:', error);
+        AppStorage.keepPhotosInList();
+        if (changed.length || unreadable.length) await saveRecords(records, names, {}, unreadable);
+      }
+    }
     if (stranded) AppStorage.clearFallback();
     showRecords(records);
     if (unreadable.length) {
@@ -221,6 +244,17 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       showToast({ message: `Recovered ${recovered} change${recovered > 1 ? 's' : ''} saved while storage was limited`, type: 'success' });
     }
   }, [showRecords, showToast]);
+
+  /** Two tabs opening together can both have something to save; the later one rereads. */
+  const load = useCallback(async () => {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await loadOnce();
+      } catch (error) {
+        if (!(error instanceof StaleTabError) || attempt === 5) throw error;
+      }
+    }
+  }, [loadOnce]);
 
   useEffect(() => {
     load().then(
@@ -265,7 +299,7 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       return;
     }
     saved.current = now;
-    AppStorage.commit(toEntries(now, changed)).catch((err) => {
+    saveRecords(now, changed).catch((err) => {
       if (err instanceof StaleTabError) {
         reloadFromOtherTab(true);
         return;
@@ -281,7 +315,7 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
   const replaceRecords = useCallback(async (records: WardrobeRecords) => {
     swapping.current = true;
     try {
-      await AppStorage.commit(toEntries(records), { replaceAll: true });
+      await saveRecords(records, ALL_RECORDS, { replaceAll: true });
       showRecords(records);
     } finally {
       swapping.current = false;
@@ -946,8 +980,10 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
   // ── Backup & Restore (Local-First Tarsi Architecture) ───────────────
   const exportBackup = useCallback(async (): Promise<string> => {
     // Text that could not be read at launch, so it can still be repaired by hand.
-    const kept = Object.entries(await AppStorage.peek(Object.values(KEYS).map((key) => `${key}.unreadable`)).catch(() => ({})))
-      .filter(([, value]) => value);
+    const damaged = await AppStorage.peek(Object.values(KEYS).map((key) => `${key}.unreadable`)).catch(() => null);
+    const kept = Object.entries(damaged?.records ?? {})
+      .filter((entry): entry is [string, string] => !!entry[1])
+      .map(([key, value]) => [key, fillPhotosInText(value, damaged!.photos)]);
     const backupData = {
       app: 'DormDrobe',
       version: BACKUP_FORMAT,
