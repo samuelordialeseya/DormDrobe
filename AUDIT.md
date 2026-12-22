@@ -16,6 +16,7 @@ Every result below comes from Microsoft Edge on Windows against a local copy. No
 | High | After storage dropped, saving failed until a reload | Reconnects by itself |
 | High | Clothing cards put buttons inside a button; selected and checked states never reached screen readers | Separate controls, with states announced |
 | Medium | Some addresses failed offline, and a failed update check gave no answer | Both work |
+| Medium | Reloading during first-time offline setup on a slow connection could leave that visit without offline use | The page is taken over as soon as it loads |
 | Medium | Camera photos were stored full size with their location data (6.8 MB test photo) | Shrunk to about 0.75 MB, location removed |
 | Medium | A 300-piece Closet took 6.9 s to open on a simulated slow phone | 1.1 s |
 | High | Every tap rewrote all photos: 1.4 s to save with 300 pieces on the same slow phone | 0.2 s. Photos are stored separately |

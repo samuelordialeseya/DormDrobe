@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Saving**: a save that fails is no longer reported as done, a dropped storage connection recovers without a reload, and the storage warning clears once saving works again.
 - **Damaged records** are kept aside and included in the backup file instead of being silently emptied. If the wardrobe can't be read, samples are never shown or saved in its place.
 - **Restore** accepts backups with duplicated samples, repairs repeated IDs, and says how many photos it couldn't keep instead of rejecting the whole file.
+- **Offline setup**: reloading during the first setup on a slow connection no longer leaves that visit without offline use.
 - **Offline**: addresses with a trailing slash or a typo open offline, and "Check for Updates" always gives an answer.
 - **Screen readers and keyboards**: every control has a role and name, selected and checked states are announced (React Native Web was dropping them), dialogs are named and close with Escape, and clothing cards no longer contain buttons inside a button.
 - **Touch targets**: small links, chips and icons accept taps in a finger-sized area.

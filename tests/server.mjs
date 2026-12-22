@@ -16,8 +16,9 @@ export async function serve(dir = process.env.DIST_DIR || 'dist') {
   const matches = (rule, path) => rule.regex
     ? new RegExp(rule.regex).test(path)
     : path.startsWith(rule.source.replace(/\*\*$/, ''))
-  const state = {dir, headers: true}
+  const state = {dir, headers: true, pages: null}
   const server = createServer(async (req, res) => {
+    if (req.headers['sec-fetch-dest'] === 'document') await state.pages
     const path = decodeURIComponent(new URL(req.url, 'http://x').pathname)
     for (const rule of hosting.headers) {
       if (state.headers && matches(rule, path)) for (const h of rule.headers) res.setHeader(h.key, h.value)
@@ -40,6 +41,12 @@ export async function serve(dir = process.env.DIST_DIR || 'dist') {
     origin: `http://127.0.0.1:${server.address().port}`,
     /** Swap in another build, to test updates between two releases. */
     use(next, headers = true) { Object.assign(state, {dir: next, headers}) },
+    /** Holds back pages, but not files, until the returned function is called. */
+    holdPages() {
+      let release
+      state.pages = new Promise(done => { release = done })
+      return release
+    },
     close: () => new Promise(done => { server.closeAllConnections(); server.close(done) }),
   }
 }

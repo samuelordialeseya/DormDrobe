@@ -35,6 +35,18 @@ try {
       assert.deepEqual((await db.items(other.page)).map(i => i.name), ['My shirt'])
     },
 
+    async 'a page still loading when offline setup finishes works offline too'({open, context, server}) {
+      const app = await open()
+      await app.page.goto(server.origin)
+      const release = server.holdPages()
+      const reloaded = app.page.reload()
+      const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker')
+      while (!await worker.evaluate(() => self.registration.active?.state === 'activated')) await new Promise(done => setTimeout(done, 50))
+      release()
+      await reloaded
+      await ready(app.page)
+    },
+
     async 'an unknown address offline still offers a way back'({open, context, server}) {
       const app = await (await open()).start()
       await ready(app.page)

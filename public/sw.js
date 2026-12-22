@@ -7,6 +7,7 @@ self.addEventListener('install', event => {
 })
 self.addEventListener('message', event => {
   if (event.data === 'activate') event.waitUntil(self.skipWaiting())
+  if (event.data === 'claim') event.waitUntil(self.clients.claim())
 })
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {

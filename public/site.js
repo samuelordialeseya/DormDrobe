@@ -82,6 +82,8 @@
   })
   if (sw && !location.port.startsWith('8081')) {
     sw.register('/sw.js').then(reg => {
+      // The worker can't take over a page that was still downloading when it started.
+      if (!sw.controller) reg.active?.postMessage('claim')
       if (reg.waiting) offer(reg.waiting)
       function watch() {
         const worker = reg.installing
