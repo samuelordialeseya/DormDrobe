@@ -14,6 +14,7 @@ import Tap from '../components/Tap';
 import app from '../../app.json';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useWardrobe } from '../context/WardrobeContext';
+import { BackLevel, restartApp, useBackLayer } from '../utils/backLayers';
 import { Colors, Radii, Spacing, Typography } from '../theme/theme';
 import FadeSlideIn from '../components/FadeSlideIn';
 import ScreenHeader from '../components/ScreenHeader';
@@ -48,6 +49,10 @@ export default function SettingsScreen() {
   const [isRestoring, setIsRestoring] = useState(false);
   const [confirmAction, setConfirmAction] = useState<'reset' | 'clear' | 'erase' | null>(null);
   const [isActionLoading, setIsActionLoading] = useState(false);
+  useBackLayer(!!confirmAction, BackLevel.dialog, () => {
+    if (isActionLoading) return false;
+    setConfirmAction(null);
+  });
 
   const [dormName, setDormName] = useState(locationNames.batangas_dorm);
   const [homeName, setHomeName] = useState(locationNames.calamba_home);
@@ -168,7 +173,7 @@ export default function SettingsScreen() {
     try {
       if (confirmAction === 'erase') {
         await AppStorage.erase();
-        window.location.replace('/');
+        restartApp();
       } else if (confirmAction === 'clear') {
         await clearAllData();
         showToast({ message: 'Wardrobe cleared to 0 items.', type: 'info' });

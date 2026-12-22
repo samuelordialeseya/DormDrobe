@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import Tap from '../components/Tap';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { useIsFocused, useNavigation, useRoute } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import {
   Category,
@@ -28,6 +28,8 @@ import { Colors, Radii, Spacing, Typography } from '../theme/theme';
 import { useWardrobe } from '../context/WardrobeContext';
 import FadeSlideIn from '../components/FadeSlideIn';
 import PressableScale from '../components/PressableScale';
+import DiscardDialog from '../components/DiscardDialog';
+import { BackLevel, useBackLayer } from '../utils/backLayers';
 import { removeImageBackground } from '../utils/backgroundRemoval';
 import { persistPhoto } from '../utils/photoStorage';
 import {
@@ -73,7 +75,21 @@ export default function AddItemScreen() {
   const [isProcessingBg, setIsProcessingBg] = useState(false);
   const [bgTolerance, setBgTolerance] = useState(28);
 
+  // What the form held when it opened, to tell whether anything was entered since
+  const form = {
+    name, category, color, brand, location, status, isUniform, notes, quantity,
+    photo: originalUri, isCutoutActive,
+  };
+  const opened = useRef(form);
+  const hasEntries = () =>
+    (Object.keys(form) as (keyof typeof form)[]).some((key) => form[key] !== opened.current[key]);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+
   const resetForm = () => {
+    opened.current = {
+      name: '', category: 'tops', color: 'White', brand: '', location: currentLocation,
+      status: 'clean', isUniform: false, notes: '', quantity: 1, photo: null, isCutoutActive: false,
+    };
     setName('');
     setCategory('tops');
     setColor('White');
@@ -90,6 +106,12 @@ export default function AddItemScreen() {
 
   useEffect(() => {
     if (editItem) {
+      opened.current = {
+        name: editItem.name, category: editItem.category, color: editItem.color,
+        brand: editItem.brand ?? '', location: editItem.location, status: editItem.status,
+        isUniform: editItem.isUniformWhiteTee, notes: editItem.notes, quantity: 1,
+        photo: editItem.imageUrl, isCutoutActive: false,
+      };
       setName(editItem.name);
       setCategory(editItem.category);
       setColor(editItem.color);
@@ -106,6 +128,14 @@ export default function AddItemScreen() {
       resetForm();
     }
   }, [editItem]);
+
+  // This screen stays loaded between visits, so a new item follows the current
+  // place until the user picks one for it.
+  useEffect(() => {
+    if (editItem || location !== opened.current.location) return;
+    opened.current = { ...opened.current, location: currentLocation };
+    setLocation(currentLocation);
+  }, [currentLocation]);
 
   const usePhoto = async (picked: string) => {
     try {
@@ -179,9 +209,16 @@ export default function AddItemScreen() {
     }
   };
 
+  /** Returns false when the screen stays open to ask about unsaved entries. */
   const handleClose = () => {
+    if (hasEntries()) {
+      setConfirmDiscard(true);
+      return false;
+    }
     navigateBack();
+    return true;
   };
+  useBackLayer(useIsFocused(), BackLevel.task, handleClose);
 
   const handleSave = () => {
     if (!name.trim()) {
@@ -744,6 +781,21 @@ export default function AddItemScreen() {
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
+      <DiscardDialog
+        visible={confirmDiscard}
+        title={editItem ? 'Discard your changes?' : 'Discard this item?'}
+        message={
+          editItem
+            ? `Your changes to ${editItem.name} haven't been saved.`
+            : "What you entered hasn't been saved."
+        }
+        keepLabel="Keep Editing"
+        onKeep={() => setConfirmDiscard(false)}
+        onDiscard={() => {
+          setConfirmDiscard(false);
+          navigateBack();
+        }}
+      />
     </View>
   );
 }

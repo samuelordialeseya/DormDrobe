@@ -38,7 +38,9 @@ import PressableScale from './PressableScale';
 import StatusBadge from './StatusBadge';
 import { useRewearPrompt } from './RewearPromptModal';
 import ConfirmDialog from './ConfirmDialog';
+import { SHEET_MAX_WIDTH } from './AppShell';
 import haptics from '../utils/haptics';
+import { BackLevel, useBackLayer } from '../utils/backLayers';
 import {
   CategoryIcon,
   LocationIcon,
@@ -323,15 +325,18 @@ export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: P
     ]).start();
   };
 
+  /** Returns false when the sheet stays open to ask about unsaved changes. */
   const handleAttemptClose = () => {
-    if (isClosing.current) return;
+    if (isClosing.current) return true;
     if (hasChanges) {
       snapSheetBack();
       setConfirmKind('close');
-    } else {
-      animateClose();
+      return false;
     }
+    animateClose();
+    return true;
   };
+  useBackLayer(modalVisible, BackLevel.sheet, handleAttemptClose);
 
   // The PanResponder below is created once, so it must call the *latest*
   // handleAttemptClose (otherwise it sees hasChanges from the first render and
@@ -445,7 +450,7 @@ export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: P
       visible={modalVisible}
       transparent
       animationType="none"
-      onRequestClose={handleAttemptClose}
+      onRequestClose={() => void handleAttemptClose()}
       aria-label={activeItem.name}
     >
       <KeyboardAvoidingView
@@ -852,7 +857,7 @@ const styles = StyleSheet.create({
   },
   sheetContainer: {
     width: '100%',
-    maxWidth: 640,
+    maxWidth: SHEET_MAX_WIDTH,
     alignSelf: 'center',
     backgroundColor: Colors.bgBase,
     borderTopLeftRadius: Radii.xxl,

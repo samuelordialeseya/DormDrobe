@@ -5,7 +5,6 @@ import {
   Animated,
   View,
   Platform,
-  useWindowDimensions,
   PanResponder,
 } from 'react-native';
 import Tap from './Tap';
@@ -32,7 +31,6 @@ interface Props {
 
 export default function SonnerToast({ toast, onDismiss }: Props) {
   const insets = useSafeAreaInsets();
-  const { width: windowWidth } = useWindowDimensions();
 
   // Directional top-down physics: dynamic capsule drops gracefully from above
   const translateY = useRef(new Animated.Value(-32)).current;
@@ -44,12 +42,8 @@ export default function SonnerToast({ toast, onDismiss }: Props) {
 
   // Responsive top positioning:
   // - On mobile devices (iOS/Android): respect hardware safe area insets (sits right below notch/Dynamic Island)
-  // - On web desktop inside iPhone simulator frame (windowWidth > 500): sits 50px down (just below simulated 44px notch)
-  // - On mobile web without safe-area inset: safe 16px top margin
-  const isDesktop = windowWidth > 500;
-  const topOffset = insets.top > 0
-    ? insets.top + 8
-    : (Platform.OS === 'web' && isDesktop ? 50 : 16);
+  // - Without a safe-area inset: safe 16px top margin
+  const topOffset = insets.top > 0 ? insets.top + 8 : 16;
 
   useEffect(() => {
     if (toast) {

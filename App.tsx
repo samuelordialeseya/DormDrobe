@@ -5,7 +5,7 @@ import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { WardrobeProvider, useWardrobe } from './src/context/WardrobeContext';
 import TabNavigator from './src/navigation/TabNavigator';
-import DeviceFrame from './src/components/DeviceFrame';
+import AppShell from './src/components/AppShell';
 import { Colors } from './src/theme/theme';
 import { requestPersistentStorage } from './src/utils/storage';
 
@@ -109,7 +109,7 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <DeviceFrame>
+      <AppShell>
         <WardrobeProvider>
           <View style={styles.root}>
             <StatusBar style="dark" />
@@ -120,7 +120,7 @@ export default function App() {
             </LoadingGate>
           </View>
         </WardrobeProvider>
-      </DeviceFrame>
+      </AppShell>
     </SafeAreaProvider>
   );
 }

@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Back works like in an app**: it closes the open garment, dialog or task first, steps back through Guided Fit, then goes to Home, then leaves. Before, one press left DormDrobe from anywhere (`src/utils/backLayers.ts`).
+- **Unfinished work asks before it is thrown away**: closing Add Item, Edit Piece, Pack Bag or Guided Fit checks first, but only if you entered or picked something.
 - **Checks anyone can run**: `npm test` builds the app and tests saving, backups, tabs, offline use, updates and every screen's accessibility at three sizes. The same checks are set up to run on GitHub.
 - **Several tabs at once are safe**: tabs pick up each other's changes, and an outdated tab can no longer overwrite newer data.
 - **Undo for a deleted garment also restores its place in saved outfits.**
@@ -25,7 +27,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Smart Unpack**: when the bag holds worn / laundry pieces you choose to mark them clean, send them to laundry, or keep their status. Undo restores each piece's own location and status.
 - Laundry batch actions on the Worn & Laundry zone: **Worn → Laundry** and **Wash all → Clean**.
 
+### Changed
+- **No more drawn iPhone**: tablets and phones turned sideways now use the whole screen, and computers show the app as a plain centered column (`AppShell` replaces `DeviceFrame`).
+
 ### Fixed
+- **Add Item starts on the place you're at.** After switching between dorm and home it could still have the earlier place selected.
 - **Saving**: a save that fails is no longer reported as done, a dropped storage connection recovers without a reload, and the storage warning clears once saving works again.
 - **Damaged records** are kept aside and included in the backup file instead of being silently emptied. If the wardrobe can't be read, samples are never shown or saved in its place.
 - **Restore** accepts backups with duplicated samples, repairs repeated IDs, and says how many photos it couldn't keep instead of rejecting the whole file.

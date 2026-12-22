@@ -17,6 +17,7 @@ import { Home, Shirt, Sparkles, Settings } from './AppIcons';
 import haptics from '../utils/haptics';
 import { Colors, Radii } from '../theme/theme';
 import { useWardrobe } from '../context/WardrobeContext';
+import { BackLevel, useBackLayer } from '../utils/backLayers';
 
 type TabDef = {
   name: string;
@@ -109,6 +110,11 @@ export default function LiquidGlassTabBar({
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const { isWearWizardSession } = useWardrobe();
+
+  // Back goes from any other tab to Home first, then out of the app
+  useBackLayer(state.routes[state.index]?.name !== 'Home', BackLevel.tab, () =>
+    navigation.navigate('Home'),
+  );
 
   // Filter only declared tabs for the liquid glass bar
   const visibleRoutes = state.routes.filter((route) =>

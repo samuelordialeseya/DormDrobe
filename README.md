@@ -176,7 +176,7 @@ dormdrobe/
 │   │   ├── OutfitTierSeparator.tsx# Clean visual dividers for Fit Studio layers
 │   │   ├── PressableScale.tsx    # Haptic-like spring press interaction wrapper
 │   │   ├── SonnerToast.tsx       # Floating interactive undo notification toast
-│   │   ├── DeviceFrame.tsx       # Responsive mobile frame for web browser preview
+│   │   ├── AppShell.tsx          # Full screen on phones and tablets, centered column on computers
 │   │   └── UnpackPromptModal.tsx # Smart Unpack sheet (+ shared useUnpackFlow hook)
 │   ├── context/
 │   │   └── WardrobeContext.tsx   # Unified wardrobe state machine & persistence engine

@@ -19,6 +19,7 @@ import {
 } from '../types/wardrobe';
 import { Colors, Radii, Spacing } from '../theme/theme';
 import { useWardrobe } from '../context/WardrobeContext';
+import { BackLevel, useBackLayer } from '../utils/backLayers';
 import PressableScale from './PressableScale';
 import IntimatesMockupBadge from './IntimatesMockupBadge';
 import { CategoryIcon, AlertTriangle } from './AppIcons';
@@ -51,6 +52,7 @@ export function RewearPromptModal({
   onSendToLaundry,
   onCancel,
 }: PromptProps) {
+  useBackLayer(visible, BackLevel.dialog, onCancel);
   const isSingle = items.length === 1;
   const single = isSingle ? items[0] : null;
   const singleCount = single ? getWornCount(single) : 0;

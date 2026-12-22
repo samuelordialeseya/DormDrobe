@@ -18,7 +18,7 @@ import {
 import Tap from '../components/Tap';
 import { prefersReducedMotion } from '../utils/useReducedMotion';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useNavigation, useFocusEffect, useRoute } from '@react-navigation/native';
+import { useNavigation, useFocusEffect, useIsFocused, useRoute } from '@react-navigation/native';
 import { useWardrobe } from '../context/WardrobeContext';
 import ClothingCard from '../components/ClothingCard';
 import FadeSlideIn from '../components/FadeSlideIn';
@@ -27,6 +27,8 @@ import LiquidGlassLocationSwitch from '../components/LiquidGlassLocationSwitch';
 import ScreenHeader from '../components/ScreenHeader';
 import GarmentDetailSheet from '../components/GarmentDetailSheet';
 import { useUnpackFlow } from '../components/UnpackPromptModal';
+import DiscardDialog from '../components/DiscardDialog';
+import { BackLevel, useBackLayer } from '../utils/backLayers';
 import {
   Category,
   ClosetSubTab,
@@ -342,6 +344,18 @@ export default function ClosetScreen() {
     setPackFilter('clean');
   };
 
+  const [confirmStopPacking, setConfirmStopPacking] = useState(false);
+  /** Returns false when packing stays open to ask about ticked clothes. */
+  const handleCancelPacking = () => {
+    if (selectedCount > 0) {
+      setConfirmStopPacking(true);
+      return false;
+    }
+    endPackingSession();
+    return true;
+  };
+  useBackLayer(useIsFocused() && isPackingSession, BackLevel.task, handleCancelPacking);
+
   const toggleSelect = (id: string) => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
@@ -472,7 +486,7 @@ export default function ClosetScreen() {
                 <Text style={styles.title}>Pack Bag</Text>
                 <Text style={styles.subtitle}>Tap what you're bringing from {place}</Text>
               </View>
-              <PressableScale onPress={endPackingSession} scaleTo={0.92}>
+              <PressableScale onPress={handleCancelPacking} scaleTo={0.92}>
                 <View style={styles.cancelBtn}>
                   <X size={13} color={Colors.textSecondary} strokeWidth={2.4} />
                   <Text style={styles.cancelBtnText}>Cancel</Text>
@@ -562,6 +576,17 @@ export default function ClosetScreen() {
             </PressableScale>
           </View>
         </SafeAreaView>
+        <DiscardDialog
+          visible={confirmStopPacking}
+          title="Stop packing?"
+          message={`You ticked ${selectedCount} item${selectedCount === 1 ? '' : 's'}. Nothing has moved to your bag yet.`}
+          keepLabel="Keep Packing"
+          onKeep={() => setConfirmStopPacking(false)}
+          onDiscard={() => {
+            setConfirmStopPacking(false);
+            endPackingSession();
+          }}
+        />
       </View>
     );
   }

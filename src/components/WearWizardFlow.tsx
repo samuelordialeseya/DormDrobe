@@ -32,6 +32,9 @@ import {
 import IntimatesMockupBadge from './IntimatesMockupBadge';
 import PressableScale from './PressableScale';
 import { useRewearPrompt } from './RewearPromptModal';
+import { useIsFocused } from '@react-navigation/native';
+import DiscardDialog from './DiscardDialog';
+import { BackLevel, useBackLayer } from '../utils/backLayers';
 import { Colors, Radii, Spacing, Typography } from '../theme/theme';
 import {
   CategoryIcon,
@@ -140,6 +143,10 @@ export default function WearWizardFlow({
   const [selectedTags, setSelectedTags] = useState<string[]>(['Campus']);
   const [loadedOutfitId, setLoadedOutfitId] = useState<string | undefined>(undefined);
 
+  // Set once the user picks or types something. Pieces the wizard pre-picks don't count.
+  const touched = useRef(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+
   // Kinetic dice animation
   const diceAnim = useRef(new Animated.Value(0)).current;
   const diceSpin = diceAnim.interpolate({
@@ -244,6 +251,7 @@ export default function WearWizardFlow({
     tryAssign('accessories', initialOutfit.accessoriesId);
 
     if (nextSlots.length > 0) {
+      touched.current = false;
       setSelectedSlots(nextSlots);
       setSelections(nextSelections);
       setOutfitName(initialOutfit.name);
@@ -355,6 +363,7 @@ export default function WearWizardFlow({
   }, [selections, currentSlot, items]);
 
   const finishSelectingItem = (item: ClothingItem) => {
+    touched.current = true;
     setSelections((prev) => ({ ...prev, [currentSlot]: item.id }));
     if (returnToRecap) {
       setReturnToRecap(false);
@@ -420,6 +429,7 @@ export default function WearWizardFlow({
     if (candidates.length === 0) candidates = pool;
     const randomPick = candidates[Math.floor(Math.random() * candidates.length)];
     if (randomPick) {
+      touched.current = true;
       setSelections((prev) => ({ ...prev, [currentSlot]: randomPick.id }));
     }
   };
@@ -439,6 +449,7 @@ export default function WearWizardFlow({
   };
 
   const handleSkipCurrentSlot = () => {
+    touched.current = true;
     setSelections((prev) => {
       const next = { ...prev };
       delete next[currentSlot];
@@ -458,6 +469,17 @@ export default function WearWizardFlow({
     }
   };
 
+  /** Returns false when Guided Fit stays open to ask about unsaved picks. */
+  const handleClose = () => {
+    if (touched.current) {
+      setConfirmDiscard(true);
+      return false;
+    }
+    onExit();
+    return true;
+  };
+
+  /** One step back; leaves from the first step. */
   const handleBack = () => {
     if (phase === 'recap') {
       setActiveSlotIdx(Math.max(0, orderedSelectedSlots.length - 1));
@@ -477,8 +499,19 @@ export default function WearWizardFlow({
       }
       return;
     }
-    onExit();
+    return handleClose();
   };
+
+  // How many presses of Back it takes to leave from here
+  const stepsDeep =
+    phase === 'categories'
+      ? 1
+      : phase === 'recap'
+      ? orderedSelectedSlots.length + 2
+      : returnToRecap
+      ? orderedSelectedSlots.length + 3
+      : activeSlotIdx + 2;
+  useBackLayer(useIsFocused() ? stepsDeep : 0, BackLevel.task, handleBack);
 
   // Recap Helpers
   const recapEntries = useMemo(() => {
@@ -513,6 +546,7 @@ export default function WearWizardFlow({
   };
 
   const handleRemovePieceFromRecap = (slot: WizardSlot) => {
+    touched.current = true;
     setSelections((prev) => {
       const next = { ...prev };
       delete next[slot];
@@ -521,6 +555,7 @@ export default function WearWizardFlow({
   };
 
   const toggleTag = (tag: string) => {
+    touched.current = true;
     setSelectedTags((prev) =>
       prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag],
     );
@@ -638,7 +673,7 @@ export default function WearWizardFlow({
         </Tap>
 
         <Tap
-          onPress={onExit}
+          onPress={handleClose}
           accessibilityLabel="Close"
           activeOpacity={0.65}
           style={styles.quietTopIconBtn}
@@ -1024,14 +1059,20 @@ export default function WearWizardFlow({
               <TextInput
                 style={styles.recapInput}
                 value={outfitName}
-                onChangeText={setOutfitName}
+                onChangeText={(text) => {
+                  touched.current = true;
+                  setOutfitName(text);
+                }}
                 accessibilityLabel="Outfit name"
                 placeholder="Name your outfit (optional)"
                 placeholderTextColor="#9CA3AF"
               />
 
               <Tap
-                onPress={() => setSaveToLookbook(!saveToLookbook)}
+                onPress={() => {
+                  touched.current = true;
+                  setSaveToLookbook(!saveToLookbook);
+                }}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: saveToLookbook }}
                 activeOpacity={0.8}
@@ -1143,6 +1184,17 @@ export default function WearWizardFlow({
         )}
       </Animated.View>
       {rewearModal}
+      <DiscardDialog
+        visible={confirmDiscard}
+        title="Discard this outfit?"
+        message="Your picks haven't been logged or saved."
+        keepLabel="Keep Picking"
+        onKeep={() => setConfirmDiscard(false)}
+        onDiscard={() => {
+          setConfirmDiscard(false);
+          onExit();
+        }}
+      />
     </View>
   );
 }

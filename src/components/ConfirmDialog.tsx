@@ -3,6 +3,7 @@ import { Platform, View, Text, StyleSheet, TouchableWithoutFeedback } from 'reac
 import { Colors, Radii, Spacing } from '../theme/theme';
 import PressableScale from './PressableScale';
 import haptics from '../utils/haptics';
+import { BackLevel, useBackLayer } from '../utils/backLayers';
 
 export interface ConfirmDialogAction {
   label: string;
@@ -31,6 +32,7 @@ export default function ConfirmDialog({ visible, title, message, actions, onDism
   const overlayRef = useRef<React.ComponentRef<typeof View>>(null);
   const dismiss = useRef(onDismiss);
   dismiss.current = onDismiss;
+  useBackLayer(visible, BackLevel.dialog, onDismiss);
 
   // On the web this isn't a <Modal>, so it handles the keyboard itself:
   // focus moves in, Tab stays inside, Escape cancels, focus goes back after.

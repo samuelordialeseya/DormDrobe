@@ -11,8 +11,9 @@ import {
 } from 'react-native';
 import Tap from '../components/Tap';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { useIsFocused, useNavigation, useRoute } from '@react-navigation/native';
 import { useWardrobe } from '../context/WardrobeContext';
+import { BackLevel, useBackLayer } from '../utils/backLayers';
 import OutfitSwiperRow from '../components/OutfitSwiperRow';
 import OutfitTierSeparator from '../components/OutfitTierSeparator';
 import WearWizardFlow from '../components/WearWizardFlow';
@@ -99,6 +100,13 @@ export default function FitGeneratorScreen() {
 
   // Save outfit modal state for classic Fit Gen
   const [saveModalVisible, setSaveModalVisible] = useState(false);
+  const isFocused = useIsFocused();
+  useBackLayer(
+    isFocused && activeTab === 'dress_me' && dressMeMode === 'fit_gen',
+    BackLevel.task,
+    () => setDressMeMode('choose'),
+  );
+  useBackLayer(saveModalVisible, BackLevel.dialog, () => setSaveModalVisible(false));
   const [outfitNameInput, setOutfitNameInput] = useState('');
   const [selectedTags, setSelectedTags] = useState<string[]>(['Campus']);
 

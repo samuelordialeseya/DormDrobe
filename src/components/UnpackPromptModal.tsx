@@ -11,6 +11,8 @@ import { DIRTY_STATUSES, UnpackStatusAction } from '../types/wardrobe';
 import { Colors, Radii, Spacing } from '../theme/theme';
 import { useWardrobe } from '../context/WardrobeContext';
 import PressableScale from './PressableScale';
+import { SHEET_MAX_WIDTH } from './AppShell';
+import { BackLevel, useBackLayer } from '../utils/backLayers';
 
 interface PromptProps {
   visible: boolean;
@@ -24,6 +26,8 @@ interface PromptProps {
 export function UnpackPromptModal({ visible, onClose }: PromptProps) {
   const insets = useSafeAreaInsets();
   const { items, currentLocation, unpackTransitBag, getLocationLabel } = useWardrobe();
+
+  useBackLayer(visible, BackLevel.sheet, onClose);
 
   const bagItems = items.filter((it) => it.location === 'in_transit_bag');
   const dirtyCount = bagItems.filter((it) => DIRTY_STATUSES.includes(it.status)).length;
@@ -139,7 +143,7 @@ const styles = StyleSheet.create({
   },
   sheet: {
     width: '100%',
-    maxWidth: 640,
+    maxWidth: SHEET_MAX_WIDTH,
     alignSelf: 'center',
     backgroundColor: Colors.bgBase,
     borderTopLeftRadius: Radii.xxl,

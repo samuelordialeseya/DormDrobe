@@ -272,6 +272,22 @@ await run('data', {
     console.log(`     photo size ${Math.round(big.length / 1024)} KB -> ${Math.round(saved.imageUrl.length / 1024)} KB`)
   },
 
+  async 'a new garment starts at the current place'({open}) {
+    const app = await (await open()).seed({clothing: [item('1', 'Shirt')]})
+    const {page} = app
+    const go = async place => { await app.tab('Closet'); await page.getByRole('radio', {name: place}).filter({visible: true}).click(); await page.waitForTimeout(300) }
+    const add = async () => { await page.getByLabel('Add clothing').click(); await page.waitForTimeout(350) }
+    const save = async name => { await page.getByPlaceholder(/Airism/).fill(name); await app.text('Save to Wardrobe').click(); await page.waitForTimeout(500) }
+    await app.tab('Closet')
+    await add(); await page.getByRole('button', {name: 'Close', exact: true}).last().click()
+    await go('Calamba Home'); await add(); await save('At home')
+    // A half-typed item follows along too, but a place the user picked stays.
+    await add(); await page.getByPlaceholder(/Airism/).fill('Draft'); await go('Batangas Dorm'); await add(); await save('Draft')
+    await add(); await page.getByRole('button', {name: 'Transit Bag'}).filter({visible: true}).last().click(); await go('Calamba Home'); await add(); await save('Picked')
+    const places = Object.fromEntries((await db.items(page)).map(i => [i.name, i.location]))
+    assert.deepEqual(places, {Shirt: 'batangas_dorm', 'At home': 'calamba_home', Draft: 'batangas_dorm', Picked: 'in_transit_bag'})
+  },
+
   async 'deleting all data removes every DormDrobe record and nothing else'({open}) {
     const app = await (await open()).seed({clothing: [item('1', 'Private')], 'clothing.unreadable': 'x'})
     await app.page.evaluate(() => localStorage.setItem('someone-else', 'keep'))
