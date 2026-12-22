@@ -92,7 +92,8 @@ export default function SettingsScreen() {
     try {
       setIsExporting(true);
       const jsonStr = await exportBackup();
-      const dateStr = new Date().toISOString().slice(0, 10);
+      const now = new Date();
+      const dateStr = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
       const filename = `dormdrobe_backup_${dateStr}.json`;
 
       if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof document !== 'undefined') {
@@ -104,8 +105,9 @@ export default function SettingsScreen() {
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        showToast({ message: `Wardrobe backup saved: ${filename}`, type: 'success' });
+        // Safari can still be reading the file right after click()
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+        showToast({ message: `Backup downloading: ${filename}`, type: 'success' });
       } else {
         await Share.share({
           message: jsonStr,
@@ -136,8 +138,10 @@ export default function SettingsScreen() {
           const res = await restoreBackup(text);
           if (res.success) {
             showToast({
-              message: `Restored ${res.count} garments from ${file.name}!`,
-              type: 'success',
+              message: `Restored ${res.count} garments from ${file.name}` + (res.droppedPhotos
+                ? `. ${res.droppedPhotos} photo${res.droppedPhotos > 1 ? 's were' : ' was'} stored outside the backup and left out.` : ''),
+              type: res.droppedPhotos ? 'warning' : 'success',
+              duration: res.droppedPhotos ? 9000 : undefined,
             });
           } else {
             showToast({ message: `Restore failed: ${res.error || 'invalid backup file.'}`, type: 'warning' });

@@ -91,7 +91,7 @@ function formatRelativeTime(isoString: string | null): string {
 export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: Props) {
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
-  const { updateItem, deleteItem, duplicateItem, addItem, showToast, getLocationLabel, wearItemAgain } =
+  const { updateItem, deleteItem, duplicateItem, showToast, getLocationLabel, wearItemAgain } =
     useWardrobe();
   const { requestWear, rewearModal } = useRewearPrompt();
 
@@ -387,17 +387,13 @@ export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: P
 
   const handleDelete = () => {
     if (!activeItem) return;
-    const deletedCopy = { ...activeItem };
-    const itemId = activeItem.id;
+    const { id, name } = activeItem;
     animateClose(() => {
-      deleteItem(itemId);
+      const undo = deleteItem(id);
       showToast({
-        message: `Removed ${deletedCopy.name}`,
+        message: `Removed ${name}`,
         type: 'info',
-        action: {
-          label: 'Undo',
-          onPress: () => addItem(deletedCopy),
-        },
+        action: { label: 'Undo', onPress: undo },
       });
     });
   };

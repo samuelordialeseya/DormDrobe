@@ -1,0 +1,112 @@
+import {chromium} from 'playwright-core'
+import {serve} from './server.mjs'
+
+export const item = (id, name, extra = {}) => ({
+  id, name, category: 'tops', color: 'White', brand: null, location: 'batangas_dorm',
+  status: 'clean', wearCount: 0, imageUrl: null, isUniformWhiteTee: false, lastWornAt: null,
+  notes: '', createdAt: '2026-01-01T00:00:00.000Z', ...extra,
+})
+export const outfit = (id, slots = {}) => ({
+  id, name: id, topId: '', bottomId: '', tags: [], createdAt: '2026-01-01T00:00:00.000Z', lastWornAt: null, ...slots,
+})
+export const backupOf = (items, extra = {}) =>
+  ({app: 'DormDrobe', version: '1.0.0', items, savedOutfits: [], wearHistory: [], ...extra})
+/** A 1×1 PNG standing in for a photo the user took. */
+export const photo = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+
+/** Reads or writes DormDrobe's IndexedDB records directly, bypassing the app. */
+export const db = {
+  put: (page, records) => page.evaluate(records => new Promise((done, fail) => {
+    const open = indexedDB.open('DormDrobeDB', 1)
+    open.onsuccess = () => {
+      const tx = open.result.transaction('wardrobe_store', 'readwrite')
+      for (const [key, value] of Object.entries(records)) {
+        tx.objectStore('wardrobe_store').put(typeof value === 'string' ? value : JSON.stringify(value), '@dormdrobe/' + key)
+      }
+      tx.oncomplete = () => { open.result.close(); done() }
+      tx.onabort = () => fail(tx.error)
+    }
+  }), records),
+  get: (page, key) => page.evaluate(key => new Promise(done => {
+    const open = indexedDB.open('DormDrobeDB', 1)
+    open.onsuccess = () => {
+      const request = open.result.transaction('wardrobe_store').objectStore('wardrobe_store').get('@dormdrobe/' + key)
+      request.onsuccess = () => { open.result.close(); done(request.result) }
+    }
+  }), key),
+  items: async page => JSON.parse(await db.get(page, 'clothing')),
+}
+
+/** Wraps a page with the handful of things every test does. */
+export function drive(page, origin) {
+  page.setDefaultTimeout(8000)
+  page.on('dialog', d => d.accept())
+  const app = {
+    page,
+    text: label => page.getByText(label, {exact: true}).last(),
+    tab: async name => { await page.getByRole('tab', {name}).click(); await page.waitForTimeout(350) },
+    async start() {
+      await page.goto(origin)
+      await page.locator('#start, [role=tab]').filter({visible: true}).first().waitFor()
+      if (await page.locator('#start').isVisible()) await page.locator('#start').click()
+      await page.getByRole('tab', {name: 'Home'}).waitFor()
+      return app
+    },
+    async reload() { await page.reload(); await page.getByRole('tab', {name: 'Home'}).waitFor() },
+    /** Starts the app with exactly these records stored. */
+    async seed(records) { await app.start(); await db.put(page, records); await app.reload(); return app },
+    async restore(data) {
+      await app.tab('Settings')
+      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), app.text('Restore').click()])
+      const text = typeof data === 'string' ? data : JSON.stringify(data)
+      await chooser.setFiles({name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(text)})
+      const message = page.getByText(/^(Restored .* garments|Restore failed)/).last()
+      await message.waitFor()
+      return message.innerText()
+    },
+    async exported() {
+      await app.tab('Settings')
+      const [file] = await Promise.all([page.waitForEvent('download'), app.text('Export Backup').click()])
+      const chunks = []
+      for await (const chunk of await file.createReadStream()) chunks.push(chunk)
+      return Buffer.concat(chunks).toString()
+    },
+  }
+  return app
+}
+
+/**
+ * Runs named tests side by side, each in a clean browser profile, and exits
+ * non-zero if any fail. Pass names on the command line to run only those.
+ */
+export async function run(suite, tests, {parallel = 4} = {}) {
+  const server = await serve()
+  const browser = await chromium.launch({channel: process.env.BROWSER_CHANNEL || 'msedge'})
+  const wanted = process.argv.slice(2)
+  const waiting = Object.entries(tests).filter(([name]) => !wanted.length || wanted.some(w => name.includes(w)))
+  let failed = 0
+  await Promise.all(Array.from({length: parallel}, async () => {
+    for (let next; (next = waiting.shift());) {
+      const [name, test] = next
+      const context = await browser.newContext({viewport: {width: 390, height: 844}})
+      const outside = []
+      context.on('request', r => { if (/^https?:/.test(r.url()) && !r.url().startsWith(server.origin)) outside.push(r.url()) })
+      try {
+        await test({
+          context, server,
+          allowOutside: () => { outside.push = () => 0 },
+          open: async () => drive(await context.newPage(), server.origin),
+        })
+        if (outside.length) throw Error('Contacted another server: ' + outside[0])
+        console.log(`PASS ${suite}: ${name}`)
+      } catch (error) {
+        failed++
+        console.log(`FAIL ${suite}: ${name}\n     ${String(error.message).split('\n').slice(0, 12).join('\n     ')}`)
+      }
+      await context.close()
+    }
+  }))
+  await browser.close()
+  await server.close()
+  if (failed) { console.log(`${failed} failed`); process.exitCode = 1 }
+}

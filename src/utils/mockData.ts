@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import { ClothingItem } from '../types/wardrobe';
+import { ClothingItem, SavedOutfit } from '../types/wardrobe';
 
 /**
  * Realistic starter wardrobe data with high-res lookbook sample product images
@@ -803,3 +803,41 @@ export const LEGACY_SEED_VALUES: Record<string, { name: string; imageUrl: string
   "acc_seed_3": { name: "Commuter Roll-Top Rucksack", imageUrl: "https://pngimg.com/uploads/backpack/backpack_PNG6354.png" },
   "acc_seed_4": { name: "Tortoise Shell Sunglasses", imageUrl: "https://pngimg.com/uploads/sunglasses/sunglasses_PNG47.png" },
 };
+
+
+/** Which sample each current or earlier web photo belonged to. Copies of samples kept these. */
+export const SAMPLE_ID_BY_PHOTO_URL: Record<string, string> = Object.fromEntries(
+  [
+    ...Object.entries(LEGACY_SEED_VALUES).map(([id, legacy]) => [legacy.imageUrl, id]),
+    ...samples.map((item) => [item.imageUrl, item.id]),
+  ].filter(([url]) => url),
+);
+
+/** The two example outfits a new or reset wardrobe starts with. */
+export function sampleOutfits(): SavedOutfit[] {
+  const createdAt = new Date().toISOString();
+  return [
+    {
+      id: 'outfit-seed-1',
+      name: 'Monday White Tee Uniform',
+      topId: '1a',
+      bottomId: '3b',
+      shoesId: '5a',
+      tags: ['uniform', 'campus'],
+      createdAt,
+      lastWornAt: null,
+    },
+    {
+      id: 'outfit-seed-2',
+      name: 'Friday Commute Casual',
+      topId: '2a',
+      bottomId: '3a',
+      shoesId: '5a',
+      socksId: '4e_und',
+      underwearId: '4a_und',
+      tags: ['commute', 'weekend'],
+      createdAt,
+      lastWornAt: null,
+    },
+  ];
+}

@@ -19,71 +19,16 @@ import {
   UnpackStatusAction,
   DIRTY_STATUSES,
   LOCATION_LABELS,
-  STATUS_LABELS,
-  CATEGORY_LABELS,
   LocationNames,
   DEFAULT_LOCATION_NAMES,
-  isIntimatesItem,
 } from '../types/wardrobe';
-import { MOCK_CLOTHING, LEGACY_SEED_VALUES } from '../utils/mockData';
-import { AppStorage } from '../utils/storage';
+import { MOCK_CLOTHING, sampleOutfits } from '../utils/mockData';
+import { AppStorage, StaleTabError, type StorageEntries } from '../utils/storage';
+import { KEYS, WardrobeRecords, mergeStranded, readBackup, readStored, toEntries } from '../utils/records';
 import SonnerToast, { ToastConfig } from '../components/SonnerToast';
 
-// ─── Storage keys ────────────────────────────────────────────────────
-const STORAGE_KEY = '@dormdrobe/clothing';
-const LOCATION_KEY = '@dormdrobe/current_location';
-const LOCATION_NAMES_KEY = '@dormdrobe/location_names';
-const OUTFITS_KEY = '@dormdrobe/saved_outfits';
-const WEAR_LOGS_KEY = '@dormdrobe/wear_history';
-
-
-// ─── Backup validation ───────────────────────────────────────────────
-// Repairs or drops malformed entries from a backup file so one bad row
-// can't crash search/filtering (which call .toLowerCase() on these fields).
-const isStr = (v: unknown): v is string => typeof v === 'string';
-
-function backupImage(id: string, uri: unknown): string | null {
-  if (uri == null || uri === '') return null;
-  if (isStr(uri)) {
-    const sample = MOCK_CLOTHING.find(item => item.id === id);
-    if (sample && (uri === sample.imageUrl || /^https:\/\/(pngimg\.com|images\.unsplash\.com)\//.test(uri))) return sample.imageUrl;
-    if (/^data:image\/(png|jpe?g|webp|gif|avif|heic|heif);base64,[A-Za-z0-9+/]+={0,2}$/i.test(uri)) return uri;
-  }
-  throw Error('Unsupported photo. Only embedded images or built-in samples can be restored.');
-}
-
-function sanitizeBackupItems(raw: unknown[]): { items: ClothingItem[]; skipped: number } {
-  const items: ClothingItem[] = [];
-  const seen = new Set<string>();
-  let skipped = 0;
-  raw.forEach((r: any) => {
-    if (!r || !isStr(r.id) || !r.id || seen.has(r.id) || !isStr(r.name) || !r.name.trim()) {
-      skipped++;
-      return;
-    }
-    for (const [value, labels] of [[r.category, CATEGORY_LABELS], [r.status, STATUS_LABELS], [r.location, LOCATION_LABELS]]) {
-      if (!isStr(value) || !Object.prototype.hasOwnProperty.call(labels, value)) throw Error('Invalid clothing category, status or location.');
-    }
-    seen.add(r.id);
-    const status: Status = r.status in STATUS_LABELS ? r.status : 'clean';
-    items.push({
-      id: r.id,
-      name: r.name,
-      category: r.category in CATEGORY_LABELS ? r.category : 'tops',
-      color: isStr(r.color) ? r.color : 'Other',
-      brand: isStr(r.brand) ? r.brand : null,
-      location: r.location in LOCATION_LABELS ? r.location : 'batangas_dorm',
-      status,
-      wearCount: typeof r.wearCount === 'number' && r.wearCount >= 0 ? r.wearCount : status === 'worn' ? 1 : 0,
-      imageUrl: backupImage(r.id, r.imageUrl),
-      isUniformWhiteTee: !!r.isUniformWhiteTee,
-      lastWornAt: isStr(r.lastWornAt) ? r.lastWornAt : null,
-      notes: isStr(r.notes) ? r.notes : '',
-      createdAt: isStr(r.createdAt) ? r.createdAt : new Date().toISOString(),
-    });
-  });
-  return { items, skipped };
-}
+// ─── Outfit slots that point at a clothing item ──────────────────────
+const OUTFIT_SLOTS = ['topId', 'bottomId', 'shoesId', 'outerwearId', 'accessoriesId', 'socksId', 'underwearId'] as const;
 
 // ─── Undo helper ─────────────────────────────────────────────────────
 // Puts a removed entry back near where it was, without disturbing anything
@@ -92,32 +37,6 @@ function reinsertAt<T extends { id: string }>(list: T[], entry: T, index: number
   if (list.some((x) => x.id === entry.id)) return list;
   const at = Math.max(0, Math.min(index, list.length));
   return [...list.slice(0, at), entry, ...list.slice(at)];
-}
-
-// ─── Legacy status normalization ─────────────────────────────────────
-// The UI now uses a 3-step lifecycle (Clean → Worn → In Laundry). Any stored
-// `drying` rows are folded into `in_laundry` so nothing gets orphaned.
-// Also keeps `wearCount` consistent with status: clean → 0, worn → at least 1.
-function normalizeLegacyStatuses(list: ClothingItem[]): { items: ClothingItem[]; changed: boolean } {
-  let changed = false;
-  const next = list.map((it) => {
-    let out = it;
-    if (out.status === 'drying') {
-      changed = true;
-      out = { ...out, status: 'in_laundry' as Status };
-    }
-    if (out.status === 'clean' && (out.wearCount ?? 0) !== 0) {
-      changed = true;
-      out = { ...out, wearCount: 0 };
-    } else if (out.status === 'worn' && (out.wearCount ?? 0) < 1) {
-      changed = true;
-      out = { ...out, wearCount: 1 };
-    } else if (out.status === 'clean' && out.wearCount === undefined) {
-      out = { ...out, wearCount: 0 };
-    }
-    return out;
-  });
-  return { items: next, changed };
 }
 
 // ─── Context shape ───────────────────────────────────────────────────
@@ -140,8 +59,10 @@ interface WardrobeState {
   searchQuery: string;
   /** Whether to filter to only school uniform pieces */
   uniformFilter: boolean;
-  /** Whether the initial load is still happening */
+  /** True until saved data has been read. Stays true if reading failed, so nothing can be overwritten. */
   loading: boolean;
+  /** True when saved data exists but could not be opened */
+  loadFailed: boolean;
   /** Saved lookbook outfits */
   savedOutfits: SavedOutfit[];
   /** Historical wear logs */
@@ -166,7 +87,8 @@ interface WardrobeState {
   /** Duplicate an existing item with an incremented name */
   duplicateItem: (id: string) => void;
   updateItem: (id: string, patch: Partial<ClothingItem>) => void;
-  deleteItem: (id: string) => void;
+  /** Deletes a piece and returns a function that puts it (and its outfit slots) back */
+  deleteItem: (id: string) => () => void;
   /** Batch: move selected items to a target location */
   batchMoveItems: (ids: string[], to: Location) => void;
   /**
@@ -203,7 +125,7 @@ interface WardrobeState {
   /** Export all wardrobe data, lookbooks, and logs as a formatted JSON string */
   exportBackup: () => Promise<string>;
   /** Restore all wardrobe data from a JSON backup string */
-  restoreBackup: (jsonString: string) => Promise<{ success: boolean; count: number; error?: string }>;
+  restoreBackup: (jsonString: string) => Promise<{ success: boolean; count: number; droppedPhotos?: number; error?: string }>;
   /** Computed: filtered items based on current filters & search */
   filteredItems: ClothingItem[];
   /** Computed: count of items matching a query */
@@ -231,6 +153,7 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
   const [savedOutfits, setSavedOutfits] = useState<SavedOutfit[]>([]);
   const [wearHistory, setWearHistory] = useState<WearLogEntry[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [toast, setToast] = useState<ToastConfig | null>(null);
   const currentLocationRef = useRef<Location>(currentLocation);
   currentLocationRef.current = currentLocation;
@@ -247,30 +170,128 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
     setToast(null);
   }, []);
 
-  // ── Persist helpers ────────────────────────────────────────────────
-  const persist = useCallback(async (next: ClothingItem[]) => {
-    try {
-      await AppStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    } catch (e) {
-      console.warn('[DormDrobe] Failed to persist items', e);
-    }
+  // ── What is known to be saved ──────────────────────────────────────
+  // The save effect below writes every record that differs from this. A null entry
+  // means the last attempt failed, so the next change saves it again.
+  const saved = useRef<{ [K in keyof WardrobeRecords]: WardrobeRecords[K] | null } | null>(null);
+  // While stored data is being swapped in, on-screen changes must not be written over it.
+  const swapping = useRef(false);
+  const changedWhileSwapping = useRef(false);
+
+  const showRecords = useCallback((records: WardrobeRecords) => {
+    saved.current = { ...records };
+    setItems(records.items);
+    setSavedOutfits(records.outfits);
+    setWearHistory(records.logs);
+    setLocationNames(records.names);
+    setCurrentLocationState(records.location);
   }, []);
 
-  const persistOutfits = useCallback(async (next: SavedOutfit[]) => {
-    try {
-      await AppStorage.setItem(OUTFITS_KEY, JSON.stringify(next));
-    } catch (e) {
-      console.warn('[DormDrobe] Failed to persist outfits', e);
+  // ── Load from on-device storage (or seed with sample data) ────────
+  const load = useCallback(async () => {
+    const raw = await AppStorage.read(Object.values(KEYS));
+    const stranded = await AppStorage.readStrandedFallback();
+    // Everything lives in the fallback when the main storage never held a wardrobe.
+    const loaded = readStored(stranded && raw[KEYS.items] == null ? { ...raw, ...stranded } : raw);
+    let records: WardrobeRecords = loaded;
+    let changed: StorageEntries = loaded.changed;
+    let recovered = 0;
+    if (stranded) {
+      if (raw[KEYS.items] != null) {
+        const result = mergeStranded(loaded, readStored({ [KEYS.outfits]: '[]', [KEYS.items]: '[]', ...stranded }));
+        records = result.merged;
+        recovered = result.added;
+      }
+      changed = toEntries(records);
     }
-  }, []);
+    // Keep the original text of anything unreadable, in the same save that replaces it.
+    const unreadable = loaded.unreadable.map(
+      (name): [string, string] => [`${KEYS[name]}.unreadable`, raw[KEYS[name]] ?? ''],
+    );
+    if (changed.length || unreadable.length) await AppStorage.commit([...changed, ...unreadable]);
+    if (stranded) AppStorage.clearFallback();
+    showRecords(records);
+    if (unreadable.length) {
+      showToast({
+        message: "Some saved data couldn't be read. The original was kept and is included when you export a backup.",
+        type: 'warning',
+        duration: 12000,
+      });
+    } else if (recovered) {
+      showToast({ message: `Recovered ${recovered} change${recovered > 1 ? 's' : ''} saved while storage was limited`, type: 'success' });
+    }
+  }, [showRecords, showToast]);
 
-  const persistWearHistory = useCallback(async (next: WearLogEntry[]) => {
+  useEffect(() => {
+    load().then(
+      () => setLoading(false),
+      (err) => {
+        console.warn('[DormDrobe] Load error:', err);
+        setLoadFailed(true);
+        if (typeof document !== 'undefined') window.dispatchEvent(new Event('dormdrobe:load-error'));
+      },
+    );
+  }, [load]);
+
+  // ── Saving ─────────────────────────────────────────────────────────
+  const reloadFromOtherTab = useCallback(async (lostChange = false) => {
+    if (swapping.current) return;
+    swapping.current = true;
+    changedWhileSwapping.current = lostChange;
     try {
-      await AppStorage.setItem(WEAR_LOGS_KEY, JSON.stringify(next));
-    } catch (e) {
-      console.warn('[DormDrobe] Failed to persist wear history', e);
+      await load();
+      if (changedWhileSwapping.current) {
+        showToast({ message: 'Your closet changed in another tab, so your last change was not saved. Please try it again.', type: 'warning', duration: 8000 });
+      }
+    } catch (err) {
+      console.warn('[DormDrobe] Reload error:', err);
+    } finally {
+      swapping.current = false;
     }
-  }, []);
+  }, [load, showToast]);
+
+  // The one place edits are saved. It runs after React settles, so everything a tap
+  // changed (piece, outfit, wear log) goes into a single all-or-nothing save.
+  useEffect(() => {
+    const before = saved.current;
+    if (!before) return;
+    const now: WardrobeRecords = {
+      items, outfits: savedOutfits, logs: wearHistory, names: locationNames, location: currentLocation as WardrobeRecords['location'],
+    };
+    const changed = (Object.keys(now) as (keyof WardrobeRecords)[]).filter((name) => now[name] !== before[name]);
+    if (!changed.length) return;
+    if (swapping.current) {
+      changedWhileSwapping.current = true;
+      return;
+    }
+    saved.current = now;
+    AppStorage.commit(toEntries(now, changed)).catch((err) => {
+      if (err instanceof StaleTabError) {
+        reloadFromOtherTab(true);
+        return;
+      }
+      console.warn('[DormDrobe] Failed to save', err);
+      for (const name of changed) if (saved.current) saved.current = { ...saved.current, [name]: null };
+      // Replaces the "done" message this change already showed.
+      showToast({ message: "That change isn't saved yet. Export a backup in Settings before you leave.", type: 'warning', duration: 8000 });
+    });
+  }, [items, savedOutfits, wearHistory, locationNames, currentLocation, reloadFromOtherTab, showToast]);
+
+  /** Restore, reset and clear: replaces stored records first, then what is on screen. */
+  const replaceRecords = useCallback(async (records: WardrobeRecords) => {
+    swapping.current = true;
+    try {
+      await AppStorage.commit(toEntries(records), { replaceAll: true });
+      showRecords(records);
+    } finally {
+      swapping.current = false;
+    }
+  }, [showRecords]);
+
+  useEffect(() => {
+    if (loading) return;
+    return AppStorage.onOtherTabChange(() => reloadFromOtherTab());
+  }, [loading, reloadFromOtherTab]);
 
   // Wear Log entries for a single piece worn on its own (Closet card / detail sheet).
   // Returns the entry id so Undo can remove exactly that entry.
@@ -285,181 +306,37 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       };
       setWearHistory((prev) => {
         const next = [entry, ...prev];
-        persistWearHistory(next);
         return next;
       });
       return entry.id;
     },
-    [persistWearHistory],
+    [],
   );
 
   const removeWearLogEntry = useCallback(
     (id: string) => {
       setWearHistory((prev) => {
         const next = prev.filter((l) => l.id !== id);
-        persistWearHistory(next);
         return next;
       });
     },
-    [persistWearHistory],
+    [],
   );
 
-  const setCurrentLocation = useCallback(async (loc: Location) => {
+  const setCurrentLocation = useCallback((loc: Location) => {
     setCurrentLocationState(loc);
-    try {
-      await AppStorage.setItem(LOCATION_KEY, loc);
-    } catch (e) {
-      console.warn('[DormDrobe] Failed to persist current location', e);
-    }
   }, []);
-
-  // ── Load from on-device storage (or seed with sample data) ────────
-  useEffect(() => {
-    (async () => {
-      try {
-        // Load active location
-        const storedLoc = await AppStorage.getItem(LOCATION_KEY);
-        if (storedLoc === 'batangas_dorm' || storedLoc === 'calamba_home') {
-          setCurrentLocationState(storedLoc);
-        }
-
-        // Load custom location names
-        const storedNames = await AppStorage.getItem(LOCATION_NAMES_KEY);
-        if (storedNames) {
-          try {
-            setLocationNames({ ...DEFAULT_LOCATION_NAMES, ...JSON.parse(storedNames) });
-          } catch {}
-        }
-
-        // Load saved outfits
-        const storedOutfits = await AppStorage.getItem(OUTFITS_KEY);
-        if (storedOutfits) {
-          try {
-            const parsedOutfits: SavedOutfit[] = JSON.parse(storedOutfits);
-            // Auto-repair any legacy mock-* references to real mock item IDs
-            let hadRepairs = false;
-            const repaired = parsedOutfits.map((o) => {
-              let changed = false;
-              let topId = o.topId;
-              let bottomId = o.bottomId;
-              let shoesId = o.shoesId;
-              if (topId === 'mock-1') { topId = '1a'; changed = true; }
-              if (topId === 'mock-2') { topId = '2a'; changed = true; }
-              if (bottomId === 'mock-4') { bottomId = '3b'; changed = true; }
-              if (bottomId === 'mock-5') { bottomId = '3a'; changed = true; }
-              if (shoesId === 'mock-6') { shoesId = '5a'; changed = true; }
-              if (changed) hadRepairs = true;
-              return changed ? { ...o, topId, bottomId, shoesId } : o;
-            });
-            setSavedOutfits(repaired);
-            if (hadRepairs) {
-              persistOutfits(repaired);
-            }
-          } catch {
-            setSavedOutfits([]);
-          }
-        } else {
-          // Initial seed outfit if none exists
-          const initialOutfits: SavedOutfit[] = [
-            {
-              id: 'outfit-seed-1',
-              name: 'Monday White Tee Uniform',
-              topId: '1a',
-              bottomId: '3b',
-              shoesId: '5a',
-              tags: ['uniform', 'campus'],
-              createdAt: new Date().toISOString(),
-              lastWornAt: null,
-            },
-            {
-              id: 'outfit-seed-2',
-              name: 'Friday Commute Casual',
-              topId: '2a',
-              bottomId: '3a',
-              shoesId: '5a',
-              socksId: '4e_und',
-              underwearId: '4a_und',
-              tags: ['commute', 'weekend'],
-              createdAt: new Date().toISOString(),
-              lastWornAt: null,
-            },
-          ];
-          setSavedOutfits(initialOutfits);
-          persistOutfits(initialOutfits);
-        }
-
-        // Load wear history
-        const storedWearLogs = await AppStorage.getItem(WEAR_LOGS_KEY);
-        if (storedWearLogs) {
-          try {
-            setWearHistory(JSON.parse(storedWearLogs));
-          } catch {
-            setWearHistory([]);
-          }
-        }
-
-        // Local storage / first launch
-        const stored = await AppStorage.getItem(STORAGE_KEY);
-        if (stored) {
-          const parsed: ClothingItem[] = JSON.parse(stored);
-          // Auto-backfill sample images for seeded mock items that lacked images
-          let hasBackfill = false;
-          const updated = parsed.map((item) => {
-            // Sample items whose name/photo didn't match were corrected; refresh any
-            // sample item the user hasn't edited (still has the old name and photo).
-            const legacy = LEGACY_SEED_VALUES[item.id];
-            if (legacy && item.name === legacy.name && item.imageUrl === legacy.imageUrl) {
-              const fresh = MOCK_CLOTHING.find((m) => m.id === item.id);
-              if (fresh) {
-                hasBackfill = true;
-                return { ...item, name: fresh.name, color: fresh.color, imageUrl: fresh.imageUrl };
-              }
-            }
-            if (isIntimatesItem(item) && item.imageUrl?.startsWith('http')) {
-              hasBackfill = true;
-              return { ...item, imageUrl: null };
-            }
-            const mockMatch = MOCK_CLOTHING.find(
-              (m) => m.id === item.id || m.name.toLowerCase() === item.name.toLowerCase()
-            );
-            if (mockMatch?.imageUrl && (!item.imageUrl || /^https?:/.test(item.imageUrl) && mockMatch.imageUrl.startsWith('/'))) {
-              hasBackfill = true;
-              return { ...item, imageUrl: mockMatch.imageUrl };
-            }
-            return item;
-          });
-
-          const { items: normalized, changed: hadDrying } = normalizeLegacyStatuses(updated);
-          setItems(normalized);
-          if (hasBackfill || hadDrying) {
-            await persist(normalized);
-          }
-        } else {
-          setItems(MOCK_CLOTHING);
-          await persist(MOCK_CLOTHING);
-        }
-      } catch (err) {
-        console.warn('[DormDrobe] Load error:', err);
-        if (typeof window !== 'undefined' && typeof document !== 'undefined') {
-          window.dispatchEvent(new Event('dormdrobe:load-error'));
-        }
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, [persist, persistOutfits]);
 
   // ── CRUD ──────────────────────────────────────────────────────────
   const addItem = useCallback(
     (item: ClothingItem) => {
       setItems((prev) => {
         const next = [item, ...prev];
-        persist(next);
         return next;
       });
 
     },
-    [persist],
+    [],
   );
 
   const addItems = useCallback(
@@ -467,7 +344,6 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       if (newItems.length === 0) return;
       setItems((prev) => {
         const next = [...newItems, ...prev];
-        persist(next);
         return next;
       });
 
@@ -481,14 +357,13 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
             const addedIds = new Set(newItems.map((i) => i.id));
             setItems((prev) => {
               const next = prev.filter((i) => !addedIds.has(i.id));
-              persist(next);
               return next;
             });
           },
         },
       });
     },
-    [persist, showToast],
+    [showToast],
   );
 
   const duplicateItem = useCallback(
@@ -515,7 +390,6 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
 
       setItems((prev) => {
         const next = [duplicate, ...prev];
-        persist(next);
         return next;
       });
 
@@ -528,14 +402,13 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
           onPress: () => {
             setItems((prev) => {
               const next = prev.filter((it) => it.id !== duplicate.id);
-              persist(next);
               return next;
             });
           },
         },
       });
     },
-    [items, persist, showToast],
+    [items, showToast],
   );
 
   const updateItem = useCallback(
@@ -544,41 +417,53 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
         const next = prev.map((it) =>
           it.id === id ? { ...it, ...patch } : it,
         );
-        persist(next);
         return next;
       });
 
     },
-    [persist],
+    [],
   );
 
   const deleteItem = useCallback(
     (id: string) => {
+      const index = items.findIndex((it) => it.id === id);
+      const target = items[index];
+      const outfitsBefore = new Map(savedOutfits.map((o) => [o.id, o]));
+
       setItems((prev) => {
         const next = prev.filter((it) => it.id !== id);
-        persist(next);
         return next;
       });
-
-      // Safely update saved outfits referencing this item
+      // Clear the deleted piece from every slot it occupies (not just the first match)
       setSavedOutfits((prev) => {
-        // Clear the deleted piece from every slot it occupies (not just the first match)
-        const next = prev.map((o) => ({
-          ...o,
-          topId: o.topId === id ? '' : o.topId,
-          bottomId: o.bottomId === id ? '' : o.bottomId,
-          outerwearId: o.outerwearId === id ? null : o.outerwearId,
-          shoesId: o.shoesId === id ? null : o.shoesId,
-          accessoriesId: o.accessoriesId === id ? null : o.accessoriesId,
-          socksId: o.socksId === id ? null : o.socksId,
-          underwearId: o.underwearId === id ? null : o.underwearId,
-        }));
-        persistOutfits(next);
+        const next = prev.map((o) => {
+          const cleared = { ...o };
+          for (const slot of OUTFIT_SLOTS) if (o[slot] === id) cleared[slot] = '';
+          return cleared;
+        });
         return next;
       });
 
+      return () => {
+        if (!target) return;
+        setItems((prev) => {
+          const next = reinsertAt(prev, target, index);
+          return next;
+        });
+        // Put the piece back in its outfits, unless that slot was filled since.
+        setSavedOutfits((prev) => {
+          const next = prev.map((o) => {
+            const restored = { ...o };
+            for (const slot of OUTFIT_SLOTS) {
+              if (!o[slot] && outfitsBefore.get(o.id)?.[slot] === id) restored[slot] = id;
+            }
+            return restored;
+          });
+          return next;
+        });
+      };
     },
-    [persist, persistOutfits],
+    [items, savedOutfits],
   );
 
   // ── Batch ops ─────────────────────────────────────────────────────
@@ -589,12 +474,11 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
         const next = prev.map((it) =>
           idSet.has(it.id) ? { ...it, location: to } : it,
         );
-        persist(next);
         return next;
       });
 
     },
-    [persist],
+    [],
   );
 
   // Writes an explicit status + wearCount per item (state + storage). No toast.
@@ -608,12 +492,11 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
           const e = byId.get(it.id);
           return e ? { ...it, status: e.status, wearCount: e.wearCount } : it;
         });
-        persist(next);
         return next;
       });
 
     },
-    [persist],
+    [],
   );
 
   // Applies one status to a set of ids (state + storage). No toast.
@@ -633,12 +516,11 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
         const next = prev.map((it) =>
           idSet.has(it.id) ? { ...it, status: newStatus, wearCount: nextWear(it) } : it,
         );
-        persist(next);
         return next;
       });
 
     },
-    [persist],
+    [],
   );
 
   const batchSetStatusByIds = useCallback(
@@ -757,9 +639,15 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
 
   const updateLocationNames = useCallback(async (patch: Partial<LocationNames>) => {
     const next = { ...locationNames, ...patch };
-    await AppStorage.setItem(LOCATION_NAMES_KEY, JSON.stringify(next));
+    try {
+      await AppStorage.commit([[KEYS.names, JSON.stringify(next)]]);
+    } catch (err) {
+      if (err instanceof StaleTabError) await reloadFromOtherTab(true);
+      throw err;
+    }
+    if (saved.current) saved.current = { ...saved.current, names: next };
     setLocationNames(next);
-  }, [locationNames]);
+  }, [locationNames, reloadFromOtherTab]);
 
   const getLocationLabel = useCallback(
     (loc: Location): string => {
@@ -785,12 +673,11 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
             ? { ...it, location: e.location, status: e.status, wearCount: resolveWear(e, it.wearCount) }
             : it;
         });
-        persist(next);
         return next;
       });
 
     },
-    [persist],
+    [],
   );
 
   const unpackTransitBag = useCallback(
@@ -847,7 +734,6 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
     (outfit: SavedOutfit) => {
       setSavedOutfits((prev) => {
         const next = [outfit, ...prev.filter((o) => o.id !== outfit.id)];
-        persistOutfits(next);
         return next;
       });
       showToast({
@@ -855,7 +741,7 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
         type: 'success',
       });
     },
-    [persistOutfits, showToast],
+    [showToast],
   );
 
   const deleteSavedOutfit = useCallback(
@@ -864,7 +750,6 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       const target = savedOutfits[index];
       setSavedOutfits((prev) => {
         const next = prev.filter((o) => o.id !== id);
-        persistOutfits(next);
         return next;
       });
       showToast({
@@ -877,7 +762,6 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
               onPress: () => {
                 setSavedOutfits((prev) => {
                   const next = reinsertAt(prev, target, index);
-                  persistOutfits(next);
                   return next;
                 });
               },
@@ -885,7 +769,7 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
           : undefined,
       });
     },
-    [savedOutfits, persistOutfits, showToast],
+    [savedOutfits, showToast],
   );
 
   const logOutfitWorn = useCallback(
@@ -926,7 +810,6 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
               }
             : it,
         );
-        persist(next);
         return next;
       });
 
@@ -934,7 +817,6 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       if (outfitId) {
         setSavedOutfits((prev) => {
           const next = prev.map((o) => (o.id === outfitId ? { ...o, lastWornAt: nowIso } : o));
-          persistOutfits(next);
           return next;
         });
       }
@@ -950,7 +832,6 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
 
       setWearHistory((prev) => {
         const next = [logEntry, ...prev];
-        persistWearHistory(next);
         return next;
       });
 
@@ -965,7 +846,6 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
                 const snap = itemSnapshot.get(it.id);
                 return snap ? { ...it, ...snap } : it;
               });
-              persist(next);
               return next;
             });
             if (outfitId) {
@@ -973,20 +853,18 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
                 const next = prev.map((o) =>
                   o.id === outfitId ? { ...o, lastWornAt: prevOutfitLastWornAt } : o,
                 );
-                persistOutfits(next);
                 return next;
               });
             }
             setWearHistory((prev) => {
               const reverted = prev.filter((l) => l.id !== logEntry.id);
-              persistWearHistory(reverted);
               return reverted;
             });
           },
         },
       });
     },
-    [items, savedOutfits, currentLocation, persist, persistOutfits, persistWearHistory, showToast],
+    [items, savedOutfits, currentLocation, showToast],
   );
 
   const deleteWearLog = useCallback(
@@ -995,7 +873,6 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       const target = wearHistory[index];
       setWearHistory((prev) => {
         const next = prev.filter((l) => l.id !== id);
-        persistWearHistory(next);
         return next;
       });
       showToast({
@@ -1007,7 +884,6 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
               onPress: () => {
                 setWearHistory((prev) => {
                   const next = reinsertAt(prev, target, index);
-                  persistWearHistory(next);
                   return next;
                 });
               },
@@ -1015,65 +891,20 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
           : undefined,
       });
     },
-    [wearHistory, persistWearHistory, showToast],
+    [wearHistory, showToast],
   );
 
   const resetToSeedData = useCallback(async () => {
-    const seedOutfits: SavedOutfit[] = [
-      {
-        id: 'outfit-seed-1',
-        name: 'Monday White Tee Uniform',
-        topId: '1a',
-        bottomId: '3b',
-        shoesId: '5a',
-        tags: ['uniform', 'campus'],
-        createdAt: new Date().toISOString(),
-        lastWornAt: null,
-      },
-      {
-        id: 'outfit-seed-2',
-        name: 'Friday Commute Casual',
-        topId: '2a',
-        bottomId: '3a',
-        shoesId: '5a',
-        socksId: '4e_und',
-        underwearId: '4a_und',
-        tags: ['commute', 'weekend'],
-        createdAt: new Date().toISOString(),
-        lastWornAt: null,
-      },
-    ];
-
-    await AppStorage.commit([
-      [STORAGE_KEY, JSON.stringify(MOCK_CLOTHING)],
-      [OUTFITS_KEY, JSON.stringify(seedOutfits)],
-      [WEAR_LOGS_KEY, '[]'],
-    ]);
-    setItems(MOCK_CLOTHING);
-    setSavedOutfits(seedOutfits);
-    setWearHistory([]);
-
-    showToast({
-      message: 'Reset wardrobe to default starter seed items',
-      type: 'success',
+    await replaceRecords({
+      items: MOCK_CLOTHING, outfits: sampleOutfits(), logs: [], names: locationNames, location: currentLocation as WardrobeRecords['location'],
     });
-  }, [persist, persistOutfits, persistWearHistory, showToast]);
+  }, [replaceRecords, locationNames, currentLocation]);
 
   const clearAllData = useCallback(async () => {
-    await AppStorage.commit([
-      [STORAGE_KEY, JSON.stringify([])],
-      [OUTFITS_KEY, JSON.stringify([])],
-      [WEAR_LOGS_KEY, '[]'],
-    ]);
-    setItems([]);
-    setSavedOutfits([]);
-    setWearHistory([]);
-
-    showToast({
-      message: 'Cleared all items — started with empty wardrobe',
-      type: 'info',
+    await replaceRecords({
+      items: [], outfits: [], logs: [], names: locationNames, location: currentLocation as WardrobeRecords['location'],
     });
-  }, [persist, persistOutfits, persistWearHistory, showToast]);
+  }, [replaceRecords, locationNames, currentLocation]);
 
   // ── Computed ──────────────────────────────────────────────────────
   const filteredItems = useMemo(() => {
@@ -1114,6 +945,9 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
 
   // ── Backup & Restore (Local-First Tarsi Architecture) ───────────────
   const exportBackup = useCallback(async (): Promise<string> => {
+    // Text that could not be read at launch, so it can still be repaired by hand.
+    const kept = Object.entries(await AppStorage.peek(Object.values(KEYS).map((key) => `${key}.unreadable`)).catch(() => ({})))
+      .filter(([, value]) => value);
     const backupData = {
       app: 'DormDrobe',
       version: '1.0.0',
@@ -1123,74 +957,22 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       items,
       savedOutfits,
       wearHistory,
+      ...(kept.length ? { unreadableRecords: Object.fromEntries(kept) } : {}),
     };
     return JSON.stringify(backupData, null, 2);
   }, [currentLocation, locationNames, items, savedOutfits, wearHistory]);
 
   const restoreBackup = useCallback(
-    async (jsonString: string): Promise<{ success: boolean; count: number; error?: string }> => {
+    async (jsonString: string) => {
       try {
-        const data = JSON.parse(jsonString);
-        if (!data || !Array.isArray(data.items) || (data.app != null && data.app !== 'DormDrobe') ||
-            (data.version != null && data.version !== '1.0.0') || (!data.items.length && data.app !== 'DormDrobe')) {
-          throw Error('Unrecognized DormDrobe backup.');
-        }
-        const {items: restoredItems, skipped} = sanitizeBackupItems(data.items);
-        if (skipped || restoredItems.some(item => !Number.isFinite(Date.parse(item.createdAt)) ||
-            (item.lastWornAt != null && !Number.isFinite(Date.parse(item.lastWornAt))))) throw Error('Invalid or duplicate clothing entries.');
-        const outfits: SavedOutfit[] = data.savedOutfits === undefined ? [] : data.savedOutfits;
-        const logs: WearLogEntry[] = data.wearHistory === undefined ? [] : data.wearHistory;
-        const validList = (list: {id:string}[]) => Array.isArray(list) &&
-          list.every(x => x && isStr(x.id) && x.id) && new Set(list.map(x=>x.id)).size === list.length;
-        const validDate = (x: unknown) => isStr(x) && Number.isFinite(Date.parse(x));
-        if (!validList(outfits) || !validList(logs)) throw Error('Invalid outfits or history.');
-        const ids = new Set(restoredItems.map(item => item.id));
-        for (const outfit of outfits) {
-          if (!isStr(outfit.name) || !validDate(outfit.createdAt) ||
-              (outfit.lastWornAt != null && !validDate(outfit.lastWornAt)) ||
-              !Array.isArray(outfit.tags) || !outfit.tags.every(isStr)) throw Error('Invalid outfit.');
-          // Deleted clothes may still be referenced in older backups.
-          for (const key of ['topId','bottomId','shoesId','outerwearId','accessoriesId','socksId','underwearId'] as const) {
-            const ref = outfit[key];
-            if (ref != null && !isStr(ref)) throw Error('Invalid outfit reference.');
-            if (!ref || !ids.has(ref)) outfit[key] = '';
-          }
-        }
-        for (const log of logs) {
-          if (!validDate(log.wornAt) || !Array.isArray(log.itemIds) || !log.itemIds.every(isStr) ||
-              (log.outfitName != null && !isStr(log.outfitName)) ||
-              !Object.prototype.hasOwnProperty.call(LOCATION_LABELS, log.location)) throw Error('Invalid wear history.');
-        }
-        const loc = data.currentLocation ?? currentLocation;
-        if (loc !== 'batangas_dorm' && loc !== 'calamba_home') throw Error('Invalid location.');
-        const names = {...locationNames};
-        if (data.locationNames !== undefined) {
-          for (const k of Object.keys(names) as (keyof LocationNames)[]) {
-            const name = data.locationNames?.[k];
-            if (!isStr(name) || !name.trim()) throw Error('Invalid location names.');
-            names[k] = name.trim();
-          }
-        }
-        await AppStorage.commit([
-          [STORAGE_KEY,JSON.stringify(restoredItems)], [OUTFITS_KEY,JSON.stringify(outfits)],
-          [WEAR_LOGS_KEY,JSON.stringify(logs)], [LOCATION_KEY,loc], [LOCATION_NAMES_KEY,JSON.stringify(names)],
-        ]);
-        setItems(restoredItems);
-        setSavedOutfits(outfits);
-        setWearHistory(logs);
-        setCurrentLocationState(loc);
-        setLocationNames(names);
-
-        return { success: true, count: restoredItems.length };
+        const { droppedPhotos, ...records } = readBackup(jsonString, { names: locationNames, location: currentLocation });
+        await replaceRecords(records);
+        return { success: true, count: records.items.length, droppedPhotos };
       } catch (err: any) {
-        return {
-          success: false,
-          count: 0,
-          error: err?.message || 'Could not parse JSON backup file.',
-        };
+        return { success: false, count: 0, error: err?.message || 'Could not read this backup.' };
       }
     },
-    [currentLocation, locationNames],
+    [currentLocation, locationNames, replaceRecords],
   );
 
   const value: WardrobeState = useMemo(
@@ -1205,6 +987,7 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       uniformFilter,
       searchQuery,
       loading,
+      loadFailed,
       savedOutfits,
       wearHistory,
       locationNames,
@@ -1251,6 +1034,7 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       uniformFilter,
       searchQuery,
       loading,
+      loadFailed,
       savedOutfits,
       wearHistory,
       locationNames,

@@ -19,7 +19,7 @@ export async function removeImageBackground(
 ): Promise<string> {
   const { tolerance = 28, feather = 14, customBgColor = null } = options;
 
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     // If not in a browser/canvas environment (e.g. Node or pure headless), return URI
     if (typeof document === 'undefined') {
       resolve(imageUri);
@@ -169,12 +169,12 @@ export async function removeImageBackground(
         resolve(canvas.toDataURL('image/png'));
       } catch (err) {
         console.warn('Background removal error:', err);
-        resolve(imageUri);
+        reject(err);
       }
     };
 
     img.onerror = () => {
-      resolve(imageUri);
+      reject(new Error('Could not open the photo'));
     };
 
     img.src = imageUri;

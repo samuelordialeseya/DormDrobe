@@ -39,6 +39,8 @@ export default function SonnerToast({ toast, onDismiss }: Props) {
   const opacity = useRef(new Animated.Value(0)).current;
   const scale = useRef(new Animated.Value(0.92)).current;
   const timerRef = useRef<any>(null);
+  // A second tap while the toast fades out must not run Undo twice
+  const actedOn = useRef<string | null>(null);
 
   // Responsive top positioning:
   // - On mobile devices (iOS/Android): respect hardware safe area insets (sits right below notch/Dynamic Island)
@@ -184,6 +186,8 @@ export default function SonnerToast({ toast, onDismiss }: Props) {
           <TouchableOpacity
             activeOpacity={0.7}
             onPress={() => {
+              if (actedOn.current === toast.id) return;
+              actedOn.current = toast.id;
               toast.action?.onPress();
               dismissWithAnimation();
             }}

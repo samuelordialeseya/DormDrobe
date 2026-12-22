@@ -107,6 +107,17 @@ export default function AddItemScreen() {
     }
   }, [editItem]);
 
+  const usePhoto = async (picked: string) => {
+    try {
+      // Shrinks it on web; copies it out of the picker's cache on phones
+      setOriginalUri(await persistPhoto(picked));
+      setCutoutUri(null);
+      setIsCutoutActive(false);
+    } catch {
+      showToast({ message: "This browser can't open that photo. Try a JPEG or PNG.", type: 'warning' });
+    }
+  };
+
   // Gallery Picker
   const pickFromGallery = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -116,11 +127,7 @@ export default function AddItemScreen() {
       quality: 0.8,
     });
     if (!result.canceled && result.assets[0]) {
-      // Copy out of the picker's cache so the photo survives the OS clearing it
-      const uri = await persistPhoto(result.assets[0].uri);
-      setOriginalUri(uri);
-      setCutoutUri(null);
-      setIsCutoutActive(false);
+      await usePhoto(result.assets[0].uri);
     }
   };
 
@@ -137,11 +144,7 @@ export default function AddItemScreen() {
       quality: 0.8,
     });
     if (!result.canceled && result.assets[0]) {
-      // Copy out of the picker's cache so the photo survives the OS clearing it
-      const uri = await persistPhoto(result.assets[0].uri);
-      setOriginalUri(uri);
-      setCutoutUri(null);
-      setIsCutoutActive(false);
+      await usePhoto(result.assets[0].uri);
     }
   };
 

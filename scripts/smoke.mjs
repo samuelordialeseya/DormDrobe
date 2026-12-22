@@ -55,7 +55,7 @@ try {
   assert.match(saved.items[1].imageUrl,/^\/samples\//)
   assert.equal(saved.locationNames.calamba_home,'Test place')
   const bad = structuredClone(saved)
-  bad.items[0].imageUrl='https://example.org/picture.png'
+  bad.items[0].category='spaceship'
   await restore(bad,false)
   assert.deepEqual((await backup()).items,saved.items)
   await page.evaluate(() => {
