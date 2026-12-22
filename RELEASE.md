@@ -1,6 +1,6 @@
 # DormDrobe web release
 
-**Status — suitable for local testing. Hold public launch.** Review the [side-by-side captures](comparison/index.html) locally. Only the contents of dist belong on Hosting.
+**Status — suitable for local testing. Hold public launch.** See the [audit](AUDIT.md) for what was tested, and the [side-by-side captures](comparison/index.html) from the first pass. Only the contents of dist belong on Hosting.
 
 ## Review before publishing
 
@@ -10,10 +10,10 @@
 | Blocker | Policy accuracy | Review the [policy source](scripts/pages.mjs), effective date, support email retention of 90 days after resolution, handling of younger users, hosting and provider details. Confirm the mailbox process actually supports this commitment. |
 | Blocker | Hosting identity | Select the Firebase project and permanent HTTPS origin. Each browser origin has separate storage. Export before moving a wardrobe to a new origin. |
 | High | Production device checks | Test the release preview on an actual iPhone and Android phone. Check installation, launch in airplane mode, camera/gallery permission denial, photo cutout, export, restore, keyboard access and screen readers. |
-| High | Data loss and deletion | Emulator tests passed for transaction abort, invalid file, custom photo, full deletion, preference-preserving clear and reload. Restricted storage can require browser site-data removal. |
-| High | Offline startup and privacy | Edge passed offline startup and public pages. No third-party requests were observed during the sampled session. Check preview headers and network log again on the intended host. |
-| Medium | Accessibility | No automated violations on the sampled Home, Settings, welcome and information screens in Edge. This is not a WCAG certification. |
-| Medium | Updates | A simulated worker replacement displayed an update prompt and preserved 51 items. Verify another preview revision before launch. |
+| High | Data loss and deletion | Automated tests cover failed and interrupted saves, full storage, several tabs, damaged records, backups, photos and full deletion. Restricted storage can require browser site-data removal. |
+| High | Offline startup and privacy | Edge passed offline startup on every public page, including an upgrade from the original release. No third-party requests were observed during the sampled session. Check preview headers and network log again on the intended host. |
+| Medium | Accessibility | No automated violations on 23 screens at phone, small phone and desktop sizes in Edge. This is not a WCAG certification. |
+| Medium | Updates | Automated tests cover the update prompt, a failed update and keeping the wardrobe. Verify another preview revision before launch. |
 
 Manual review adapted from the [App Store Compliance checklist](https://github.com/mjmirza/app-store-compliance/blob/main/docs/PRE-SUBMISSION-CHECKLIST.md) for a free web app. No native store scanner, listing, or store approval is implied. Reference the [National Privacy Commission](https://privacy.gov.ph/the-right-to-be-informed/) and [Firebase privacy information](https://firebase.google.com/support/privacy) when reviewing the drafts. No legal sign-off has been obtained.
 
@@ -23,12 +23,12 @@ Use Node 24, npm, Edge and the Firebase CLI. The tests use a disposable local de
 
 ```powershell
 npm.cmd ci
-npx.cmd tsc --noEmit
-npm.cmd run build
+npm.cmd run typecheck
+npm.cmd test
 npm.cmd run test:pwa
 ```
 
-Use the full build command. It exports the Expo app and then generates the policy pages, license notices, metadata and versioned offline asset list. Development mode alone does not provide the production shell. Unconfigured builds mark pages noindex and show a pending contact. Never publish them.
+`npm test` builds, then runs every check. `test:pwa` repeats the smoke check on the Firebase emulator with its real headers. Use the full build command. It exports the Expo app and then generates the policy pages, license notices, metadata and versioned offline asset list. Development mode alone does not provide the production shell. Unconfigured builds mark pages noindex and show a pending contact. Never publish them.
 
 ## Release preview and rollback
 
@@ -43,6 +43,6 @@ if ($LASTEXITCODE -ne 0) { throw 'Tests failed' }
 firebase.cmd hosting:channel:deploy review --expires 7d --project $env:FIREBASE_PROJECT
 ```
 
-The preview URL is externally accessible. Use only sample data. Check /, /privacy, /terms, /support, /about, /licenses, /sitemap.xml, /manifest.webmanifest and /sw.js. Check cache control, CSP, the social card, support links and clean URLs. Confirm offline startup after closing all tabs and a second deployment with the app open. For material terms updates change the date in scripts/site.mjs and the acceptance version in public/site.js together.
+The preview URL is externally accessible. Use only sample data. Check /, /privacy, /terms, /support, /about, /licenses, /sitemap.xml, /manifest.webmanifest and /sw.js. Check cache control, CSP, the social card, support links and clean URLs. Confirm offline startup after closing all tabs and a second deployment with the app open. For material terms updates change the date in public/site.js. The policies print the same date and everyone is asked to accept again.
 
 After separate publication approval, deploy the reviewed build with `firebase deploy --only hosting --project $env:FIREBASE_PROJECT`. Recheck live URLs and installation. For a bad release, roll back to the previous version in Firebase Hosting release history and use Check for Updates. A Hosting rollback cannot recover deleted browser data. Avoid clearing site data during recovery.

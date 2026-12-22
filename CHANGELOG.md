@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Checks anyone can run**: `npm test` builds the app and tests saving, backups, tabs, offline use, updates and every screen's accessibility at three sizes. The same checks are set up to run on GitHub.
+- **Several tabs at once are safe**: tabs pick up each other's changes, and an outdated tab can no longer overwrite newer data.
+- **Undo for a deleted garment also restores its place in saved outfits.**
 - **Shared `ScreenHeader`** (`src/components/ScreenHeader.tsx`): one title / subtitle / trailing-actions / switch-row layout used by Home, Closet, Outfits and Settings, so the tabs line up. It shows a hairline once content scrolls under it.
 - **Place wash and icon tile**: Home, Closet and Outfits headers get a soft wash of the current place's color (indigo for the dorm, ochre for home) that cross-fades when you switch, and Home and Outfits add a place icon tile beside the title. Settings stays neutral.
 - **Installable, native-feeling PWA shell** (`public/index.html`, `public/manifest.webmanifest`): edge-to-edge safe areas (`viewport-fit=cover`), iOS/Android home-screen tags, a DormDrobe home-screen icon made from the brand mark (`public/icons/`), a linen status bar instead of a black one, and a launch screen that shows right away and fades out once the closet has loaded.
@@ -23,11 +26,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Laundry batch actions on the Worn & Laundry zone: **Worn → Laundry** and **Wash all → Clean**.
 
 ### Fixed
+- **Saving**: a save that fails is no longer reported as done, a dropped storage connection recovers without a reload, and the storage warning clears once saving works again.
+- **Damaged records** are kept aside and included in the backup file instead of being silently emptied. If the wardrobe can't be read, samples are never shown or saved in its place.
+- **Restore** accepts backups with duplicated samples, repairs repeated IDs, and says how many photos it couldn't keep instead of rejecting the whole file.
+- **Offline**: addresses with a trailing slash or a typo open offline, and "Check for Updates" always gives an answer.
+- **Screen readers and keyboards**: every control has a role and name, selected and checked states are announced (React Native Web was dropping them), dialogs are named and close with Escape, and clothing cards no longer contain buttons inside a button.
+- **Touch targets**: small links, chips and icons accept taps in a finger-sized area.
+- **Small phones (320px)**: long place and garment names wrap instead of being cut off, and "Wear This" and the photo buttons stay on the card.
+- iPhones no longer zoom in when a text field is tapped.
+- The Closet tab underline lines up with its label.
+- Laundry blue and alert red are darker so they are readable on their tints.
+- "Reduce motion" is respected by every animated part of the app, not only the Dorm/Home switch.
 - Double-tap no longer zooms the page, and long-pressing images no longer opens the browser's "Save image" menu.
 - Camera permission and background-removal errors now show a toast on web (they were silent `Alert`s).
 - The tab bar is announced as tabs, with the selected tab, to screen readers.
 
 ### Changed
+- **Photos are shrunk when added** (longest side 1200px; a 6.8 MB test photo became 0.75 MB) and lose their hidden location data.
+- **A big Closet opens quickly**: cards are drawn in batches as you scroll.
+- The UNIFORM tag sits beside the brand so the garment name has the full width.
+- Garment and unpack sheets keep a readable width in the full PC view.
 - **Place-first Home header**: the title is now where you are ("Batangas Dorm" / "Calamba Home", in that place's color) with a one-line status under it ("28 clean · 6 to wash · 4 in bag") and the date moved to the side, replacing the generic "Good morning". The Home cards no longer repeat the place name, and the header now lines up with the cards (it sat 8px in).
 - **Bigger Dorm / Home switch**: 44pt tall with larger labels, the active label takes the place's color, it's announced to screen readers as a "Current location" radio group, and it skips its spring animation when the device's "reduce motion" setting is on.
 - **Smooth Apple Page-Sheet Transition for Pack Bag**: Replaced the abrupt screen cut of the Pack Bag checklist session with a hardware-accelerated spring-based modal sheet transition (`Easing.bezier(0.23, 1, 0.32, 1)`). The underlying closet view gently recedes with subtle depth scaling (0.955) and dark scrim backdrop while preserving scroll position and filters. Supports interactive swipe-down gesture to dismiss, tactile micro-press haptics, and snappy drawer sweep exit (`Easing.bezier(0.32, 0.72, 0, 1)`).

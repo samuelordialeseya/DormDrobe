@@ -2,6 +2,10 @@
 
 Prepared 22 December 2026 · Windows / PowerShell · Asia/Manila
 
+## Update after the audit
+
+The audit asked for below is done. Read [AUDIT.md](AUDIT.md) for results and open items. The edits described as uncommitted are now local commits on this branch, not pushed. `npm test` runs every check. The rest of this file is the original brief.
+
 ## Start here
 
 **Open this folder as the project root**
