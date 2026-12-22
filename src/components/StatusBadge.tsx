@@ -4,6 +4,7 @@ import Svg, { Path } from 'react-native-svg';
 import { Status, STATUS_COLORS, STATUS_LABELS, formatStatusLabel } from '../types/wardrobe';
 import { Radii } from '../theme/theme';
 import { Drop } from './AppIcons';
+import useReducedMotion from '../utils/useReducedMotion';
 
 interface Props {
   status: Status;
@@ -19,6 +20,7 @@ const WAVE_PATH_2 = 'M 0 14 Q 25 18, 50 14 T 100 14 T 150 14 T 200 14 L 200 36 L
 
 export default function StatusBadge({ status, wearCount, size = 'md', style }: Props) {
   const isLaundry = status === 'in_laundry' || status === 'drying';
+  const still = useReducedMotion();
   const color = STATUS_COLORS[status];
   const isSm = size === 'sm';
 
@@ -52,7 +54,7 @@ export default function StatusBadge({ status, wearCount, size = 'md', style }: P
   const borderPulse = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    if (!isLaundry) return;
+    if (!isLaundry || still) return;
 
     // ── Water slosh loop ──
     const waveXAnim = Animated.loop(
@@ -587,7 +589,7 @@ const styles = StyleSheet.create({
     zIndex: 3,
     justifyContent: 'flex-start',
     alignItems: 'flex-start',
-    shadowColor: '#0284C7',
+    shadowColor: '#0369A1',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.2,
     shadowRadius: 1,

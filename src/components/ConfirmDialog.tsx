@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableWithoutFeedback } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Platform, View, Text, StyleSheet, TouchableWithoutFeedback } from 'react-native';
 import { Colors, Radii, Spacing } from '../theme/theme';
 import PressableScale from './PressableScale';
 import haptics from '../utils/haptics';
@@ -28,15 +28,47 @@ interface Props {
  * an absolutely positioned overlay rather than opening a separate Modal.
  */
 export default function ConfirmDialog({ visible, title, message, actions, onDismiss }: Props) {
+  const overlayRef = useRef<React.ComponentRef<typeof View>>(null);
+  const dismiss = useRef(onDismiss);
+  dismiss.current = onDismiss;
+
+  // On the web this isn't a <Modal>, so it handles the keyboard itself:
+  // focus moves in, Tab stays inside, Escape cancels, focus goes back after.
+  useEffect(() => {
+    if (!visible || Platform.OS !== 'web') return;
+    const buttons = () =>
+      Array.from((overlayRef.current as unknown as HTMLElement)?.querySelectorAll('button') ?? []);
+    const before = document.activeElement as HTMLElement | null;
+    buttons()[0]?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopImmediatePropagation(); // don't also close the sheet underneath
+        if (event.type === 'keyup') dismiss.current();
+      } else if (event.key === 'Tab' && event.type === 'keydown') {
+        const all = buttons();
+        const next = all.indexOf(document.activeElement as HTMLButtonElement) + (event.shiftKey ? -1 : 1);
+        all[(next + all.length) % all.length]?.focus();
+        event.preventDefault();
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('keyup', onKey, true);
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('keyup', onKey, true);
+      before?.focus?.();
+    };
+  }, [visible]);
+
   if (!visible) return null;
 
   return (
-    <View style={styles.overlay} accessibilityViewIsModal>
-      <TouchableWithoutFeedback onPress={onDismiss} accessibilityLabel="Dismiss dialog">
+    <View ref={overlayRef} style={styles.overlay} role="alertdialog" aria-modal aria-label={title} accessibilityViewIsModal>
+      <TouchableWithoutFeedback onPress={onDismiss} focusable={false}>
         <View style={styles.backdrop} />
       </TouchableWithoutFeedback>
 
-      <View style={styles.card} accessibilityRole="alert">
+      <View style={styles.card}>
         <Text style={styles.title}>{title}</Text>
         {message ? <Text style={styles.message}>{message}</Text> : null}
 

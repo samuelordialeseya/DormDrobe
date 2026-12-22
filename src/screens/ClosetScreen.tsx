@@ -4,7 +4,6 @@ import {
   Text,
   FlatList,
   TextInput,
-  TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
   ScrollView,
@@ -14,6 +13,8 @@ import {
   Animated,
   useWindowDimensions,
 } from 'react-native';
+import Tap from '../components/Tap';
+import { prefersReducedMotion } from '../utils/useReducedMotion';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useFocusEffect, useRoute } from '@react-navigation/native';
 import { useWardrobe } from '../context/WardrobeContext';
@@ -66,7 +67,7 @@ const ZONES: { key: ClosetSubTab; label: string }[] = [
   { key: 'bag', label: 'In Bag' },
 ];
 
-/** Quiet 36px circular icon button (44px touch target via hitSlop). One may be `primary`. */
+/** Quiet 36px circular icon button (44px touch target). One may be `primary`. */
 function IconButton({
   label,
   onPress,
@@ -82,7 +83,7 @@ function IconButton({
 }) {
   const filled = primary || active;
   return (
-    <TouchableOpacity
+    <Tap
       activeOpacity={0.7}
       onPress={onPress}
       hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
@@ -91,7 +92,7 @@ function IconButton({
       accessibilityLabel={label}
     >
       {icon(filled ? '#FFFFFF' : Colors.textPrimary)}
-    </TouchableOpacity>
+    </Tap>
   );
 }
 
@@ -197,6 +198,10 @@ export default function ClosetScreen() {
     const targetX = getIndicatorX(targetIdx);
     const changed = prevZoneRef.current !== closetTab;
     prevZoneRef.current = closetTab;
+    if (prefersReducedMotion()) {
+      indicatorAnim.setValue(targetX);
+      return;
+    }
 
     Animated.spring(indicatorAnim, {
       toValue: targetX,
@@ -466,38 +471,39 @@ export default function ClosetScreen() {
               {PACK_FILTERS.map((f) => {
                 const active = f.key === packFilter;
                 return (
-                  <TouchableOpacity
+                  <Tap
                     key={f.key}
                     activeOpacity={0.7}
                     onPress={() => setPackFilter(f.key)}
+                    accessibilityState={{ selected: active }}
                     style={[styles.pill, active && styles.pillActive]}
                   >
                     <Text style={[styles.pillText, active && styles.pillTextActive]}>
                       {f.label}
                     </Text>
-                  </TouchableOpacity>
+                  </Tap>
                 );
               })}
             </View>
 
             <View style={styles.quickSelectRow}>
-              <TouchableOpacity onPress={handleSelectAll} activeOpacity={0.7}>
+              <Tap onPress={handleSelectAll} activeOpacity={0.7}>
                 <Text style={styles.quickSelectText}>Select all ({packable.length})</Text>
-              </TouchableOpacity>
+              </Tap>
               {selectedCount > 0 && (
-                <TouchableOpacity onPress={() => setSelectedIds(new Set())} activeOpacity={0.7}>
+                <Tap onPress={() => setSelectedIds(new Set())} activeOpacity={0.7}>
                   <Text style={[styles.quickSelectText, { color: Colors.textTertiary }]}>
                     Clear
                   </Text>
-                </TouchableOpacity>
+                </Tap>
               )}
-              <TouchableOpacity
+              <Tap
                 onPress={handleWeekendPreset}
                 activeOpacity={0.7}
                 style={styles.presetPill}
               >
                 <Text style={styles.presetPillText}>3-Day Weekend</Text>
-              </TouchableOpacity>
+              </Tap>
             </View>
           </FadeSlideIn>
 
@@ -602,7 +608,7 @@ export default function ClosetScreen() {
                 onChange={setCurrentLocation}
               />
               {closetTab !== 'bag' && (
-                <TouchableOpacity
+                <Tap
                   activeOpacity={0.6}
                   hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
                   onPress={() => {
@@ -620,7 +626,7 @@ export default function ClosetScreen() {
                     {showAllPlaces ? 'Showing all places' : 'Show all places'}
                   </Text>
                   {showAllPlaces && <X size={12} color={Colors.textPrimary} strokeWidth={2.4} />}
-                </TouchableOpacity>
+                </Tap>
               )}
             </View>
 
@@ -644,7 +650,7 @@ export default function ClosetScreen() {
                 const active = z.key === closetTab;
                 const count = zoneItems[z.key].length;
                 return (
-                  <TouchableOpacity
+                  <Tap
                     key={z.key}
                     activeOpacity={0.7}
                     delayPressIn={0}
@@ -664,7 +670,7 @@ export default function ClosetScreen() {
                         </Text>
                       ) : null}
                     </Text>
-                  </TouchableOpacity>
+                  </Tap>
                 );
               })}
               <Animated.View
@@ -688,7 +694,7 @@ export default function ClosetScreen() {
               keyboardShouldPersistTaps="handled"
             >
               {hasActiveFilters && (
-                <TouchableOpacity
+                <Tap
                   activeOpacity={0.6}
                   onPress={resetFilters}
                   hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
@@ -697,13 +703,13 @@ export default function ClosetScreen() {
                 >
                   <X size={12} color={Colors.textSecondary} strokeWidth={2.4} />
                   <Text style={styles.clearFiltersText}>Clear</Text>
-                </TouchableOpacity>
+                </Tap>
               )}
 
               {CATEGORY_OPTIONS.map((cat) => {
                 const active = cat === selectedCategory;
                 return (
-                  <TouchableOpacity
+                  <Tap
                     key={cat}
                     activeOpacity={0.75}
                     onPress={() => setSelectedCategory((prev) => (prev === cat ? null : cat))}
@@ -719,10 +725,10 @@ export default function ClosetScreen() {
                     <Text style={[styles.categoryChipText, active && styles.categoryChipTextActive]}>
                       {CATEGORY_LABELS[cat]}
                     </Text>
-                  </TouchableOpacity>
+                  </Tap>
                 );
               })}
-              <TouchableOpacity
+              <Tap
                 activeOpacity={0.75}
                 onPress={() => setUniformOnly((v) => !v)}
                 style={[styles.categoryChip, uniformOnly && styles.uniformChipActive]}
@@ -741,7 +747,7 @@ export default function ClosetScreen() {
                 >
                   Uniform
                 </Text>
-              </TouchableOpacity>
+              </Tap>
             </ScrollView>
 
             {/* Search input: only while open or a query is active */}
@@ -761,9 +767,10 @@ export default function ClosetScreen() {
                     placeholderTextColor={Colors.textTertiary}
                     value={searchQuery}
                     onChangeText={setSearchQuery}
+                    accessibilityLabel="Search closet"
                     autoCorrect={false}
                   />
-                  <TouchableOpacity
+                  <Tap
                     onPress={() => {
                       if (searchQuery.length > 0) {
                         setSearchQuery('');
@@ -776,7 +783,7 @@ export default function ClosetScreen() {
                     accessibilityLabel={searchQuery.length > 0 ? 'Clear search text' : 'Close search'}
                   >
                     <X size={14} color={Colors.textTertiary} strokeWidth={2.2} />
-                  </TouchableOpacity>
+                  </Tap>
                 </View>
               </View>
             )}
@@ -1085,6 +1092,7 @@ const styles = StyleSheet.create({
   },
   slidingUnderline: {
     position: 'absolute',
+    left: 0,
     bottom: -1,
     height: 2.5,
     borderRadius: 2,
@@ -1170,14 +1178,17 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: Radii.lg,
     paddingHorizontal: Spacing.md,
-    height: 38,
+    height: 42,
     borderWidth: 1,
     borderColor: Colors.borderGlassBright,
   },
   searchInput: {
     flex: 1,
+    borderRadius: Radii.xs, // softens the focus ring
+    minWidth: 0,
+    height: '100%',
     color: Colors.textPrimary,
-    fontSize: 14,
+    fontSize: 16, // smaller makes iPhones zoom in on focus
     letterSpacing: -0.1,
   },
   clearBtn: {
@@ -1190,12 +1201,12 @@ const styles = StyleSheet.create({
   },
   actionBarRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: Spacing.sm,
   },
   actionBtnWrap: {
-    flex: 1,
-    minWidth: 0,
+    flexGrow: 1,
   },
   actionBtn: {
     width: '100%',
@@ -1328,11 +1339,11 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   quickSelectRow: {
+    minHeight: 40,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
     paddingHorizontal: Spacing.xl,
-    paddingTop: Spacing.sm,
   },
   quickSelectText: {
     color: Colors.textSecondary,

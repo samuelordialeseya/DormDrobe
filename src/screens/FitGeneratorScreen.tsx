@@ -7,9 +7,9 @@ import {
   Modal,
   Animated,
   TextInput,
-  TouchableOpacity,
   Image,
 } from 'react-native';
+import Tap from '../components/Tap';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useWardrobe } from '../context/WardrobeContext';
@@ -481,9 +481,11 @@ export default function FitGeneratorScreen() {
         </FadeSlideIn>
 
         <FadeSlideIn delay={30} fromY={6}>
-          <View style={styles.subTabsContainer}>
+          <View style={styles.subTabsContainer} accessibilityRole="tablist">
             <PressableScale
               onPress={() => setActiveTab('dress_me')}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: activeTab === 'dress_me' }}
               style={[styles.subTab, activeTab === 'dress_me' && styles.subTabActive]}
             >
               <Text
@@ -502,6 +504,8 @@ export default function FitGeneratorScreen() {
                 setIsWearWizardSession(false);
                 setActiveTab('lookbook');
               }}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: activeTab === 'lookbook' }}
               style={[styles.subTab, activeTab === 'lookbook' && styles.subTabActive]}
             >
               <Text
@@ -520,6 +524,8 @@ export default function FitGeneratorScreen() {
                 setIsWearWizardSession(false);
                 setActiveTab('wear_log');
               }}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: activeTab === 'wear_log' }}
               style={[styles.subTab, activeTab === 'wear_log' && styles.subTabActive]}
             >
               <Text
@@ -609,22 +615,26 @@ export default function FitGeneratorScreen() {
                         showsHorizontalScrollIndicator={false}
                         contentContainerStyle={styles.studioToolbar}
                       >
-                        <TouchableOpacity
+                        <Tap
                           onPress={() => setDressMeMode('choose')}
+                          accessibilityLabel="← Modes, go back"
                           activeOpacity={0.8}
                           style={styles.backToModesBtn}
                         >
                           <Text style={styles.backToModesBtnText}>← Modes</Text>
-                        </TouchableOpacity>
+                        </Tap>
 
                         {/* Layer Count Segmented Pills */}
                         <View style={styles.layerPillWrap}>
                           {([2, 3, 4, 5, 6] as LayoutRowsType[]).map((r) => {
                             const active = layoutRows === r;
                             return (
-                              <TouchableOpacity
+                              <Tap
                                 key={r}
                                 onPress={() => setLayoutRows(r)}
+                                hitWidth={0}
+                                accessibilityState={{ selected: active }}
+                                accessibilityLabel={`${r}P, ${r} pieces`}
                                 style={[styles.layerPill, active && styles.layerPillActive]}
                                 activeOpacity={0.8}
                               >
@@ -636,14 +646,15 @@ export default function FitGeneratorScreen() {
                                 >
                                   {r}P
                                 </Text>
-                              </TouchableOpacity>
+                              </Tap>
                             );
                           })}
                         </View>
 
                         {/* Filter Toggle Chips */}
-                        <TouchableOpacity
+                        <Tap
                           onPress={() => setCleanOnly(!cleanOnly)}
+                          accessibilityState={{ selected: cleanOnly }}
                           activeOpacity={0.8}
                           style={[styles.filterChip, cleanOnly && styles.filterChipActive]}
                         >
@@ -665,10 +676,11 @@ export default function FitGeneratorScreen() {
                           >
                             Clean Only
                           </Text>
-                        </TouchableOpacity>
+                        </Tap>
 
-                        <TouchableOpacity
+                        <Tap
                           onPress={() => setUniformOnly(!uniformOnly)}
+                          accessibilityState={{ selected: uniformOnly }}
                           activeOpacity={0.8}
                           style={[styles.filterChip, uniformOnly && styles.filterChipActive]}
                         >
@@ -684,17 +696,17 @@ export default function FitGeneratorScreen() {
                           >
                             Uniform
                           </Text>
-                        </TouchableOpacity>
+                        </Tap>
 
                         {showResetBtn && (
-                          <TouchableOpacity
+                          <Tap
                             onPress={handleReset}
                             activeOpacity={0.8}
                             style={styles.resetChip}
                           >
                             <RotateCcw size={11} color={Colors.textSecondary} />
                             <Text style={styles.resetChipText}>Reset</Text>
-                          </TouchableOpacity>
+                          </Tap>
                         )}
                       </ScrollView>
                     </FadeSlideIn>
@@ -932,20 +944,17 @@ export default function FitGeneratorScreen() {
                         </View>
                       </View>
 
-                      <TouchableOpacity
+                      <Tap
                         onPress={() => deleteSavedOutfit(outfit.id)}
+                        accessibilityLabel={`Delete ${outfit.name}`}
                         style={styles.trashBtn}
                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                       >
                         <Trash2 size={16} color={Colors.textTertiary} />
-                      </TouchableOpacity>
+                      </Tap>
                     </View>
 
-                    <ScrollView
-                      horizontal
-                      showsHorizontalScrollIndicator={false}
-                      contentContainerStyle={styles.collageRow}
-                    >
+                    <View style={styles.collageRow}>
                       {[top, outerwear, bottom, shoe, acc, sock, und]
                         .filter((p, i, arr) => !!p && arr.findIndex((q) => q?.id === p.id) === i)
                         .map((piece, idx) => (
@@ -967,7 +976,7 @@ export default function FitGeneratorScreen() {
                           )}
                         </View>
                       ))}
-                    </ScrollView>
+                    </View>
 
                     <View style={styles.lookbookFooter}>
                       <View
@@ -1072,21 +1081,18 @@ export default function FitGeneratorScreen() {
                             {getLocationLabel(log.location)}
                           </Text>
                         </View>
-                        <TouchableOpacity
+                        <Tap
                           onPress={() => deleteWearLog(log.id)}
+                          accessibilityLabel="Delete this wear log entry"
                           style={styles.wearLogTrash}
                           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                         >
                           <Trash2 size={14} color={Colors.textTertiary} />
-                        </TouchableOpacity>
+                        </Tap>
                       </View>
                     </View>
 
-                    <ScrollView
-                      horizontal
-                      showsHorizontalScrollIndicator={false}
-                      contentContainerStyle={styles.wearLogThumbsRow}
-                    >
+                    <View style={styles.wearLogThumbsRow}>
                       {wornPieces.map((p) => (
                         <View key={p?.id} style={styles.wearLogThumb}>
                           {p && isIntimatesItem(p) ? (
@@ -1106,7 +1112,7 @@ export default function FitGeneratorScreen() {
                           )}
                         </View>
                       ))}
-                    </ScrollView>
+                    </View>
                   </View>
                 );
               })
@@ -1120,12 +1126,13 @@ export default function FitGeneratorScreen() {
           animationType="fade"
           transparent
           onRequestClose={() => setSaveModalVisible(false)}
+          aria-label="Save to Lookbook"
         >
           <View style={styles.modalBackdrop}>
             <View style={styles.modalCard}>
               <View style={styles.modalHeader}>
                 <Text style={styles.modalTitle}>Save to Lookbook</Text>
-                <PressableScale onPress={() => setSaveModalVisible(false)}>
+                <PressableScale onPress={() => setSaveModalVisible(false)} accessibilityLabel="Close">
                   <X size={18} color={Colors.textPrimary} />
                 </PressableScale>
               </View>
@@ -1135,6 +1142,7 @@ export default function FitGeneratorScreen() {
                 style={styles.modalInput}
                 value={outfitNameInput}
                 onChangeText={setOutfitNameInput}
+                accessibilityLabel="Outfit name"
                 placeholder="e.g. Wednesday Lab Outfit, Uniqlo Monday"
                 placeholderTextColor={Colors.textTertiary}
                 autoFocus
@@ -1145,15 +1153,16 @@ export default function FitGeneratorScreen() {
                 {TAG_PRESETS.map((tag) => {
                   const active = selectedTags.includes(tag);
                   return (
-                    <TouchableOpacity
+                    <Tap
                       key={tag}
                       onPress={() => toggleTag(tag)}
+                      accessibilityState={{ selected: active }}
                       style={[styles.tagPresetBtn, active && styles.tagPresetBtnActive]}
                     >
                       <Text style={[styles.tagPresetText, active && styles.tagPresetTextActive]}>
                         {tag}
                       </Text>
-                    </TouchableOpacity>
+                    </Tap>
                   );
                 })}
               </View>
@@ -1564,6 +1573,7 @@ const styles = StyleSheet.create({
   },
   collageRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
   },
   collageThumb: {
@@ -1583,6 +1593,8 @@ const styles = StyleSheet.create({
   },
   lookbookFooter: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingTop: 8,
@@ -1689,6 +1701,7 @@ const styles = StyleSheet.create({
   },
   wearLogThumbsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 6,
   },
   wearLogThumb: {
@@ -1745,7 +1758,7 @@ const styles = StyleSheet.create({
     borderRadius: Radii.md,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    fontSize: 14,
+    fontSize: 16, // smaller makes iPhones zoom in on focus
     color: Colors.textPrimary,
     borderWidth: 1,
     borderColor: Colors.borderGlass,
@@ -1756,8 +1769,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   tagPresetBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     borderRadius: Radii.pill,
     backgroundColor: Colors.bgSubtle,
     borderWidth: 1,

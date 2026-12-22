@@ -38,9 +38,9 @@ export const Colors = {
   // Semantic Status Tints (Botanical & Mineral Cleanliness Spectrum)
   statusClean: '#116B39',     // Laurel Forest Green (Clean & Ready)
   statusWorn: '#975009',      // Golden Ochre (Worn / Wearable)
-  statusLaundry: '#0284C7',   // Fresh Cerulean Wash Blue (In Laundry - crisp & distinct from worn)
+  statusLaundry: '#0369A1',   // Deep Cerulean Wash Blue (In Laundry; 4.5:1 or better on its tint)
   statusDrying: '#2563EB',    // Cobalt Air (Drying)
-  statusMisplaced: '#DC2626', // Brick Crimson (Misplaced)
+  statusMisplaced: '#B91C1C', // Brick Crimson (Misplaced)
 
   // Typography hierarchy
   white: '#FFFFFF',

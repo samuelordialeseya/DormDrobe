@@ -4,13 +4,14 @@ import {
   Text,
   StyleSheet,
   ScrollView,
-  TouchableOpacity,
   TextInput,
   Image,
   Animated,
   Easing,
   Platform,
 } from 'react-native';
+import Tap from './Tap';
+import { prefersReducedMotion } from '../utils/useReducedMotion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useWardrobe } from '../context/WardrobeContext';
 import {
@@ -162,6 +163,12 @@ export default function WearWizardFlow({
   const navOpacity = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
+    if (prefersReducedMotion()) {
+      [textOpacity, contentOpacity, navOpacity].forEach((v) => v.setValue(1));
+      [textTranslateY, contentTranslateY].forEach((v) => v.setValue(0));
+      return;
+    }
+
     // Reset values for initial pure white slate
     textOpacity.setValue(0);
     textTranslateY.setValue(68);
@@ -620,23 +627,25 @@ export default function WearWizardFlow({
           },
         ]}
       >
-        <TouchableOpacity
+        <Tap
           onPress={handleBack}
+          accessibilityLabel="Back"
           activeOpacity={0.65}
           style={styles.quietTopIconBtn}
           hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
         >
           <ArrowLeft size={22} color="#141413" strokeWidth={2.4} />
-        </TouchableOpacity>
+        </Tap>
 
-        <TouchableOpacity
+        <Tap
           onPress={onExit}
+          accessibilityLabel="Close"
           activeOpacity={0.65}
           style={styles.quietTopIconBtn}
           hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
         >
           <X size={18} color="rgba(20, 20, 19, 0.45)" strokeWidth={2.4} />
-        </TouchableOpacity>
+        </Tap>
       </Animated.View>
 
       {/* ─── TWO-BEAT TITLE REVEAL (Fades in centered, then glides smoothly up) ─── */}
@@ -685,6 +694,7 @@ export default function WearWizardFlow({
                   <PressableScale
                     key={meta.slot}
                     onPress={() => toggleSlot(meta.slot)}
+                    accessibilityState={{ selected: isSelected }}
                     scaleTo={0.96}
                     style={styles.catGridCol}
                   >
@@ -771,8 +781,10 @@ export default function WearWizardFlow({
           >
             {/* Minimal Toolbar */}
             <View style={styles.pickerMinimalBar}>
-              <TouchableOpacity
+              <Tap
                 onPress={() => setCleanOnly(!cleanOnly)}
+                accessibilityState={{ selected: cleanOnly }}
+                accessibilityLabel="Clean only"
                 activeOpacity={0.8}
                 style={[styles.minimalFilterChip, cleanOnly && styles.minimalFilterChipActive]}
               >
@@ -785,17 +797,18 @@ export default function WearWizardFlow({
                 <Text style={styles.minimalFilterChipText}>
                   {cleanOnly ? 'Clean Only' : 'Clean & Worn'}
                 </Text>
-              </TouchableOpacity>
+              </Tap>
 
               {currentSlot === 'tops' && (
-                <TouchableOpacity
+                <Tap
                   onPress={() => setUniformOnly(!uniformOnly)}
+                  accessibilityState={{ selected: uniformOnly }}
                   activeOpacity={0.8}
                   style={[styles.minimalFilterChip, uniformOnly && styles.minimalFilterChipActive]}
                 >
                   <Shirt size={12} color={uniformOnly ? '#141413' : '#6B7280'} />
                   <Text style={styles.minimalFilterChipText}>Uniform</Text>
-                </TouchableOpacity>
+                </Tap>
               )}
 
               <PressableScale
@@ -826,12 +839,12 @@ export default function WearWizardFlow({
                   You can skip this piece or switch to include re-wearable clothes.
                 </Text>
                 {cleanOnly && (
-                  <TouchableOpacity
+                  <Tap
                     onPress={() => setCleanOnly(false)}
                     style={styles.whiteOutlineBtn}
                   >
                     <Text style={styles.whiteOutlineBtnText}>Show Worn Items</Text>
-                  </TouchableOpacity>
+                  </Tap>
                 )}
               </View>
             ) : (
@@ -846,6 +859,7 @@ export default function WearWizardFlow({
                     <PressableScale
                       key={item.id}
                       onPress={() => handleSelectItemForSlot(item)}
+                      accessibilityState={{ selected: isSelected }}
                       scaleTo={0.96}
                       style={styles.garmentGridCol}
                     >
@@ -1013,12 +1027,15 @@ export default function WearWizardFlow({
                 style={styles.recapInput}
                 value={outfitName}
                 onChangeText={setOutfitName}
+                accessibilityLabel="Outfit name"
                 placeholder="Name your outfit (optional)"
                 placeholderTextColor="#9CA3AF"
               />
 
-              <TouchableOpacity
+              <Tap
                 onPress={() => setSaveToLookbook(!saveToLookbook)}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: saveToLookbook }}
                 activeOpacity={0.8}
                 style={styles.lookbookCheckRow}
               >
@@ -1031,16 +1048,17 @@ export default function WearWizardFlow({
                   {saveToLookbook && <Check size={11} color="#FFFFFF" strokeWidth={3} />}
                 </View>
                 <Text style={styles.lookbookCheckText}>Save to Lookbook</Text>
-              </TouchableOpacity>
+              </Tap>
 
               {saveToLookbook && (
                 <View style={styles.tagWrap}>
                   {TAG_PRESETS.map((t) => {
                     const active = selectedTags.includes(t);
                     return (
-                      <TouchableOpacity
+                      <Tap
                         key={t}
                         onPress={() => toggleTag(t)}
+                        accessibilityState={{ selected: active }}
                         style={[styles.tagPill, active && styles.tagPillActive]}
                       >
                         <Text
@@ -1048,7 +1066,7 @@ export default function WearWizardFlow({
                         >
                           {t}
                         </Text>
-                      </TouchableOpacity>
+                      </Tap>
                     );
                   })}
                 </View>
@@ -1087,13 +1105,13 @@ export default function WearWizardFlow({
 
         {phase === 'pick_item' && (
           <View style={styles.pickerBottomRow}>
-            <TouchableOpacity
+            <Tap
               onPress={handleSkipCurrentSlot}
               style={styles.appleSkipBtn}
               activeOpacity={0.7}
             >
               <Text style={styles.appleSkipBtnText}>Skip</Text>
-            </TouchableOpacity>
+            </Tap>
 
             <PressableScale
               onPress={handleNextStepFromPicker}
@@ -1559,7 +1577,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 9,
-    fontSize: 13,
+    fontSize: 16, // smaller makes iPhones zoom in on focus
     color: '#141413',
     borderWidth: 1,
     borderColor: '#E5E7EB',

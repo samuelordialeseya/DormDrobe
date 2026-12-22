@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Animated, Easing, Platform } from 'react-native';
+import { View, Text, StyleSheet, Animated, Easing, Platform, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Colors, Radii, Spacing, Typography } from '../theme/theme';
 import { Location } from '../types/wardrobe';
@@ -49,6 +49,7 @@ export default function ScreenHeader({
   hidePlaceTile = false,
   children,
 }: ScreenHeaderProps) {
+  const narrow = useWindowDimensions().width < 360;
   const isHome = place === 'calamba_home';
   // 0 = dorm, 1 = home. Drives the wash and tile cross-fade.
   const progress = useRef(new Animated.Value(isHome ? 1 : 0)).current;
@@ -107,13 +108,13 @@ export default function ScreenHeader({
         >
           <Text
             accessibilityRole="header"
-            style={[styles.title, titleColor ? { color: titleColor } : null]}
-            numberOfLines={1}
+            style={[styles.title, narrow && styles.titleNarrow, titleColor ? { color: titleColor } : null]}
+            numberOfLines={2}
           >
             {title}
           </Text>
           {subtitle ? (
-            <Text style={styles.subtitle} numberOfLines={1}>
+            <Text style={styles.subtitle} numberOfLines={2}>
               {subtitle}
             </Text>
           ) : null}
@@ -142,6 +143,8 @@ const styles = StyleSheet.create({
   },
   row: {
     flexDirection: 'row',
+    flexWrap: 'wrap', // on narrow phones the controls drop below the title
+    rowGap: Spacing.sm,
     alignItems: 'center',
     justifyContent: 'space-between',
   },
@@ -160,12 +163,15 @@ const styles = StyleSheet.create({
   },
   titleWrap: {
     flex: 1,
-    minWidth: 0,
+    minWidth: 130,
     paddingRight: Spacing.sm,
   },
   title: {
     color: Colors.textPrimary,
     ...Typography.title1,
+  },
+  titleNarrow: {
+    fontSize: 23,
   },
   subtitle: {
     color: Colors.textTertiary,

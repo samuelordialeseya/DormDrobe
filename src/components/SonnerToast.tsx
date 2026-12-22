@@ -3,12 +3,12 @@ import {
   Text,
   StyleSheet,
   Animated,
-  TouchableOpacity,
   View,
   Platform,
   useWindowDimensions,
   PanResponder,
 } from 'react-native';
+import Tap from './Tap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Radii, Spacing } from '../theme/theme';
 import { Check, AlertTriangle, Info } from './AppIcons';
@@ -150,6 +150,8 @@ export default function SonnerToast({ toast, onDismiss }: Props) {
     <View
       pointerEvents="box-none"
       style={[styles.container, { top: topOffset }]}
+      role="status"
+      accessibilityLiveRegion="polite"
     >
       <Animated.View
         {...panResponder.panHandlers}
@@ -162,7 +164,7 @@ export default function SonnerToast({ toast, onDismiss }: Props) {
         ]}
       >
         <View style={styles.specular} />
-        <TouchableOpacity
+        <Tap
           activeOpacity={0.88}
           onPress={dismissWithAnimation}
           style={styles.pillContent}
@@ -180,10 +182,10 @@ export default function SonnerToast({ toast, onDismiss }: Props) {
           <Text style={styles.message} numberOfLines={2}>
             {toast.message}
           </Text>
-        </TouchableOpacity>
+        </Tap>
 
         {toast.action && (
-          <TouchableOpacity
+          <Tap
             activeOpacity={0.7}
             onPress={() => {
               if (actedOn.current === toast.id) return;
@@ -194,7 +196,7 @@ export default function SonnerToast({ toast, onDismiss }: Props) {
             style={styles.actionBtn}
           >
             <Text style={styles.actionText}>{toast.action.label}</Text>
-          </TouchableOpacity>
+          </Tap>
         )}
       </Animated.View>
     </View>

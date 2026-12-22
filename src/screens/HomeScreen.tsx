@@ -4,13 +4,14 @@ import {
   Text,
   StyleSheet,
   ScrollView,
-  TouchableOpacity,
   Animated,
   Easing,
   LayoutAnimation,
   Platform,
   UIManager,
 } from 'react-native';
+import Tap from '../components/Tap';
+import { prefersReducedMotion } from '../utils/useReducedMotion';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useWardrobe } from '../context/WardrobeContext';
@@ -141,7 +142,7 @@ export default function HomeScreen() {
         healthColor = Colors.textTertiary;
         statusText = 'None here';
       } else if (cleanCount === 0) {
-        healthColor = '#DC2626'; // Alert Red
+        healthColor = Colors.statusMisplaced; // Alert Red
         healthStatus = 'empty';
         statusText = '0 clean left!';
       } else if (cleanCount <= 2) {
@@ -222,7 +223,7 @@ export default function HomeScreen() {
     setIsSupplyExpanded(nextExpanded);
     Animated.timing(expandAnim, {
       toValue: nextExpanded ? 1 : 0,
-      duration: 380,
+      duration: prefersReducedMotion() ? 0 : 380,
       easing: Easing.bezier(0.25, 0.1, 0.25, 1),
       useNativeDriver: false,
     }).start();
@@ -250,6 +251,10 @@ export default function HomeScreen() {
       prevLocRef.current = currentLocation;
 
       activeAnimRef.current?.stop();
+      if (prefersReducedMotion()) {
+        setDisplayedLocation(currentLocation);
+        return;
+      }
 
       // Phase 1: Soft, brief exit (fade down and subtle directional ease)
       const exitAnim = Animated.parallel([
@@ -372,7 +377,7 @@ export default function HomeScreen() {
                 <View style={styles.bagIconBox}>
                   <Luggage size={22} color={Colors.locInTransit} strokeWidth={2.2} />
                 </View>
-                <TouchableOpacity
+                <Tap
                   style={styles.bagBody}
                   activeOpacity={0.7}
                   onPress={() => openZone('bag')}
@@ -385,7 +390,7 @@ export default function HomeScreen() {
                       ? `${bagItems.length - bagDirtyCount} clean · ${bagDirtyCount} worn / dirty · View bag`
                       : 'All clean · View bag'}
                   </Text>
-                </TouchableOpacity>
+                </Tap>
                 <PressableScale onPress={requestUnpack} scaleTo={0.92} style={styles.bagBtn}>
                   <Text style={styles.bagBtnText}>Unpack here</Text>
                 </PressableScale>
@@ -420,13 +425,13 @@ export default function HomeScreen() {
                 <View style={styles.statusHeader}>
                   <LocationIcon location={displayedLocation} size={18} color={placeColor} strokeWidth={2} />
                   <Text style={styles.statusTitle}>In your closet</Text>
-                  <TouchableOpacity
+                  <Tap
                     onPress={() => openZone('all')}
                     activeOpacity={0.7}
                     style={styles.viewAllTouch}
                   >
                     <Text style={styles.viewAllLink}>View All ({hereItems.length}) →</Text>
-                  </TouchableOpacity>
+                  </Tap>
                 </View>
 
                 <View style={styles.counterRow}>
@@ -490,7 +495,7 @@ export default function HomeScreen() {
                       ]}
                     >
                       {minDaysLeft === 0 ? (
-                        <AlertTriangle size={15} color="#DC2626" />
+                        <AlertTriangle size={15} color={Colors.statusMisplaced} />
                       ) : minDaysLeft <= 2 ? (
                         <AlertTriangle size={15} color="#975009" />
                       ) : (
@@ -502,7 +507,7 @@ export default function HomeScreen() {
                           {
                             color:
                               minDaysLeft === 0
-                                ? '#DC2626'
+                                ? Colors.statusMisplaced
                                 : minDaysLeft <= 2
                                 ? '#975009'
                                 : '#116B39',
@@ -918,6 +923,7 @@ const styles = StyleSheet.create({
     letterSpacing: -1,
   },
   counterLabel: {
+    textAlign: 'center',
     color: Colors.textTertiary,
     fontSize: 11.5,
     fontWeight: '600',

@@ -9,8 +9,8 @@ import {
   Share,
   TextInput,
   Modal,
-  TouchableOpacity,
 } from 'react-native';
+import Tap from '../components/Tap';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useWardrobe } from '../context/WardrobeContext';
 import { Colors, Radii, Spacing, Typography } from '../theme/theme';
@@ -453,6 +453,7 @@ export default function SettingsScreen() {
           transparent
           animationType="fade"
           onRequestClose={() => setConfirmAction(null)}
+          aria-label="Please confirm"
         >
           <View style={styles.modalBackdrop}>
             <View style={styles.modalCard}>
@@ -468,15 +469,15 @@ export default function SettingsScreen() {
               </Text>
 
               <View style={styles.modalBtnRow}>
-                <TouchableOpacity
+                <Tap
                   onPress={() => setConfirmAction(null)}
                   style={styles.modalCancelBtn}
                   disabled={isActionLoading}
                 >
                   <Text style={styles.modalCancelText}>Cancel</Text>
-                </TouchableOpacity>
+                </Tap>
 
-                <TouchableOpacity
+                <Tap
                   onPress={executeConfirmedAction}
                   style={[
                     styles.modalConfirmBtn,
@@ -493,7 +494,7 @@ export default function SettingsScreen() {
                       ? 'Yes, Clear All'
                       : 'Yes, Load Samples'}
                   </Text>
-                </TouchableOpacity>
+                </Tap>
               </View>
             </View>
           </View>
@@ -775,14 +776,16 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.bgSubtle,
     borderRadius: Radii.md,
     paddingHorizontal: 12,
-    paddingVertical: Platform.OS === 'ios' ? 10 : 8,
     borderWidth: 1,
     borderColor: Colors.borderGlass,
   },
   textInput: {
     flex: 1,
+    borderRadius: Radii.xs, // softens the focus ring
+    minWidth: 0,
+    height: 42,
     color: Colors.textPrimary,
-    fontSize: 14,
+    fontSize: 16, // smaller makes iPhones zoom in on focus
     fontWeight: '500',
   },
   saveBtn: {

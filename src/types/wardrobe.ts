@@ -1,3 +1,5 @@
+import { Colors } from '../theme/theme';
+
 // ─── DormDrobe Data Model ────────────────────────────────────────────
 
 /**
@@ -82,11 +84,11 @@ export const STATUS_LABELS: Record<Status, string> = {
 };
 
 export const STATUS_COLORS: Record<Status, string> = {
-  clean: '#116B39',
-  worn: '#975009',
-  in_laundry: '#0284C7',
-  drying: '#2563EB',
-  misplaced: '#DC2626',
+  clean: Colors.statusClean,
+  worn: Colors.statusWorn,
+  in_laundry: Colors.statusLaundry,
+  drying: Colors.statusDrying,
+  misplaced: Colors.statusMisplaced,
 };
 
 /**
