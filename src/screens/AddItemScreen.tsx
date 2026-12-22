@@ -3,7 +3,6 @@ import {
   View,
   Text,
   TextInput,
-  TouchableOpacity,
   ScrollView,
   StyleSheet,
   KeyboardAvoidingView,
@@ -11,6 +10,7 @@ import {
   Image,
   ActivityIndicator,
 } from 'react-native';
+import Tap from '../components/Tap';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
@@ -107,6 +107,17 @@ export default function AddItemScreen() {
     }
   }, [editItem]);
 
+  const usePhoto = async (picked: string) => {
+    try {
+      // Shrinks it on web; copies it out of the picker's cache on phones
+      setOriginalUri(await persistPhoto(picked));
+      setCutoutUri(null);
+      setIsCutoutActive(false);
+    } catch {
+      showToast({ message: "This browser can't open that photo. Try a JPEG or PNG.", type: 'warning' });
+    }
+  };
+
   // Gallery Picker
   const pickFromGallery = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -116,11 +127,7 @@ export default function AddItemScreen() {
       quality: 0.8,
     });
     if (!result.canceled && result.assets[0]) {
-      // Copy out of the picker's cache so the photo survives the OS clearing it
-      const uri = await persistPhoto(result.assets[0].uri);
-      setOriginalUri(uri);
-      setCutoutUri(null);
-      setIsCutoutActive(false);
+      await usePhoto(result.assets[0].uri);
     }
   };
 
@@ -137,11 +144,7 @@ export default function AddItemScreen() {
       quality: 0.8,
     });
     if (!result.canceled && result.assets[0]) {
-      // Copy out of the picker's cache so the photo survives the OS clearing it
-      const uri = await persistPhoto(result.assets[0].uri);
-      setOriginalUri(uri);
-      setCutoutUri(null);
-      setIsCutoutActive(false);
+      await usePhoto(result.assets[0].uri);
     }
   };
 
@@ -296,7 +299,7 @@ export default function AddItemScreen() {
                     {editItem ? 'Update garment details' : 'Capture a new clothing item'}
                   </Text>
                 </View>
-                <PressableScale onPress={handleClose} style={styles.closeBtn}>
+                <PressableScale onPress={handleClose} accessibilityLabel="Close" style={styles.closeBtn}>
                   <X size={18} color={Colors.textTertiary} />
                 </PressableScale>
               </View>
@@ -364,8 +367,9 @@ export default function AddItemScreen() {
                       {cutoutUri && (
                         <View style={styles.cutoutControls}>
                           <View style={styles.viewToggleRow}>
-                            <TouchableOpacity
+                            <Tap
                               onPress={() => setIsCutoutActive(false)}
+                              accessibilityState={{ selected: !isCutoutActive }}
                               style={[
                                 styles.viewToggleBtn,
                                 !isCutoutActive && styles.viewToggleBtnActive,
@@ -379,10 +383,11 @@ export default function AddItemScreen() {
                               >
                                 Original
                               </Text>
-                            </TouchableOpacity>
+                            </Tap>
 
-                            <TouchableOpacity
+                            <Tap
                               onPress={() => setIsCutoutActive(true)}
+                              accessibilityState={{ selected: isCutoutActive }}
                               style={[
                                 styles.viewToggleBtn,
                                 isCutoutActive && styles.viewToggleBtnActive,
@@ -396,16 +401,17 @@ export default function AddItemScreen() {
                               >
                                 Cutout PNG
                               </Text>
-                            </TouchableOpacity>
+                            </Tap>
                           </View>
 
                           {/* Sensitivity Pills */}
                           <View style={styles.toleranceRow}>
                             <Text style={styles.toleranceLabel}>Tolerance:</Text>
                             {[18, 28, 40].map((tol) => (
-                              <TouchableOpacity
+                              <Tap
                                 key={tol}
                                 onPress={() => handleRemoveBackground(tol)}
+                                accessibilityState={{ selected: bgTolerance === tol }}
                                 style={[
                                   styles.tolBtn,
                                   bgTolerance === tol && styles.tolBtnActive,
@@ -419,7 +425,7 @@ export default function AddItemScreen() {
                                 >
                                   {tol === 18 ? 'Light' : tol === 28 ? 'Med' : 'Aggressive'}
                                 </Text>
-                              </TouchableOpacity>
+                              </Tap>
                             ))}
                           </View>
                         </View>
@@ -430,7 +436,7 @@ export default function AddItemScreen() {
                   <View style={styles.emptyPhotoContainer}>
                     <Text style={styles.photoLabel}>Add Garment Photo</Text>
                     <Text style={styles.photoSubLabel}>
-                      Automatic clean edge cutout supported
+                      After adding it, you can remove a plain background
                     </Text>
 
                     <View style={styles.photoChoiceRow}>
@@ -465,6 +471,7 @@ export default function AddItemScreen() {
                   style={styles.input}
                   value={name}
                   onChangeText={setName}
+                  accessibilityLabel="Item name"
                   placeholder='e.g. "White Uniqlo Airism Tee"'
                   placeholderTextColor={Colors.textTertiary}
                 />
@@ -480,9 +487,10 @@ export default function AddItemScreen() {
                 {COLOR_SWATCHES.map((swatch) => {
                   const isSelected = color.toLowerCase() === swatch.name.toLowerCase();
                   return (
-                    <TouchableOpacity
+                    <Tap
                       key={swatch.name}
                       onPress={() => setColor(swatch.name)}
+                      accessibilityState={{ selected: isSelected }}
                       style={[
                         styles.colorSwatchBtn,
                         isSelected && styles.colorSwatchBtnActive,
@@ -502,7 +510,7 @@ export default function AddItemScreen() {
                       >
                         {swatch.name}
                       </Text>
-                    </TouchableOpacity>
+                    </Tap>
                   );
                 })}
               </ScrollView>
@@ -511,6 +519,7 @@ export default function AddItemScreen() {
                   style={styles.input}
                   value={color}
                   onChangeText={setColor}
+                  accessibilityLabel="Color"
                   placeholder="Or enter custom color name..."
                   placeholderTextColor={Colors.textTertiary}
                 />
@@ -523,6 +532,7 @@ export default function AddItemScreen() {
                   style={styles.input}
                   value={brand}
                   onChangeText={setBrand}
+                  accessibilityLabel="Brand"
                   placeholder='e.g. "Uniqlo", "Zara", "Nike"'
                   placeholderTextColor={Colors.textTertiary}
                 />
@@ -546,6 +556,8 @@ export default function AddItemScreen() {
                         key={q}
                         scaleTo={0.93}
                         onPress={() => setQuantity(q)}
+                        accessibilityState={{ selected: active }}
+                        accessibilityLabel={`Add ${q}`}
                       >
                         <View style={[styles.qtyChip, active && styles.qtyChipActive]}>
                           <Text style={[styles.qtyChipText, active && styles.qtyChipTextActive]}>
@@ -570,6 +582,7 @@ export default function AddItemScreen() {
                       key={cat}
                       scaleTo={0.93}
                       onPress={() => setCategory(cat)}
+                      accessibilityState={{ selected: active }}
                     >
                       <View style={[styles.chip, active && styles.chipActive]}>
                         <CategoryIcon
@@ -604,6 +617,7 @@ export default function AddItemScreen() {
                       key={loc}
                       scaleTo={0.93}
                       onPress={() => setLocation(loc)}
+                      accessibilityState={{ selected: active }}
                     >
                       <View style={[styles.chip, active && styles.chipActive]}>
                         <LocationIcon
@@ -633,6 +647,7 @@ export default function AddItemScreen() {
                       key={st}
                       scaleTo={0.93}
                       onPress={() => setStatus(st)}
+                      accessibilityState={{ selected: active }}
                     >
                       <View
                         style={[
@@ -672,6 +687,8 @@ export default function AddItemScreen() {
               <PressableScale
                 scaleTo={0.97}
                 onPress={() => setIsUniform(!isUniform)}
+                accessibilityRole="switch"
+                accessibilityState={{ checked: isUniform }}
               >
                 <View style={[styles.toggleRow, isUniform && styles.toggleRowActive]}>
                   <View style={styles.toggleLeft}>
@@ -705,6 +722,7 @@ export default function AddItemScreen() {
                   style={[styles.input, styles.textArea]}
                   value={notes}
                   onChangeText={setNotes}
+                  accessibilityLabel="Notes"
                   placeholder="e.g. Wash cold, loose fit, keeps me cool in Batangas heat"
                   placeholderTextColor={Colors.textTertiary}
                   multiline
@@ -803,12 +821,15 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   photoSubLabel: {
+    textAlign: 'center',
     color: Colors.textTertiary,
     fontSize: 11.5,
     marginBottom: 8,
   },
   photoChoiceRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
     gap: 10,
     marginTop: 4,
   },
@@ -1052,7 +1073,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingVertical: 11,
     color: Colors.textPrimary,
-    fontSize: 14,
+    fontSize: 16, // smaller makes iPhones zoom in on focus
   },
   textAreaWrap: {
     minHeight: 80,

@@ -3,11 +3,12 @@ import {
   View,
   Text,
   StyleSheet,
-  TouchableOpacity,
   Animated,
   useWindowDimensions,
   Platform,
 } from 'react-native';
+import Tap from './Tap';
+import { prefersReducedMotion } from '../utils/useReducedMotion';
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
@@ -73,7 +74,7 @@ function TabButton({ route, isFocused, tabWidth, onPress }: TabButtonProps) {
   const iconColor = isFocused ? Colors.textPrimary : Colors.textSecondary;
 
   return (
-    <TouchableOpacity
+    <Tap
       onPress={onPress}
       activeOpacity={0.72}
       style={[styles.tabItem, { width: tabWidth }]}
@@ -97,7 +98,7 @@ function TabButton({ route, isFocused, tabWidth, onPress }: TabButtonProps) {
           {tab.label}
         </Text>
       </Animated.View>
-    </TouchableOpacity>
+    </Tap>
   );
 }
 
@@ -140,6 +141,10 @@ export default function LiquidGlassTabBar({
     if (activeVisibleIndex >= 0) {
       const changed = prevIndexRef.current !== activeVisibleIndex;
       prevIndexRef.current = activeVisibleIndex;
+      if (prefersReducedMotion()) {
+        pillAnim.setValue(getPillX(activeVisibleIndex));
+        return;
+      }
 
       Animated.spring(pillAnim, {
         toValue: getPillX(activeVisibleIndex),

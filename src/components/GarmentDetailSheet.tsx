@@ -5,7 +5,6 @@ import {
   StyleSheet,
   Modal,
   Animated,
-  TouchableOpacity,
   TouchableWithoutFeedback,
   Image,
   TextInput,
@@ -16,6 +15,7 @@ import {
   PanResponder,
   useWindowDimensions,
 } from 'react-native';
+import Tap from './Tap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ClothingItem,
@@ -91,7 +91,7 @@ function formatRelativeTime(isoString: string | null): string {
 export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: Props) {
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
-  const { updateItem, deleteItem, duplicateItem, addItem, showToast, getLocationLabel, wearItemAgain } =
+  const { updateItem, deleteItem, duplicateItem, showToast, getLocationLabel, wearItemAgain } =
     useWardrobe();
   const { requestWear, rewearModal } = useRewearPrompt();
 
@@ -387,17 +387,13 @@ export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: P
 
   const handleDelete = () => {
     if (!activeItem) return;
-    const deletedCopy = { ...activeItem };
-    const itemId = activeItem.id;
+    const { id, name } = activeItem;
     animateClose(() => {
-      deleteItem(itemId);
+      const undo = deleteItem(id);
       showToast({
-        message: `Removed ${deletedCopy.name}`,
+        message: `Removed ${name}`,
         type: 'info',
-        action: {
-          label: 'Undo',
-          onPress: () => addItem(deletedCopy),
-        },
+        action: { label: 'Undo', onPress: undo },
       });
     });
   };
@@ -450,12 +446,13 @@ export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: P
       transparent
       animationType="none"
       onRequestClose={handleAttemptClose}
+      aria-label={activeItem.name}
     >
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.modalOverlay}
       >
-        <TouchableWithoutFeedback onPress={handleAttemptClose}>
+        <TouchableWithoutFeedback onPress={handleAttemptClose} focusable={false}>
           <Animated.View style={[styles.backdrop, { opacity: backdropOpacity }]} />
         </TouchableWithoutFeedback>
 
@@ -476,7 +473,7 @@ export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: P
           {/* Header */}
           <View style={styles.header}>
             <View style={styles.headerTitleWrap}>
-              <Text style={styles.garmentName} numberOfLines={1}>
+              <Text style={styles.garmentName} numberOfLines={2}>
                 {activeItem.name}
               </Text>
               {activeItem.brand && <Text style={styles.garmentBrand}>{activeItem.brand}</Text>}
@@ -524,7 +521,7 @@ export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: P
                 </Animated.View>
               )}
 
-              <PressableScale onPress={handleAttemptClose} style={styles.closeBtn}>
+              <PressableScale onPress={handleAttemptClose} accessibilityLabel="Close" style={styles.closeBtn}>
                 <X size={18} color={Colors.textTertiary} />
               </PressableScale>
             </View>
@@ -614,10 +611,11 @@ export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: P
                   const isOriginal = activeItem.status === st;
                   const color = STATUS_COLORS[st];
                   return (
-                    <TouchableOpacity
+                    <Tap
                       key={st}
                       activeOpacity={0.7}
                       onPress={() => { haptics.selection(); setDraftStatus(st); }}
+                      accessibilityState={{ selected: active }}
                       style={[
                         styles.statusBtn,
                         active && {
@@ -638,7 +636,7 @@ export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: P
                       {active && !isOriginal && (
                         <View style={[styles.changeIndicatorDot, { backgroundColor: color }]} />
                       )}
-                    </TouchableOpacity>
+                    </Tap>
                   );
                 })}
               </View>
@@ -693,10 +691,11 @@ export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: P
                       : rawLabel;
 
                   return (
-                    <TouchableOpacity
+                    <Tap
                       key={loc}
                       activeOpacity={0.7}
                       onPress={() => { haptics.selection(); setDraftLocation(loc); }}
+                      accessibilityState={{ selected: active }}
                       style={[
                         styles.locBtn,
                         active && { backgroundColor: activeBg, borderColor: activeBg },
@@ -720,7 +719,7 @@ export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: P
                       {active && !isOriginal && (
                         <View style={styles.changeIndicatorDotLight} />
                       )}
-                    </TouchableOpacity>
+                    </Tap>
                   );
                 })}
               </View>
@@ -738,9 +737,9 @@ export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: P
                   )}
                 </View>
                 {!editingNotes && (
-                  <TouchableOpacity onPress={() => setEditingNotes(true)}>
+                  <Tap onPress={() => setEditingNotes(true)} accessibilityLabel="Edit notes">
                     <Text style={styles.editNotesLink}>Edit</Text>
-                  </TouchableOpacity>
+                  </Tap>
                 )}
               </View>
 
@@ -750,13 +749,14 @@ export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: P
                     style={styles.notesInput}
                     value={notesText}
                     onChangeText={setNotesText}
+                    accessibilityLabel="Notes"
                     placeholder="Add care tips, size, fabric, or fit notes..."
                     placeholderTextColor={Colors.textTertiary}
                     multiline
                     autoFocus
                   />
                   <View style={styles.notesBtnRow}>
-                    <TouchableOpacity
+                    <Tap
                       onPress={() => {
                         setNotesText(activeItem.notes || '');
                         setEditingNotes(false);
@@ -764,17 +764,17 @@ export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: P
                       style={styles.notesCancelBtn}
                     >
                       <Text style={styles.notesCancelText}>Cancel</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
+                    </Tap>
+                    <Tap
                       onPress={() => setEditingNotes(false)}
                       style={styles.notesSaveBtn}
                     >
                       <Text style={styles.notesSaveText}>Done</Text>
-                    </TouchableOpacity>
+                    </Tap>
                   </View>
                 </View>
               ) : (
-                <TouchableOpacity
+                <Tap
                   activeOpacity={0.8}
                   onPress={() => setEditingNotes(true)}
                   style={styles.notesBox}
@@ -787,7 +787,7 @@ export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: P
                   >
                     {notesText || 'No notes yet. Tap to add details, sizing, or laundry tips.'}
                   </Text>
-                </TouchableOpacity>
+                </Tap>
               )}
             </View>
 
@@ -818,7 +818,7 @@ export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: P
                 onPress={handleDelete}
                 style={styles.actionBtnDelete}
               >
-                <Trash2 size={15} color="#DC2626" />
+                <Trash2 size={15} color={Colors.statusMisplaced} />
                 <Text style={styles.actionBtnDeleteText}>Delete</Text>
               </PressableScale>
             </View>
@@ -851,6 +851,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(20, 20, 19, 0.45)',
   },
   sheetContainer: {
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
     backgroundColor: Colors.bgBase,
     borderTopLeftRadius: Radii.xxl,
     borderTopRightRadius: Radii.xxl,
@@ -1015,6 +1018,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.1,
   },
   sectionHeaderRow: {
+    zIndex: 1, // keeps "Edit" tappable where it reaches past the row
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -1058,17 +1062,18 @@ const styles = StyleSheet.create({
   },
   locationRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
     alignItems: 'center',
   },
   locBtn: {
-    flex: 1,
-    minWidth: 0,
+    flexGrow: 1,
+    maxWidth: '100%',
     height: 38,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
+    gap: 4,
     paddingHorizontal: 6,
     borderRadius: Radii.pill,
     backgroundColor: '#FFFFFF',
@@ -1112,7 +1117,7 @@ const styles = StyleSheet.create({
   },
   notesInput: {
     color: Colors.textPrimary,
-    fontSize: 13,
+    fontSize: 16, // smaller makes iPhones zoom in on focus
     lineHeight: 18,
     minHeight: 60,
     textAlignVertical: 'top',
@@ -1200,7 +1205,7 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(220, 38, 38, 0.2)',
   },
   actionBtnDeleteText: {
-    color: '#DC2626',
+    color: Colors.statusMisplaced,
     fontSize: 13,
     fontWeight: '600',
   },

@@ -39,13 +39,13 @@ export function UnpackPromptModal({ visible, onClose }: PromptProps) {
     {
       action: 'clean',
       title: 'Mark all clean',
-      sub: `These were washed — ${dirtyCount} dirty piece${dirtyCount === 1 ? '' : 's'} become Clean & Ready`,
+      sub: `These were washed — ${dirtyCount} dirty piece${dirtyCount === 1 ? ' becomes' : 's become'} Clean & Ready`,
       color: Colors.statusClean,
     },
     {
       action: 'in_laundry',
       title: 'Send dirty ones to laundry',
-      sub: `I'm washing them at ${place} — ${dirtyCount} piece${dirtyCount === 1 ? '' : 's'} go to Laundry`,
+      sub: `I'm washing them at ${place} — ${dirtyCount} piece${dirtyCount === 1 ? ' goes' : 's go'} to Laundry`,
       color: Colors.statusLaundry,
     },
     {
@@ -57,9 +57,9 @@ export function UnpackPromptModal({ visible, onClose }: PromptProps) {
   ];
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} aria-label={`Unpack to ${place}`}>
       <View style={styles.overlay}>
-        <TouchableWithoutFeedback onPress={onClose}>
+        <TouchableWithoutFeedback onPress={onClose} focusable={false}>
           <View style={styles.backdrop} />
         </TouchableWithoutFeedback>
 
@@ -138,6 +138,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(20, 20, 19, 0.45)',
   },
   sheet: {
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
     backgroundColor: Colors.bgBase,
     borderTopLeftRadius: Radii.xxl,
     borderTopRightRadius: Radii.xxl,

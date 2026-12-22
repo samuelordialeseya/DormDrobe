@@ -27,7 +27,7 @@ const AppTheme = {
  * near-empty list over the real wardrobe in storage.
  */
 function LoadingGate({ children }: { children: React.ReactNode }) {
-  const { loading } = useWardrobe();
+  const { loading, loadFailed } = useWardrobe();
 
   // Fade out the HTML launch screen (public/index.html) once the closet is ready,
   // so web launch looks like a native splash → app hand-off instead of blank → spinner.
@@ -40,6 +40,14 @@ function LoadingGate({ children }: { children: React.ReactNode }) {
     return () => clearTimeout(t);
   }, [loading]);
 
+  // On web, public/site.js shows this message with a Retry button.
+  if (loadFailed) {
+    return (
+      <View style={styles.loading}>
+        <Text style={styles.loadingText}>Your closet couldn't be opened. Nothing was changed. Close and reopen the app.</Text>
+      </View>
+    );
+  }
   if (loading) {
     return (
       <View style={styles.loading} accessibilityRole="progressbar" accessibilityLabel="Loading your closet">
@@ -129,6 +137,8 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   loadingText: {
+    paddingHorizontal: 32,
+    textAlign: 'center',
     fontSize: 14,
     color: Colors.textSecondary,
   },

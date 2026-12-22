@@ -4,9 +4,9 @@ import {
   Text,
   StyleSheet,
   useWindowDimensions,
-  TouchableOpacity,
   Platform,
 } from 'react-native';
+import Tap from './Tap';
 import { Smartphone, Monitor } from './AppIcons';
 import { Colors } from '../theme/theme';
 
@@ -41,8 +41,9 @@ export default function DeviceFrame({ children }: Props) {
       {/* Top Viewport Mode Switcher */}
       <View style={styles.desktopHeader}>
         <View style={styles.viewSwitcher}>
-          <TouchableOpacity
+          <Tap
             onPress={() => setViewMode('iphone')}
+            accessibilityState={{ selected: isIPhoneMode }}
             style={[styles.switchBtn, isIPhoneMode && styles.switchBtnActive]}
             activeOpacity={0.75}
           >
@@ -54,10 +55,11 @@ export default function DeviceFrame({ children }: Props) {
             <Text style={[styles.switchText, isIPhoneMode && styles.switchTextActive]}>
               iPhone 13 (390 × 844)
             </Text>
-          </TouchableOpacity>
+          </Tap>
 
-          <TouchableOpacity
+          <Tap
             onPress={() => setViewMode('fullscreen')}
+            accessibilityState={{ selected: !isIPhoneMode }}
             style={[styles.switchBtn, !isIPhoneMode && styles.switchBtnActive]}
             activeOpacity={0.75}
           >
@@ -69,7 +71,7 @@ export default function DeviceFrame({ children }: Props) {
             <Text style={[styles.switchText, !isIPhoneMode && styles.switchTextActive]}>
               Full PC View
             </Text>
-          </TouchableOpacity>
+          </Tap>
         </View>
       </View>
 

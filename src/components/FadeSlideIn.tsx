@@ -1,5 +1,6 @@
 import React, { useRef, useEffect } from 'react';
 import { Animated, StyleProp, ViewStyle } from 'react-native';
+import { prefersReducedMotion } from '../utils/useReducedMotion';
 
 interface FadeSlideInProps {
   children: React.ReactNode;
@@ -20,10 +21,11 @@ export default function FadeSlideIn({
   fromY = 16,
   style,
 }: FadeSlideInProps) {
-  const opacity = useRef(new Animated.Value(0)).current;
-  const translateY = useRef(new Animated.Value(fromY)).current;
+  const opacity = useRef(new Animated.Value(prefersReducedMotion() ? 1 : 0)).current;
+  const translateY = useRef(new Animated.Value(prefersReducedMotion() ? 0 : fromY)).current;
 
   useEffect(() => {
+    if (prefersReducedMotion()) return;
     Animated.parallel([
       Animated.timing(opacity, {
         toValue: 1,

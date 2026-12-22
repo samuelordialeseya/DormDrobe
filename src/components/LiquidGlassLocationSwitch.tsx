@@ -3,7 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  TouchableOpacity,
   Animated,
   StyleProp,
   ViewStyle,
@@ -11,6 +10,7 @@ import {
   Platform,
   AccessibilityInfo,
 } from 'react-native';
+import Tap from './Tap';
 import { Location } from '../types/wardrobe';
 import { Colors, Radii } from '../theme/theme';
 import { LocationIcon } from './AppIcons';
@@ -118,7 +118,7 @@ export default function LiquidGlassLocationSwitch({
   });
   const dormOpacity = slideAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [1, 0.55],
+    outputRange: [1, 0.7],
     extrapolate: 'clamp',
   });
   const dormActiveOpacity = slideAnim.interpolate({
@@ -144,7 +144,7 @@ export default function LiquidGlassLocationSwitch({
   });
   const homeOpacity = slideAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [0.55, 1],
+    outputRange: [0.7, 1],
     extrapolate: 'clamp',
   });
   const homeActiveOpacity = slideAnim.interpolate({
@@ -191,14 +191,13 @@ export default function LiquidGlassLocationSwitch({
         )}
 
         {/* Dorm Option Button */}
-        <TouchableOpacity
+        <Tap
           onPress={() => handleSelect('batangas_dorm')}
           delayPressIn={0}
           activeOpacity={0.82}
           accessibilityRole="radio"
           accessibilityLabel={dormFull}
-          aria-checked={isDorm}
-          accessibilityState={{ checked: isDorm, selected: isDorm }}
+          accessibilityState={{ checked: isDorm }}
           style={styles.segmentBtn}
           hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
         >
@@ -258,17 +257,16 @@ export default function LiquidGlassLocationSwitch({
               ]}
             />
           </Animated.View>
-        </TouchableOpacity>
+        </Tap>
 
         {/* Home Option Button */}
-        <TouchableOpacity
+        <Tap
           onPress={() => handleSelect('calamba_home')}
           delayPressIn={0}
           activeOpacity={0.82}
           accessibilityRole="radio"
           accessibilityLabel={homeFull}
-          aria-checked={isHome}
-          accessibilityState={{ checked: isHome, selected: isHome }}
+          accessibilityState={{ checked: isHome }}
           style={styles.segmentBtn}
           hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
         >
@@ -328,7 +326,7 @@ export default function LiquidGlassLocationSwitch({
               ]}
             />
           </Animated.View>
-        </TouchableOpacity>
+        </Tap>
       </View>
     </View>
   );

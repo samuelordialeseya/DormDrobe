@@ -81,9 +81,9 @@ export function RewearPromptModal({
   const laundryLabel = single ? 'Send to laundry instead' : 'Send worn pieces to laundry';
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel} aria-label={title}>
       <View style={styles.overlay}>
-        <TouchableWithoutFeedback onPress={onCancel}>
+        <TouchableWithoutFeedback onPress={onCancel} focusable={false}>
           <View style={styles.backdrop} />
         </TouchableWithoutFeedback>
 

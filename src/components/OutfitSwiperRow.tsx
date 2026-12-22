@@ -196,6 +196,8 @@ export default function OutfitSwiperRow({
                 }
               }}
               scaleTo={0.97}
+              accessibilityLabel={item.name}
+              accessibilityState={{ selected: isCentered }}
               style={[
                 styles.itemWrapper,
                 {
@@ -285,6 +287,8 @@ export default function OutfitSwiperRow({
           <PressableScale
             onPress={onToggleLock}
             scaleTo={0.88}
+            accessibilityLabel={`Keep ${activeItem.name} when rolling`}
+            accessibilityState={{ checked: isLocked }}
             style={[
               styles.pinButton,
               isLocked && styles.pinButtonLocked,

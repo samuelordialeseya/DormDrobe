@@ -1,22 +1,25 @@
 import React, { useRef, useCallback } from 'react';
 import {
+  AccessibilityRole,
+  AccessibilityState,
   Animated,
   TouchableWithoutFeedback,
   StyleProp,
   ViewStyle,
 } from 'react-native';
+import { ariaState, HitArea, HitProps } from './Tap';
+import { prefersReducedMotion } from '../utils/useReducedMotion';
 
-interface PressableScaleProps {
-  children: React.ReactNode;
+interface PressableScaleProps extends HitProps {
+  children?: React.ReactNode;
   onPress?: () => void;
-  activeOpacity?: number;
   /** Scale to shrink to on press-in. Default 0.96 */
   scaleTo?: number;
   style?: StyleProp<ViewStyle>;
   disabled?: boolean;
-  accessibilityRole?: any;
+  accessibilityRole?: AccessibilityRole;
   accessibilityLabel?: string;
-  hitSlop?: any;
+  accessibilityState?: AccessibilityState;
 }
 
 /**
@@ -31,11 +34,16 @@ export default function PressableScale({
   disabled = false,
   accessibilityRole,
   accessibilityLabel,
-  hitSlop,
+  accessibilityState,
+  hitWidth,
+  hitHeight,
 }: PressableScaleProps) {
   const scale = useRef(new Animated.Value(1)).current;
+  const pressable = !!onPress && !disabled;
+  const role = accessibilityRole ?? (onPress ? 'button' : undefined);
 
   const handlePressIn = useCallback(() => {
+    if (prefersReducedMotion()) return;
     Animated.spring(scale, {
       toValue: scaleTo,
       useNativeDriver: true,
@@ -55,15 +63,21 @@ export default function PressableScale({
 
   return (
     <TouchableWithoutFeedback
-      onPress={disabled ? undefined : onPress}
-      onPressIn={disabled ? undefined : handlePressIn}
-      onPressOut={disabled ? undefined : handlePressOut}
+      onPress={pressable ? onPress : undefined}
+      onPressIn={pressable ? handlePressIn : undefined}
+      onPressOut={pressable ? handlePressOut : undefined}
       disabled={disabled}
-      accessibilityRole={accessibilityRole}
+      focusable={pressable}
+      accessible={onPress ? undefined : false}
+      accessibilityRole={role}
       accessibilityLabel={accessibilityLabel}
-      hitSlop={hitSlop}
+      accessibilityState={accessibilityState}
     >
-      <Animated.View style={[{ transform: [{ scale }] }, style]}>
+      <Animated.View
+        style={[{ transform: [{ scale }] }, style]}
+        {...ariaState(role, accessibilityState)}
+      >
+        {onPress && <HitArea width={hitWidth} height={hitHeight} />}
         {children}
       </Animated.View>
     </TouchableWithoutFeedback>

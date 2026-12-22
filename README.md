@@ -23,6 +23,10 @@
 
 ---
 
+## Web release
+
+[Firebase build and release checks](RELEASE.md) · [Before and after gallery](comparison/index.html)
+
 ## About DormDrobe
 
 DormDrobe is a smart split-location capsule wardrobe and commuter luggage assistant designed specifically for **Batangas State University (BatStateU)** dormers, commuters, and students who split their living spaces between **Batangas Dorm** and **Calamba Home**.
@@ -43,7 +47,7 @@ DormDrobe's core mechanism: the barrier to wardrobe tracking is effortless (1-ta
 - **Commuter Luggage & 1-Tap Unpack:** Dedicated "In-Transit Bag" buffer with 1-tap arrival unpacking that auto-transfers transit garments to the current dormitory or home closet.
 - **Tactile Botanical Lifecycle:** 5-state condition triage (`Clean`, `Worn`, `In Laundry`, `Drying`, `Misplaced`) with undoable batch actions.
 - **Interactive Fit Studio & Live Lookbook:** Kinetic slot-machine style dice generator, multi-row outfit sliders, wear frequency logs, and real-time location/status validation.
-- **100% On-Device & Private:** Operates fully offline via AsyncStorage / IndexedDB. Nothing is uploaded; move between phones with a JSON backup file.
+- **Local wardrobe storage** — The PWA works offline after setup. Keep a private JSON backup before changing devices or clearing browser data.
 
 ---
 
@@ -114,9 +118,9 @@ DormDrobe's core mechanism: the barrier to wardrobe tracking is effortless (1-ta
 
 ### Local-Only Architecture
 
-- **Zero-Latency Offline Mode:** Full local persistence via `@react-native-async-storage/async-storage`
+- **Works Offline:** The wardrobe is saved in the browser's IndexedDB (AsyncStorage in native builds)
 - **JSON Backup & Restore:** Export your whole wardrobe to a file and restore it on any device — no server involved
-- **Pre-Seeded Wardrobe:** 18 pre-configured realistic student garments across Batangas and Calamba for instant testing
+- **Pre-Seeded Wardrobe:** 51 illustrated sample garments across Batangas and Calamba for instant testing
 
 ---
 
@@ -167,7 +171,7 @@ dormdrobe/
 │   │   ├── GarmentDetailSheet.tsx# Spring-driven bottom sheet with 1-tap state cycle
 │   │   ├── LiquidGlassTabBar.tsx # Translucent frosted bottom navigation bar
 │   │   ├── LiquidGlassLocationSwitch.tsx # Segmented campus location switcher
-│   │   ├── ClosetFilterDrawer.tsx# Category and condition multi-selector drawer
+│   │   ├── Tap.tsx               # Shared tappable element: role, states and touch area
 │   │   ├── OutfitSwiperRow.tsx   # Kinetic horizontal outfit row slider
 │   │   ├── OutfitTierSeparator.tsx# Clean visual dividers for Fit Studio layers
 │   │   ├── PressableScale.tsx    # Haptic-like spring press interaction wrapper
@@ -190,8 +194,10 @@ dormdrobe/
 │   │   └── wardrobe.ts           # TypeScript interfaces, enums, and state models
 │   └── utils/
 │       ├── backgroundRemoval.ts  # Client-side canvas background removal utility
-│       ├── mockData.ts           # 18 pre-seeded realistic student garments
-│       └── storage.ts            # AsyncStorage serialization & migration wrappers
+│       ├── mockData.ts           # 51 sample garments
+│       ├── photoRecords.ts       # Keeps photos out of the clothing list when saving
+│       ├── records.ts            # Reads, repairs and checks saved data and backups
+│       └── storage.ts            # All-or-nothing saves (IndexedDB on web, AsyncStorage on native)
 ├── App.tsx                       # Root component, providers, and safe-area wrapper
 ├── app.json                      # Expo application manifest
 └── package.json                  # Dependencies and execution scripts
@@ -204,7 +210,7 @@ dormdrobe/
 | **Framework** | React Native 0.88, Expo SDK 58 |
 | **Language** | TypeScript 6.0 |
 | **State & Engine** | React Context + Custom Reducer State Machine |
-| **Local Storage** | `@react-native-async-storage/async-storage` (Offline-First) |
+| **Local Storage** | IndexedDB on web, `@react-native-async-storage/async-storage` on native |
 | **Cloud Backend** | None — fully on-device by design |
 | **Navigation** | `@react-navigation/bottom-tabs` & `@react-navigation/native` v7 |
 | **Media & Photos** | `expo-image-picker`, Canvas-based Background Removal |
@@ -231,11 +237,11 @@ npm install
 
 ### No Configuration Needed
 
-DormDrobe runs out of the box in **100% Local-First / Zero-Knowledge mode**. There are no API keys, accounts, or servers — all data stays on the device.
+DormDrobe keeps the web wardrobe in IndexedDB with a local storage fallback. No account or wardrobe server is required. Hosting processes requests for app files.
 
 ### Pre-Seeded Student Wardrobe
 
-The application includes 18 realistic pre-seeded student garments (Uniform White Tees, Denim Jeans, Oversized Hoodies, Sneakers, Canvas Backpacks) distributed between Batangas Dorm and Calamba Home for immediate out-of-the-box testing.
+The application includes 51 illustrated sample garments (Uniform White Tees, Denim Jeans, Oversized Hoodies, Sneakers, Canvas Backpacks) distributed between Batangas Dorm and Calamba Home for immediate out-of-the-box testing.
 
 ---
 
@@ -258,8 +264,11 @@ Once the terminal server displays the QR code:
 ### Production Build
 
 ```bash
-# Export static bundle
-npx expo export
+# Build the web app, its policy pages and offline file list into dist/
+npm run build
+
+# Build, then run every browser check (needs Edge or Chrome)
+npm test
 
 # Build standalone APK/AAB or IPA with EAS
 npx eas build -p android --profile preview
