@@ -1766,7 +1766,8 @@ const styles = StyleSheet.create({
   tagPresetRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
+    columnGap: 6,
+    rowGap: 14, // keeps the 44px tap areas of two rows apart
   },
   tagPresetBtn: {
     paddingHorizontal: 12,

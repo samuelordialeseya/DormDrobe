@@ -36,6 +36,8 @@ Every result below comes from Microsoft Edge on Windows against a local copy. No
 | The same with 51 pieces | 0.33 s | 0.19 s |
 | App code size, uncompressed | 1.25 MB | 1.26 MB |
 
+The first run on GitHub (Chrome on Linux) found tag buttons whose tap areas overlapped with that system's font. Checking them led to two Guided Fit steps the tour had missed, which had pale status text and a filter with the wrong spoken name. All are fixed. The tour now covers 25 screens; the original build was measured on the first 23.
+
 21 of the original 437 are steps the tour could not complete, most often because a control had no name to find it by. A few of the data tests check new wording, so the original could not have passed those.
 
 Pictures, original on top: [390px phone](comparison/audit/phone.png), [320px phone](comparison/audit/small.png).
@@ -70,4 +72,4 @@ npm.cmd run typecheck
 npm.cmd test
 ```
 
-`npm test` takes about a minute and a half and needs Edge (or set `BROWSER_CHANNEL` to `chrome`). The upgrade test from the original release also needs a build of commit `6d00c3a`, given as `ORIGINAL_DIST`; it is skipped otherwise. The tests for going back a version need builds of older versions in `OLDER_DISTS`, separated by `;`.
+`npm test` takes about a minute and a half and needs Edge (or set `BROWSER_CHANNEL` to `chrome`). The upgrade test from the original release also needs a build of commit `6d00c3a`, given as `ORIGINAL_DIST`; it is skipped otherwise. The tests for going back a version need builds of older versions in `OLDER_DISTS`, separated by `;`. To check the text sizes of Linux on another system, set `FONT` to `Arial` and run `node tests/screens.mjs`.

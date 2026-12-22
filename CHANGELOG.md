@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Offline**: addresses with a trailing slash or a typo open offline, and "Check for Updates" always gives an answer.
 - **Screen readers and keyboards**: every control has a role and name, selected and checked states are announced (React Native Web was dropping them), dialogs are named and close with Escape, and clothing cards no longer contain buttons inside a button.
 - **Touch targets**: small links, chips and icons accept taps in a finger-sized area.
+- **Guided Fit and saving an outfit**: rows of tags no longer overlap when tapped, status text is darker, and the clean/worn filter is announced correctly.
 - **Small phones (320px)**: long place and garment names wrap instead of being cut off, and "Wear This" and the photo buttons stay on the card.
 - iPhones no longer zoom in when a text field is tapped.
 - The Closet tab underline lines up with its label.

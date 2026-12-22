@@ -783,8 +783,6 @@ export default function WearWizardFlow({
             <View style={styles.pickerMinimalBar}>
               <Tap
                 onPress={() => setCleanOnly(!cleanOnly)}
-                accessibilityState={{ selected: cleanOnly }}
-                accessibilityLabel="Clean only"
                 activeOpacity={0.8}
                 style={[styles.minimalFilterChip, cleanOnly && styles.minimalFilterChipActive]}
               >
@@ -879,7 +877,7 @@ export default function WearWizardFlow({
                             <Text
                               style={[
                                 styles.statusTinyText,
-                                { color: isWorn ? '#D97706' : '#16A34A' },
+                                { color: isWorn ? '#92400E' : '#166534' },
                               ]}
                             >
                               {isWorn ? formatStatusLabel('worn', item.wearCount) : 'Clean'}
@@ -1058,6 +1056,7 @@ export default function WearWizardFlow({
                       <Tap
                         key={t}
                         onPress={() => toggleTag(t)}
+                        hitHeight={36}
                         accessibilityState={{ selected: active }}
                         style={[styles.tagPill, active && styles.tagPillActive]}
                       >
@@ -1495,7 +1494,7 @@ const styles = StyleSheet.create({
   recapNoticeCleanText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#16A34A',
+    color: '#166534',
   },
   recapNoticeWorn: {
     flexDirection: 'row',
@@ -1510,7 +1509,7 @@ const styles = StyleSheet.create({
   recapNoticeWornText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#D97706',
+    color: '#92400E',
   },
   recapCardsContainer: {
     gap: 8,
@@ -1609,12 +1608,13 @@ const styles = StyleSheet.create({
   tagWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 5,
+    columnGap: 6,
+    rowGap: 12, // keeps the tap areas of two rows apart
     paddingTop: 2,
   },
   tagPill: {
-    paddingHorizontal: 9,
-    paddingVertical: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     borderRadius: Radii.pill,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,

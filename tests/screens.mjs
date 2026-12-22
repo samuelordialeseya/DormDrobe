@@ -9,7 +9,7 @@ import {backupOf, db, drive} from './helpers.mjs'
 import {serve} from './server.mjs'
 
 const sizes = {phone: [390, 844], small: [320, 568], desktop: [1366, 900]}
-const {SHOTS, REPORT} = process.env
+const {SHOTS, REPORT, FONT} = process.env
 const wanted = process.argv.slice(2)
 
 /** Runs in the page: axe, plus things axe can't see in React Native Web output. */
@@ -84,11 +84,25 @@ const screens = [
   ['fit-gen', a => a.text('Fit Gen').click()],
   ['fit-gen-save', a => a.text('Save').click(), async a => { await a.page.keyboard.press('Escape') }],
   ['lookbook', a => a.page.getByText(/^Lookbook/).first().click()],
-  ['wear-log', async a => { await a.page.getByText('Wear This').first().click(); await a.page.getByText(/^Wear Log/).first().click() }],
+  ['wear-log', async a => { await a.page.getByText('Wear This').first().click(); await a.page.getByText(/^Wear Log/).first().click() },
+    // The message with Undo briefly covers the top of the next screen.
+    a => a.page.getByRole('status').waitFor({state: 'hidden', timeout: 10000})],
   ['guided', async a => {
     await a.page.getByRole('tab', {name: 'Get Dressed'}).click()
     if (await a.page.getByText('← Modes').isVisible()) await a.page.getByText('← Modes').click()
     await a.text('Guided Fit').click()
+  }],
+  ['guided-pick', async a => {
+    await a.text('Continue').click()
+    await a.text('Clean Only').click() // shows worn pieces too
+  }],
+  ['guided-review', async a => {
+    while (!await a.text('Wear Today').isVisible()) {
+      await a.page.getByText(/^(Continue|Review Outfit)$/).last().click()
+      await a.page.waitForTimeout(300)
+    }
+    if (!await a.text('Rainy Day').isVisible()) await a.text('Save to Lookbook').click()
+    await a.text('Rainy Day').scrollIntoViewIfNeeded()
   }, async a => { await a.page.reload(); await a.page.getByRole('tab', {name: 'Home'}).waitFor() }],
   ['settings', a => a.tab('Settings')],
   ['settings-delete', a => a.text('Delete All Local Data').click(), a => a.text('Cancel').click()],
@@ -103,6 +117,10 @@ let total = 0
 await Promise.all(Object.entries(sizes).filter(([size]) => !wanted.length || wanted.includes(size)).map(async ([size, [width, height]]) => {
   // Reduced motion makes pictures repeatable.
   const context = await browser.newContext({viewport: {width, height}, reducedMotion: 'reduce'})
+  // FONT=Arial gives the text sizes of Linux, where GitHub runs this.
+  if (FONT) await context.addInitScript(font => addEventListener('DOMContentLoaded', () => {
+    document.head.append(Object.assign(document.createElement('style'), {textContent: `*{font-family:${font}!important}`}))
+  }), FONT)
   const page = await context.newPage()
   const app = Object.assign(drive(page, server.origin), {origin: server.origin})
   page.setDefaultTimeout(4000)
