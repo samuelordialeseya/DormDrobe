@@ -197,6 +197,9 @@ function backupPhoto(id: string, uri: unknown): { photo: string | null; dropped:
   return { photo: null, dropped: true };
 }
 
+/** Changes only when older files stop being readable; it is not the app's version. */
+export const BACKUP_FORMAT = '1.0.0';
+
 /**
  * Checks a backup file completely before anything is replaced. Throws a message for
  * the user when the file is damaged. Photos that can't be kept are counted instead,
@@ -209,7 +212,7 @@ export function readBackup(text: string, current: { names: LocationNames; locati
       (!data.items.length && data.app !== 'DormDrobe')) {
     throw Error('This is not a DormDrobe backup.');
   }
-  if (data.version != null && data.version !== '1.0.0') {
+  if (data.version != null && data.version !== BACKUP_FORMAT) {
     throw Error('This backup was made by a different version of DormDrobe. Update the app and try again.');
   }
 

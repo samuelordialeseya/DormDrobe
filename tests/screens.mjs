@@ -75,7 +75,7 @@ const screens = [
     await a.page.getByRole('button', {name: 'Worn', exact: true, pressed: true}).waitFor()
     await a.page.reload(); await a.page.getByRole('tab', {name: 'Home'}).waitFor(); await a.tab('Closet')
   }],
-  ['rewear', async a => { await a.page.getByText('Wear again', {exact: true}).first().click() },
+  ['rewear', async a => { await a.page.getByRole('tab', {name: /^Laundry/}).click(); await a.page.getByText('Wear again', {exact: true}).first().click() },
     async a => { await a.page.keyboard.press('Escape') }],
   ['pack', async a => { await a.page.getByLabel('Pack bag').click(); await a.page.getByText(/^Select all/).click() },
     async a => { await a.text('Cancel').click() }],

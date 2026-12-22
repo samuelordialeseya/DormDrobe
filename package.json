@@ -31,6 +31,8 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && node tests/all.mjs",
     "test:pwa": "firebase emulators:exec --only hosting --project demo-dormdrobe \"node scripts/smoke.mjs\"",
     "build": "expo export -p web && node scripts/site.mjs",
     "start": "expo start",

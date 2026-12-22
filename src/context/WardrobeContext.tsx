@@ -24,7 +24,7 @@ import {
 } from '../types/wardrobe';
 import { MOCK_CLOTHING, sampleOutfits } from '../utils/mockData';
 import { AppStorage, StaleTabError, type StorageEntries } from '../utils/storage';
-import { KEYS, WardrobeRecords, mergeStranded, readBackup, readStored, toEntries } from '../utils/records';
+import { KEYS, WardrobeRecords, mergeStranded, readBackup, readStored, toEntries, BACKUP_FORMAT } from '../utils/records';
 import SonnerToast, { ToastConfig } from '../components/SonnerToast';
 
 // ─── Outfit slots that point at a clothing item ──────────────────────
@@ -950,7 +950,7 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       .filter(([, value]) => value);
     const backupData = {
       app: 'DormDrobe',
-      version: '1.0.0',
+      version: BACKUP_FORMAT,
       exportedAt: new Date().toISOString(),
       currentLocation,
       locationNames,

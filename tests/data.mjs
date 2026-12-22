@@ -227,6 +227,17 @@ await run('data', {
     assert.deepEqual(await statuses(a.page), {'Shirt One': 'worn', 'Shirt Two': 'clean'})
   },
 
+  async 'a big wardrobe opens in part and scrolls to the end'({open}) {
+    const app = await (await open()).seed({clothing: Array.from({length: 120}, (_, i) => item(`i${i}`, `Piece ${i}`))})
+    await app.tab('Closet')
+    assert.ok(await app.page.getByText(/^Piece/).count() < 60)
+    for (let i = 0; i < 30 && !await app.page.getByText('Piece 119').count(); i++) {
+      await app.page.getByText(/^Piece/).last().scrollIntoViewIfNeeded()
+      await app.page.waitForTimeout(120)
+    }
+    await app.page.getByText('Piece 119').scrollIntoViewIfNeeded()
+  },
+
   async 'camera photos are shrunk and unreadable ones are refused'({open}) {
     const app = await (await open()).seed({clothing: []})
     await app.tab('Closet')

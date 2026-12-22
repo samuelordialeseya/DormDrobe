@@ -11,6 +11,7 @@ import {
   Modal,
 } from 'react-native';
 import Tap from '../components/Tap';
+import app from '../../app.json';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useWardrobe } from '../context/WardrobeContext';
 import { Colors, Radii, Spacing, Typography } from '../theme/theme';
@@ -442,7 +443,7 @@ export default function SettingsScreen() {
               <Text style={styles.aboutDesc}>
                 Made by Samuel Ordiales for life between home and dorm.
               </Text>
-              <Text style={styles.version}>Version 1.0.0</Text>
+              <Text style={styles.version}>Version {app.expo.version}</Text>
             </View>
           </FadeSlideIn>
         </ScrollView>

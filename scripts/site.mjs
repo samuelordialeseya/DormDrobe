@@ -12,6 +12,10 @@ if (!url || !email) {
 }
 const contact = email ? `<a href="mailto:${email}">${email}</a>` : 'support address pending publication'
 const pkg = JSON.parse(read('package.json'))
+if (JSON.parse(read('app.json')).expo.version !== pkg.version) throw Error('app.json and package.json have different versions')
+// The date people accept on the welcome screen is the one printed on the policies.
+const effective = new Date(read('public/site.js','utf8').match(/const version = '(\d{4}-\d\d-\d\d)'/)[1])
+  .toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})
 const content = pages(contact, pkg.version)
 const escape = text => text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const notices = new Map()
@@ -41,7 +45,7 @@ for (const [slug,[title,sections]] of Object.entries(content)) {
   <link rel="stylesheet" href="/site.css"><link rel="icon" href="/icons/icon-192.png"></head>
   <body class="guide"><main><article>
   <header><img src="/icons/icon-192.png" width="44" height="44" alt=""><a href="/">Back to DormDrobe</a></header>
-  <h1>${title}</h1>${['privacy','terms'].includes(slug)?'<small>Effective 20 December 2026</small>':''}
+  <h1>${title}</h1>${['privacy','terms'].includes(slug)?'<small>Effective '+effective+'</small>':''}
   ${sections.map(([h,p])=>`<h2${h==='Report a problem'?' id="contact"':''}>${h}</h2>${p.startsWith('<')?p:'<p>'+p+'</p>'}`).join('\n')}
   <nav>${nav}</nav></article></main></body></html>`)
 }

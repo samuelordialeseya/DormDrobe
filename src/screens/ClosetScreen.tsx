@@ -10,6 +10,8 @@ import {
   LayoutAnimation,
   Platform,
   UIManager,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
   Animated,
   useWindowDimensions,
 } from 'react-native';
@@ -294,6 +296,19 @@ export default function ClosetScreen() {
     return list;
   }, [zoneItems, closetTab, matchesFilters]);
 
+  // Drawing every card at once makes a big wardrobe slow to open, so start with
+  // about two screens' worth and add more as the end of the list comes near.
+  const firstCards = Math.ceil(useWindowDimensions().height / 40);
+  const [cardLimit, setCardLimit] = useState(firstCards);
+  useEffect(() => setCardLimit(firstCards), [
+    firstCards, closetTab, currentLocation, showAllPlaces, selectedCategory, uniformOnly, searchQuery,
+  ]);
+  const showMoreCards = ({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (cardLimit < displayed.length && contentOffset.y + layoutMeasurement.height * 3 > contentSize.height) {
+      setCardLimit(cardLimit + firstCards);
+    }
+  };
+
   const wornDisplayed = displayed.filter((it) => it.status === 'worn');
   const bagDirtyCount = zoneItems.bag.filter((it) => isDirtyStatus(it.status)).length;
 
@@ -560,6 +575,8 @@ export default function ClosetScreen() {
       <SafeAreaView style={styles.safe} edges={['top']}>
         <ScrollView
           stickyHeaderIndices={[1]}
+          onScroll={showMoreCards}
+          scrollEventThrottle={64}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingBottom: Math.max(insets.bottom + 90, 130) }}
@@ -845,7 +862,7 @@ export default function ClosetScreen() {
               </View>
             )}
             {displayed.length > 0 ? (
-              displayed.map((item, index) => (
+              displayed.slice(0, cardLimit).map((item, index) => (
                 <ClothingCard
                   key={item.id}
                   item={item}
