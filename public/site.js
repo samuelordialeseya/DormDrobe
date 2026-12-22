@@ -2,9 +2,10 @@
   const $ = id => document.getElementById(id)
   const version = '2026-12-20'
   const key = '@dormdrobe/terms'
-  function notify(message, action) {
+  function notify(message, action, kind = '') {
     const box = $('notice')
     box.hidden = false
+    box.dataset.kind = kind
     box.replaceChildren(message, document.createElement('br'))
     function button(label, click) {
       const el = document.createElement('button')
@@ -38,7 +39,10 @@
     if (e.key === key && !e.newValue) location.reload()
   })
   window.addEventListener('dormdrobe:storage', () =>
-    notify('Storage problem. Changes may be lost. Export a backup now and check available space.'))
+    notify('Storage problem. Changes may be lost. Export a backup now and check available space.', null, 'storage'))
+  window.addEventListener('dormdrobe:storage-ok', () => {
+    if ($('notice').dataset.kind === 'storage') $('notice').hidden = true
+  })
   window.addEventListener('dormdrobe:fallback', () =>
     notify('Limited storage. Previous data may be unavailable. Export before leaving and reopen with browser storage enabled.'))
   window.addEventListener('dormdrobe:load-error', () => {
@@ -54,19 +58,26 @@
     $('welcome').hidden = false
   })
   const sw = navigator.serviceWorker
-  const error = () => notify('Offline setup or update failed. Reconnect and reload to retry.')
+  const error = () => notify(sw?.controller
+    ? 'The update could not be downloaded. You can keep using this version and try again later.'
+    : 'Offline setup failed. Reconnect and reload to retry.')
+  let asked = false // the user pressed Check for Updates and is waiting for an answer
   function offer(worker) {
+    asked = false
     notify('New version ready. Finish editing before reloading.', () => {
       sw.addEventListener('controllerchange', () => location.reload(), {once:true})
       worker.postMessage('activate')
     })
   }
   window.addEventListener('dormdrobe:update', async () => {
+    if (!sw) return notify('This browser cannot install updates for offline use. Reload to get the latest version.')
+    asked = true
     try {
       const reg = await sw.getRegistration()
       await reg.update()
       if (reg.waiting) offer(reg.waiting)
-      else notify(reg.installing ? 'Downloading the update…' : 'DormDrobe is up to date.')
+      else if (reg.installing) notify('Downloading the update…')
+      else { asked = false; notify('DormDrobe is up to date.') }
     } catch { error() }
   })
   if (sw && !location.port.startsWith('8081')) {
@@ -76,7 +87,8 @@
         const worker = reg.installing
         worker?.addEventListener('statechange', () => {
           if (worker.state === 'installed' && sw.controller) offer(worker)
-          if (worker.state === 'redundant' && !reg.active) error()
+          // Stay quiet about background checks: the working version is unaffected.
+          if (worker.state === 'redundant' && (asked || !reg.active)) error()
         })
       }
       watch()

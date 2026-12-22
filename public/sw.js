@@ -18,9 +18,15 @@ self.addEventListener('activate', event => {
 })
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url)
-  if (event.request.method !== 'GET' || url.origin !== self.location.origin) return
-  const key = url.pathname === '/index.html' ? '/' : url.pathname
-  if (!files.includes(key)) return
-  event.respondWith(caches.open(cacheName).then(async cache =>
-    await cache.match(key) || fetch(event.request)))
+  if (!files.length || event.request.method !== 'GET' || url.origin !== self.location.origin) return
+  // /index.html and /support/ are the same pages as / and /support
+  const key = url.pathname.replace(/(\/index\.html|\/)$/, '') || '/'
+  if (files.includes(key)) {
+    event.respondWith(caches.open(cacheName).then(async cache =>
+      await cache.match(key) || fetch(event.request)))
+  } else if (event.request.mode === 'navigate') {
+    // Offline, open the app instead of the browser's error page.
+    event.respondWith(fetch(event.request).catch(async () =>
+      await (await caches.open(cacheName)).match('/') || Response.error()))
+  }
 })
