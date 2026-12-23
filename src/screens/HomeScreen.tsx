@@ -15,6 +15,7 @@ import { prefersReducedMotion } from '../utils/useReducedMotion';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useWardrobe } from '../context/WardrobeContext';
+import { useScrollToTopOnTab } from '../utils/tabs';
 import {
   ClosetSubTab,
   Location,
@@ -55,7 +56,6 @@ export default function HomeScreen() {
     currentLocation,
     setCurrentLocation,
     setClosetTab,
-    setIsPackingSession,
     setIsWearWizardSession,
     getLocationLabel,
   } = useWardrobe();
@@ -93,16 +93,16 @@ export default function HomeScreen() {
           .filter(Boolean)
           .join(' · ');
   const [scrolled, setScrolled] = useState(false);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  useScrollToTopOnTab(scrollRef);
 
   // ── Navigation shortcuts into the Closet zones & categories ─────
   const openZone = (zone: ClosetSubTab) => {
-    setIsPackingSession(false);
     setClosetTab(zone);
     navigation.navigate('Closet', { zone });
   };
 
   const openCategory = (category: Category) => {
-    setIsPackingSession(false);
     setClosetTab('all');
     navigation.navigate('Closet', { zone: 'all', category });
   };
@@ -113,8 +113,7 @@ export default function HomeScreen() {
   };
 
   const startPacking = () => {
-    setIsPackingSession(true);
-    navigation.navigate('Closet');
+    navigation.navigate('Pack');
   };
 
   // ── Category Supply & Battery Gauge Breakdown ───────────────────
@@ -341,6 +340,7 @@ export default function HomeScreen() {
         </ScreenHeader>
 
         <ScrollView
+          ref={scrollRef}
           onScroll={(e) => {
             const past = e.nativeEvent.contentOffset.y > 2;
             if (past !== scrolled) setScrolled(past);
@@ -356,7 +356,7 @@ export default function HomeScreen() {
           {items.length === 0 ? (
             <FadeSlideIn delay={40} fromY={8}>
               <PressableScale
-                onPress={() => navigation.navigate('Add', { editItem: undefined, returnTo: 'Home' })}
+                onPress={() => navigation.navigate('Add')}
                 scaleTo={0.97}
               >
                 <View style={[styles.packPrompt, { borderColor: Colors.borderGlassBright }]}>
@@ -738,7 +738,7 @@ export default function HomeScreen() {
               </PressableScale>
 
               <PressableScale
-                onPress={() => navigation.navigate('Add', { editItem: undefined, returnTo: 'Home' })}
+                onPress={() => navigation.navigate('Add')}
                 scaleTo={0.96}
                 style={styles.actionCol}
               >

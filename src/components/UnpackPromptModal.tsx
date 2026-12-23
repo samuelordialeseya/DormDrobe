@@ -3,16 +3,14 @@ import {
   View,
   Text,
   StyleSheet,
-  Modal,
-  TouchableWithoutFeedback,
+  ScrollView,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DIRTY_STATUSES, UnpackStatusAction } from '../types/wardrobe';
 import { Colors, Radii, Spacing } from '../theme/theme';
 import { useWardrobe } from '../context/WardrobeContext';
 import PressableScale from './PressableScale';
-import { SHEET_MAX_WIDTH } from './AppShell';
-import { BackLevel, useBackLayer } from '../utils/backLayers';
+import Sheet, { SheetHeader } from './Sheet';
 
 interface PromptProps {
   visible: boolean;
@@ -26,8 +24,6 @@ interface PromptProps {
 export function UnpackPromptModal({ visible, onClose }: PromptProps) {
   const insets = useSafeAreaInsets();
   const { items, currentLocation, unpackTransitBag, getLocationLabel } = useWardrobe();
-
-  useBackLayer(visible, BackLevel.sheet, onClose);
 
   const bagItems = items.filter((it) => it.location === 'in_transit_bag');
   const dirtyCount = bagItems.filter((it) => DIRTY_STATUSES.includes(it.status)).length;
@@ -61,22 +57,18 @@ export function UnpackPromptModal({ visible, onClose }: PromptProps) {
   ];
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} aria-label={`Unpack to ${place}`}>
-      <View style={styles.overlay}>
-        <TouchableWithoutFeedback onPress={onClose} focusable={false}>
-          <View style={styles.backdrop} />
-        </TouchableWithoutFeedback>
-
-        <View style={[styles.sheet, { paddingBottom: insets.bottom + Spacing.lg }]}>
-          <View style={styles.handle} />
-
-          <Text style={styles.title}>
-            Unpack {bagItems.length} item{bagItems.length === 1 ? '' : 's'} to {place}
-          </Text>
-          <Text style={styles.subtitle}>
-            {cleanCount} clean · {dirtyCount} worn / dirty. What should happen to the dirty ones?
-          </Text>
-
+    <Sheet
+      visible={visible}
+      onClose={onClose}
+      label={`Unpack to ${place}`}
+      header={
+        <SheetHeader
+          title={`Unpack ${bagItems.length} item${bagItems.length === 1 ? '' : 's'} to ${place}`}
+          subtitle={`${cleanCount} clean · ${dirtyCount} worn / dirty. What should happen to the dirty ones?`}
+        />
+      }
+    >
+        <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.lg }]}>
           <View style={styles.optionList}>
             {options.map((opt) => (
               <PressableScale
@@ -98,9 +90,8 @@ export function UnpackPromptModal({ visible, onClose }: PromptProps) {
           <PressableScale onPress={onClose} scaleTo={0.96} style={styles.cancelWrap}>
             <Text style={styles.cancelText}>Cancel</Text>
           </PressableScale>
-        </View>
-      </View>
-    </Modal>
+        </ScrollView>
+    </Sheet>
   );
 }
 
@@ -133,44 +124,8 @@ export function useUnpackFlow() {
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(20, 20, 19, 0.45)',
-  },
-  sheet: {
-    width: '100%',
-    maxWidth: SHEET_MAX_WIDTH,
-    alignSelf: 'center',
-    backgroundColor: Colors.bgBase,
-    borderTopLeftRadius: Radii.xxl,
-    borderTopRightRadius: Radii.xxl,
+  content: {
     paddingHorizontal: Spacing.xl,
-    paddingTop: Spacing.sm,
-  },
-  handle: {
-    alignSelf: 'center',
-    width: 38,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: 'rgba(20, 20, 19, 0.15)',
-    marginBottom: Spacing.lg,
-  },
-  title: {
-    color: Colors.textPrimary,
-    fontSize: 19,
-    fontWeight: '700',
-    letterSpacing: -0.3,
-  },
-  subtitle: {
-    color: Colors.textTertiary,
-    fontSize: 13,
-    lineHeight: 18,
-    marginTop: 4,
-    marginBottom: Spacing.lg,
   },
   optionList: {
     gap: Spacing.sm,

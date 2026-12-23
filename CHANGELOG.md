@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **Back works like in an app**: it closes the open garment, dialog or task first, steps back through Guided Fit, then goes to Home, then leaves. Before, one press left DormDrobe from anywhere (`src/utils/backLayers.ts`).
+- **One kind of sheet** (`src/components/Sheet.tsx`): a garment, Add Item, Pack Bag, Unpack, Wear Again and Save to Lookbook all open the same way and close by pulling down anywhere on their top area, not only the small handle.
+- **Tabs behave like app tabs**: tapping the tab you're on scrolls it to the top, and a reload or a visit to a help page brings you back to the same tab. A fresh launch still opens on Home.
+- **Room for the keyboard**: the tab bar steps aside while the on-screen keyboard is open, and the keyboard's Next key moves to the next field in Add Item and in the place names.
 - **Unfinished work asks before it is thrown away**: closing Add Item, Edit Piece, Pack Bag or Guided Fit checks first, but only if you entered or picked something.
 - **Checks anyone can run**: `npm test` builds the app and tests saving, backups, tabs, offline use, updates and every screen's accessibility at three sizes. The same checks are set up to run on GitHub.
 - **Several tabs at once are safe**: tabs pick up each other's changes, and an outdated tab can no longer overwrite newer data.
@@ -28,9 +31,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Laundry batch actions on the Worn & Laundry zone: **Worn → Laundry** and **Wash all → Clean**.
 
 ### Changed
+- **Add Item and Pack Bag cover the tab bar** as full-height sheets (`RootNavigator`, `PackBagScreen`), so you can't switch tabs with a half-filled form behind you.
+- **Messages appear at the bottom**, just above the tab bar, instead of covering Search, Pack and Add. Pull one down to dismiss it. An open sheet or dialog covers them.
+- **Guided Fit is quicker**: only its opening step fades in slowly; the others slide in within a quarter of a second, and its buttons stay in place.
 - **No more drawn iPhone**: tablets and phones turned sideways now use the whole screen, and computers show the app as a plain centered column (`AppShell` replaces `DeviceFrame`).
 
 ### Fixed
+- **Phones turned sideways**: Fit Gen on the Outfits tab was stuck under the tab bar, and long sheets now scroll to their last button.
 - **Add Item starts on the place you're at.** After switching between dorm and home it could still have the earlier place selected.
 - **Saving**: a save that fails is no longer reported as done, a dropped storage connection recovers without a reload, and the storage warning clears once saving works again.
 - **Damaged records** are kept aside and included in the backup file instead of being silently emptied. If the wardrobe can't be read, samples are never shown or saved in its place.
@@ -57,7 +64,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Garment and unpack sheets keep a readable width in the full PC view.
 - **Place-first Home header**: the title is now where you are ("Batangas Dorm" / "Calamba Home", in that place's color) with a one-line status under it ("28 clean · 6 to wash · 4 in bag") and the date moved to the side, replacing the generic "Good morning". The Home cards no longer repeat the place name, and the header now lines up with the cards (it sat 8px in).
 - **Bigger Dorm / Home switch**: 44pt tall with larger labels, the active label takes the place's color, it's announced to screen readers as a "Current location" radio group, and it skips its spring animation when the device's "reduce motion" setting is on.
-- **Smooth Apple Page-Sheet Transition for Pack Bag**: Replaced the abrupt screen cut of the Pack Bag checklist session with a hardware-accelerated spring-based modal sheet transition (`Easing.bezier(0.23, 1, 0.32, 1)`). The underlying closet view gently recedes with subtle depth scaling (0.955) and dark scrim backdrop while preserving scroll position and filters. Supports interactive swipe-down gesture to dismiss, tactile micro-press haptics, and snappy drawer sweep exit (`Easing.bezier(0.32, 0.72, 0, 1)`).
 - Bottom navigation is now 4 tabs (Home, Closet, Outfits, Settings); the separate Pack & Wash tab is gone.
 - Enhanced liquid glassmorphism texture on bottom navigation bar with dual specular sheen, beveled top rim reflection, multi-stop diffusion, and blur backdrop.
 - Home is simplified to a bag banner, three tappable Clean / Laundry / Bag counters and three quick actions.

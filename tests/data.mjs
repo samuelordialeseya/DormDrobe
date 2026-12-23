@@ -281,11 +281,11 @@ await run('data', {
     await app.tab('Closet')
     await add(); await page.getByRole('button', {name: 'Close', exact: true}).last().click()
     await go('Calamba Home'); await add(); await save('At home')
-    // A half-typed item follows along too, but a place the user picked stays.
-    await add(); await page.getByPlaceholder(/Airism/).fill('Draft'); await go('Batangas Dorm'); await add(); await save('Draft')
-    await add(); await page.getByRole('button', {name: 'Transit Bag'}).filter({visible: true}).last().click(); await go('Calamba Home'); await add(); await save('Picked')
+    await go('Batangas Dorm'); await add(); await save('Back at the dorm')
+    // A place the user picks wins.
+    await add(); await page.getByRole('button', {name: 'Transit Bag'}).filter({visible: true}).last().click(); await save('Picked')
     const places = Object.fromEntries((await db.items(page)).map(i => [i.name, i.location]))
-    assert.deepEqual(places, {Shirt: 'batangas_dorm', 'At home': 'calamba_home', Draft: 'batangas_dorm', Picked: 'in_transit_bag'})
+    assert.deepEqual(places, {Shirt: 'batangas_dorm', 'At home': 'calamba_home', 'Back at the dorm': 'batangas_dorm', Picked: 'in_transit_bag'})
   },
 
   async 'deleting all data removes every DormDrobe record and nothing else'({open}) {

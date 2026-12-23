@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import {
   Text,
   StyleSheet,
@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Radii, Spacing } from '../theme/theme';
 import { Check, AlertTriangle, Info } from './AppIcons';
 import haptics from '../utils/haptics';
+import useKeyboard from '../utils/keyboard';
 
 export interface ToastConfig {
   id: string;
@@ -29,21 +30,48 @@ interface Props {
   onDismiss: () => void;
 }
 
+// Extra height for messages while a screen has buttons of its own above the tab bar
+let lift = 0;
+const liftListeners = new Set<() => void>();
+function setLift(px: number) {
+  lift = px;
+  liftListeners.forEach((listener) => listener());
+}
+
+/** Raises messages by this many pixels while the calling screen needs it (0 for none). */
+export function useToastLift(px: number) {
+  useEffect(() => {
+    if (!px) return;
+    setLift(px);
+    return () => setLift(0);
+  }, [px]);
+}
+
 export default function SonnerToast({ toast, onDismiss }: Props) {
   const insets = useSafeAreaInsets();
 
-  // Directional top-down physics: dynamic capsule drops gracefully from above
-  const translateY = useRef(new Animated.Value(-32)).current;
+  const keyboard = useKeyboard();
+  const raised = useSyncExternalStore(
+    (listener) => {
+      liftListeners.add(listener);
+      return () => liftListeners.delete(listener);
+    },
+    () => lift,
+    () => 0,
+  );
+
+  // Rises from below, and leaves the same way
+  const translateY = useRef(new Animated.Value(32)).current;
   const opacity = useRef(new Animated.Value(0)).current;
   const scale = useRef(new Animated.Value(0.92)).current;
   const timerRef = useRef<any>(null);
   // A second tap while the toast fades out must not run Undo twice
   const actedOn = useRef<string | null>(null);
 
-  // Responsive top positioning:
-  // - On mobile devices (iOS/Android): respect hardware safe area insets (sits right below notch/Dynamic Island)
-  // - Without a safe-area inset: safe 16px top margin
-  const topOffset = insets.top > 0 ? insets.top + 8 : 16;
+  // Just above the tab bar, or above the keyboard while typing
+  const bottomOffset = keyboard.open
+    ? keyboard.covered + 12
+    : Math.max(insets.bottom, 12) + 86 + raised;
 
   useEffect(() => {
     if (toast) {
@@ -52,7 +80,7 @@ export default function SonnerToast({ toast, onDismiss }: Props) {
       else if (toast.type === 'info') haptics.light();
       else haptics.success();
 
-      // Spring entrance: descend fluidly from the top
+      // Spring entrance
       Animated.parallel([
         Animated.spring(translateY, {
           toValue: 0,
@@ -80,7 +108,7 @@ export default function SonnerToast({ toast, onDismiss }: Props) {
         dismissWithAnimation();
       }, duration);
     } else {
-      translateY.setValue(-32);
+      translateY.setValue(32);
       opacity.setValue(0);
       scale.setValue(0.92);
     }
@@ -90,7 +118,7 @@ export default function SonnerToast({ toast, onDismiss }: Props) {
     };
   }, [toast]);
 
-  const dismissWithAnimation = () => {
+  const dismissWithAnimation = (draggedBy = 0) => {
     Animated.parallel([
       Animated.timing(opacity, {
         toValue: 0,
@@ -98,7 +126,7 @@ export default function SonnerToast({ toast, onDismiss }: Props) {
         useNativeDriver: true,
       }),
       Animated.timing(translateY, {
-        toValue: -24,
+        toValue: draggedBy + 24,
         duration: 150,
         useNativeDriver: true,
       }),
@@ -115,14 +143,17 @@ export default function SonnerToast({ toast, onDismiss }: Props) {
     });
   };
 
-  // Swipe up to dismiss gesture support
+  // Swipe down to dismiss
   const panResponder = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => false,
-      onMoveShouldSetPanResponder: (_, gestureState) => gestureState.dy < -6,
-      onPanResponderRelease: (_, gestureState) => {
-        if (gestureState.dy < -6) {
-          dismissWithAnimation();
+      onMoveShouldSetPanResponder: (_, g) => g.dy > 6,
+      onPanResponderMove: (_, g) => translateY.setValue(Math.max(0, g.dy)),
+      onPanResponderRelease: (_, g) => {
+        if (g.dy > 20 || g.vy > 0.5) {
+          dismissWithAnimation(g.dy);
+        } else {
+          Animated.timing(translateY, { toValue: 0, duration: 150, useNativeDriver: true }).start();
         }
       },
     })
@@ -143,7 +174,7 @@ export default function SonnerToast({ toast, onDismiss }: Props) {
   return (
     <View
       pointerEvents="box-none"
-      style={[styles.container, { top: topOffset }]}
+      style={[styles.container, { bottom: bottomOffset }]}
       role="status"
       accessibilityLiveRegion="polite"
     >
@@ -160,7 +191,7 @@ export default function SonnerToast({ toast, onDismiss }: Props) {
         <View style={styles.specular} />
         <Tap
           activeOpacity={0.88}
-          onPress={dismissWithAnimation}
+          onPress={() => dismissWithAnimation()}
           style={styles.pillContent}
         >
           <View
@@ -203,7 +234,7 @@ const styles = StyleSheet.create({
     left: Spacing.md,
     right: Spacing.md,
     alignItems: 'center',
-    zIndex: 10001,
+    zIndex: 200, // over the tab bar, under sheets and dialogs so it never covers their buttons
   },
   toastPill: {
     flexDirection: 'row',
@@ -226,6 +257,7 @@ const styles = StyleSheet.create({
     position: 'relative',
     ...Platform.select({
       web: {
+        touchAction: 'none',
         backdropFilter: 'blur(20px) saturate(180%)',
         WebkitBackdropFilter: 'blur(20px) saturate(180%)',
       } as any,

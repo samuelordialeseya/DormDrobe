@@ -4,21 +4,23 @@ import {
   Text,
   StyleSheet,
   ScrollView,
-  Modal,
   Animated,
   TextInput,
   Image,
 } from 'react-native';
 import Tap from '../components/Tap';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useIsFocused, useNavigation, useRoute } from '@react-navigation/native';
+import { useNavigation, useNavigationState, useRoute } from '@react-navigation/native';
 import { useWardrobe } from '../context/WardrobeContext';
 import { BackLevel, useBackLayer } from '../utils/backLayers';
+import { useScrollToTopOnTab } from '../utils/tabs';
+import { useToastLift } from '../components/SonnerToast';
 import OutfitSwiperRow from '../components/OutfitSwiperRow';
 import OutfitTierSeparator from '../components/OutfitTierSeparator';
 import WearWizardFlow from '../components/WearWizardFlow';
 import { useRewearPrompt } from '../components/RewearPromptModal';
 import PressableScale from '../components/PressableScale';
+import Sheet, { SheetCloseButton, SheetHeader } from '../components/Sheet';
 import FadeSlideIn from '../components/FadeSlideIn';
 import LiquidGlassLocationSwitch from '../components/LiquidGlassLocationSwitch';
 import ScreenHeader from '../components/ScreenHeader';
@@ -100,13 +102,13 @@ export default function FitGeneratorScreen() {
 
   // Save outfit modal state for classic Fit Gen
   const [saveModalVisible, setSaveModalVisible] = useState(false);
-  const isFocused = useIsFocused();
-  useBackLayer(
-    isFocused && activeTab === 'dress_me' && dressMeMode === 'fit_gen',
-    BackLevel.task,
-    () => setDressMeMode('choose'),
-  );
-  useBackLayer(saveModalVisible, BackLevel.dialog, () => setSaveModalVisible(false));
+  // The tab itself, not whether a sheet covers it: its Back step must outlive the sheet
+  const onThisTab = useNavigationState((state) => state.routes[state.index].name === 'FitGen');
+  const inFitGen = activeTab === 'dress_me' && dressMeMode === 'fit_gen';
+  useBackLayer(onThisTab && inFitGen, BackLevel.task, () => setDressMeMode('choose'));
+  useToastLift(onThisTab && inFitGen ? 60 : 0); // clears the Roll / Save / Wear dock
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  useScrollToTopOnTab(scrollRef);
   const [outfitNameInput, setOutfitNameInput] = useState('');
   const [selectedTags, setSelectedTags] = useState<string[]>(['Campus']);
 
@@ -351,16 +353,17 @@ export default function FitGeneratorScreen() {
       showToast({ message: 'Select clothes first before saving', type: 'warning' });
       return;
     }
+    if (!currentSelection.top || !currentSelection.bottom) {
+      showToast({ message: 'Outfit needs at least a top and bottom', type: 'warning' });
+      return;
+    }
     setOutfitNameInput(`Outfit #${savedOutfits.length + 1}`);
     setSelectedTags(['Campus']);
     setSaveModalVisible(true);
   };
 
   const handleConfirmSaveLookbook = () => {
-    if (!currentSelection.top || !currentSelection.bottom) {
-      showToast({ message: 'Outfit needs at least a top and bottom', type: 'warning' });
-      return;
-    }
+    if (!currentSelection.top || !currentSelection.bottom) return; // checked before opening
 
     const newOutfit: SavedOutfit = {
       id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
@@ -465,7 +468,7 @@ export default function FitGeneratorScreen() {
         onExit={handleExitGuidedFit}
         onCompleteLog={() => setDressMeMode('choose')}
         onAddClothes={() =>
-          navigation.navigate('Add', { editItem: undefined, returnTo: 'FitGen' })
+          navigation.navigate('Add')
         }
       />
     );
@@ -554,7 +557,12 @@ export default function FitGeneratorScreen() {
           <View style={{ flex: 1 }}>
             {/* MODE 1: CHOOSE (ONLY TWO BUTTONS) */}
             {dressMeMode === 'choose' && (
-              <View style={styles.twoButtonsCenterContainer}>
+              <ScrollView
+                contentContainerStyle={[
+                  styles.twoButtonsCenterContainer,
+                  { paddingBottom: insets.bottom + 100 },
+                ]}
+              >
                 <FadeSlideIn delay={40} fromY={12} style={styles.twoButtonsFadeWrap}>
                   <View style={styles.twoButtonsWrapper}>
                     {/* BUTTON 1: Guided Fit (Setup Wizard Style) */}
@@ -598,7 +606,7 @@ export default function FitGeneratorScreen() {
                     </PressableScale>
                   </View>
                 </FadeSlideIn>
-              </View>
+              </ScrollView>
             )}
 
             {/* MODE 2: CLASSIC FIT GEN UI */}
@@ -721,6 +729,7 @@ export default function FitGeneratorScreen() {
 
                     {/* Multi-Row Swiper Canvas */}
                     <ScrollView
+                      ref={scrollRef}
                       style={styles.canvasScroll}
                       contentContainerStyle={[
                         styles.canvasContent,
@@ -908,6 +917,7 @@ export default function FitGeneratorScreen() {
         {/* ─── TAB 2: LOOKBOOK ────────────────────────────────────────── */}
         {activeTab === 'lookbook' && (
           <ScrollView
+            ref={scrollRef}
             contentContainerStyle={[
               styles.lookbookScroll,
               { paddingBottom: insets.bottom + 90 },
@@ -1048,6 +1058,7 @@ export default function FitGeneratorScreen() {
         {/* ─── TAB 3: WEAR LOG ────────────────────────────────────────── */}
         {activeTab === 'wear_log' && (
           <ScrollView
+            ref={scrollRef}
             contentContainerStyle={[
               styles.wearLogScroll,
               { paddingBottom: insets.bottom + 90 },
@@ -1129,22 +1140,20 @@ export default function FitGeneratorScreen() {
         )}
 
         {/* Save to Lookbook Modal for Classic Fit Gen */}
-        <Modal
+        <Sheet
           visible={saveModalVisible}
-          animationType="fade"
-          transparent
-          onRequestClose={() => setSaveModalVisible(false)}
-          aria-label="Save to Lookbook"
+          onClose={() => setSaveModalVisible(false)}
+          label="Save to Lookbook"
+          header={
+            <SheetHeader title="Save to Lookbook">
+              <SheetCloseButton onPress={() => setSaveModalVisible(false)} />
+            </SheetHeader>
+          }
         >
-          <View style={styles.modalBackdrop}>
-            <View style={styles.modalCard}>
-              <View style={styles.modalHeader}>
-                <Text style={styles.modalTitle}>Save to Lookbook</Text>
-                <PressableScale onPress={() => setSaveModalVisible(false)} accessibilityLabel="Close">
-                  <X size={18} color={Colors.textPrimary} />
-                </PressableScale>
-              </View>
-
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ paddingHorizontal: Spacing.xl, paddingBottom: insets.bottom + Spacing.xl }}
+            >
               <Text style={styles.filterSectionLabel}>OUTFIT NAME</Text>
               <TextInput
                 style={styles.modalInput}
@@ -1181,9 +1190,8 @@ export default function FitGeneratorScreen() {
               >
                 <Text style={styles.modalDoneText}>Save Outfit</Text>
               </PressableScale>
-            </View>
-          </View>
-        </Modal>
+            </ScrollView>
+        </Sheet>
       </SafeAreaView>
       {rewearModal}
     </View>
@@ -1231,7 +1239,7 @@ const styles = StyleSheet.create({
 
   // ── Mode Chooser (Only Two Buttons) ──
   twoButtonsCenterContainer: {
-    flex: 1,
+    flexGrow: 1,
     justifyContent: 'flex-start',
     alignItems: 'stretch',
     paddingHorizontal: 24,
@@ -1724,36 +1732,6 @@ const styles = StyleSheet.create({
   },
 
   // ── Modal Styles ──
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(20, 20, 19, 0.45)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: Spacing.lg,
-  },
-  modalCard: {
-    width: '100%',
-    maxWidth: 360,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    padding: 20,
-    shadowColor: '#141413',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.16,
-    shadowRadius: 20,
-    elevation: 8,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 16,
-  },
-  modalTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
   filterSectionLabel: {
     fontSize: 10,
     fontWeight: '700',
@@ -1762,7 +1740,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   modalInput: {
-    backgroundColor: Colors.bgSubtle,
+    backgroundColor: Colors.bgLayer,
     borderRadius: Radii.md,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -1781,7 +1759,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: Radii.pill,
-    backgroundColor: Colors.bgSubtle,
+    backgroundColor: Colors.bgLayer,
     borderWidth: 1,
     borderColor: Colors.borderGlass,
   },

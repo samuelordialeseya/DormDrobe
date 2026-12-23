@@ -157,7 +157,8 @@ await run('back', {
   async 'a reload leaves no dead steps behind'(tools) {
     const app = await start(tools)
     await garment(app)
-    await app.reload(); await app.on('Home')
+    await app.reload(); await app.on('Closet')
+    await app.back(); await app.on('Home')
     await app.left()
   },
 

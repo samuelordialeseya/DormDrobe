@@ -32,7 +32,6 @@ import {
 import IntimatesMockupBadge from './IntimatesMockupBadge';
 import PressableScale from './PressableScale';
 import { useRewearPrompt } from './RewearPromptModal';
-import { useIsFocused } from '@react-navigation/native';
 import DiscardDialog from './DiscardDialog';
 import { BackLevel, useBackLayer } from '../utils/backLayers';
 import { Colors, Radii, Spacing, Typography } from '../theme/theme';
@@ -159,21 +158,46 @@ export default function WearWizardFlow({
     return WIZARD_SLOTS.map((m) => m.slot).filter((s) => selectedSlots.includes(s));
   }, [selectedSlots]);
 
-  // ── Two-Beat iOS Reveal Animation Engine ──────────────────────────────
-  // Beat 1: Slow fade-in of centered question text
-  // Beat 2: Smooth upward glide of text as content & bottom continue button fade in
+  // ── Step motion ───────────────────────────────────────────────────────
+  // Opening the wizard: the question fades in centered, then glides up as the options appear.
+  // Every later step slides in from the side it comes from, fast enough not to wait for.
   const stepKey = `${phase}-${activeSlotIdx}-${returnToRecap}`;
   const textOpacity = useRef(new Animated.Value(0)).current;
   const textTranslateY = useRef(new Animated.Value(72)).current;
   const contentOpacity = useRef(new Animated.Value(0)).current;
   const contentTranslateY = useRef(new Animated.Value(20)).current;
   const navOpacity = useRef(new Animated.Value(0)).current;
+  const stepX = useRef(new Animated.Value(0)).current;
+  const lastDepth = useRef<number | null>(null);
 
   useEffect(() => {
+    const cameFrom = lastDepth.current;
+    lastDepth.current = stepsDeep;
+
     if (prefersReducedMotion()) {
       [textOpacity, contentOpacity, navOpacity].forEach((v) => v.setValue(1));
-      [textTranslateY, contentTranslateY].forEach((v) => v.setValue(0));
+      [textTranslateY, contentTranslateY, stepX].forEach((v) => v.setValue(0));
       return;
+    }
+
+    if (cameFrom !== null) {
+      navOpacity.setValue(1);
+      [textTranslateY, contentTranslateY].forEach((v) => v.setValue(0));
+      [textOpacity, contentOpacity].forEach((v) => v.setValue(0));
+      stepX.setValue(stepsDeep < cameFrom ? -28 : 28);
+      const slide = Animated.parallel([
+        ...[textOpacity, contentOpacity].map((v) =>
+          Animated.timing(v, { toValue: 1, duration: 200, useNativeDriver: true }),
+        ),
+        Animated.timing(stepX, {
+          toValue: 0,
+          duration: 240,
+          easing: Easing.bezier(0.23, 1, 0.32, 1),
+          useNativeDriver: true,
+        }),
+      ]);
+      slide.start();
+      return () => slide.stop();
     }
 
     // Reset values for initial pure white slate
@@ -511,7 +535,7 @@ export default function WearWizardFlow({
       : returnToRecap
       ? orderedSelectedSlots.length + 3
       : activeSlotIdx + 2;
-  useBackLayer(useIsFocused() ? stepsDeep : 0, BackLevel.task, handleBack);
+  useBackLayer(stepsDeep, BackLevel.task, handleBack);
 
   // Recap Helpers
   const recapEntries = useMemo(() => {
@@ -689,7 +713,7 @@ export default function WearWizardFlow({
           styles.animatedTitleHeader,
           {
             opacity: textOpacity,
-            transform: [{ translateY: textTranslateY }],
+            transform: [{ translateY: textTranslateY }, { translateX: stepX }],
           },
         ]}
       >
@@ -703,7 +727,7 @@ export default function WearWizardFlow({
           styles.animatedContentBody,
           {
             opacity: contentOpacity,
-            transform: [{ translateY: contentTranslateY }],
+            transform: [{ translateY: contentTranslateY }, { translateX: stepX }],
           },
         ]}
       >
@@ -1122,7 +1146,7 @@ export default function WearWizardFlow({
           styles.appleBottomBar,
           {
             paddingBottom: bottomSafePad,
-            opacity: contentOpacity,
+            opacity: navOpacity,
           },
         ]}
       >

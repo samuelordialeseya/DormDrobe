@@ -10,6 +10,7 @@ import {
 import Tap from './Tap';
 import { prefersReducedMotion } from '../utils/useReducedMotion';
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import { TabActions } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -18,6 +19,8 @@ import haptics from '../utils/haptics';
 import { Colors, Radii } from '../theme/theme';
 import { useWardrobe } from '../context/WardrobeContext';
 import { BackLevel, useBackLayer } from '../utils/backLayers';
+import useKeyboard from '../utils/keyboard';
+import { registerTabs, rememberTab } from '../utils/tabs';
 
 type TabDef = {
   name: string;
@@ -111,8 +114,18 @@ export default function LiquidGlassTabBar({
   const { width: windowWidth } = useWindowDimensions();
   const { isWearWizardSession } = useWardrobe();
 
+  const keyboard = useKeyboard();
+
+  const current = state.routes[state.index].name;
+  useEffect(() => rememberTab(current), [current]);
+  // `navigate` would also close a sheet above the tabs; `jumpTo` only switches
+  useEffect(
+    () => registerTabs((name) => navigation.dispatch(TabActions.jumpTo(name))),
+    [navigation],
+  );
+
   // Back goes from any other tab to Home first, then out of the app
-  useBackLayer(state.routes[state.index]?.name !== 'Home', BackLevel.tab, () =>
+  useBackLayer(current !== 'Home', BackLevel.tab, () =>
     navigation.navigate('Home'),
   );
 
@@ -188,7 +201,7 @@ export default function LiquidGlassTabBar({
     outputRange: [1, 0.94],
   });
 
-  if (isWearWizardSession) {
+  if (isWearWizardSession || keyboard.open) {
     return null;
   }
 

@@ -2,7 +2,6 @@ import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react'
 import {
   View,
   Text,
-  FlatList,
   TextInput,
   StyleSheet,
   ActivityIndicator,
@@ -18,8 +17,9 @@ import {
 import Tap from '../components/Tap';
 import { prefersReducedMotion } from '../utils/useReducedMotion';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useNavigation, useFocusEffect, useIsFocused, useRoute } from '@react-navigation/native';
+import { useNavigation, useFocusEffect, useRoute } from '@react-navigation/native';
 import { useWardrobe } from '../context/WardrobeContext';
+import { useScrollToTopOnTab } from '../utils/tabs';
 import ClothingCard from '../components/ClothingCard';
 import FadeSlideIn from '../components/FadeSlideIn';
 import PressableScale from '../components/PressableScale';
@@ -27,18 +27,14 @@ import LiquidGlassLocationSwitch from '../components/LiquidGlassLocationSwitch';
 import ScreenHeader from '../components/ScreenHeader';
 import GarmentDetailSheet from '../components/GarmentDetailSheet';
 import { useUnpackFlow } from '../components/UnpackPromptModal';
-import DiscardDialog from '../components/DiscardDialog';
-import { BackLevel, useBackLayer } from '../utils/backLayers';
 import {
   Category,
   ClosetSubTab,
   ClothingItem,
   CATEGORY_LABELS,
   isDirtyStatus,
-  isReadyStatus,
-  isSockItem,
 } from '../types/wardrobe';
-import { Colors, Radii, Spacing, Typography } from '../theme/theme';
+import { Colors, Radii, Spacing } from '../theme/theme';
 import {
   Plus,
   Search,
@@ -100,14 +96,6 @@ function IconButton({
   );
 }
 
-type PackFilter = 'clean' | 'dirty' | 'all';
-
-const PACK_FILTERS: { key: PackFilter; label: string }[] = [
-  { key: 'clean', label: 'Clean Clothes' },
-  { key: 'dirty', label: 'Worn / Laundry' },
-  { key: 'all', label: 'All' },
-];
-
 export default function ClosetScreen() {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
@@ -118,18 +106,17 @@ export default function ClosetScreen() {
     setCurrentLocation,
     closetTab,
     setClosetTab,
-    isPackingSession,
-    setIsPackingSession,
     searchQuery,
     setSearchQuery,
     loading,
     getLocationLabel,
-    batchMoveItems,
     batchSetStatusByIds,
     showToast,
   } = useWardrobe();
   const { requestUnpack, unpackModal } = useUnpackFlow();
 
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  useScrollToTopOnTab(scrollRef);
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
   const [uniformOnly, setUniformOnly] = useState(false);
   const [showAllPlaces, setShowAllPlaces] = useState(false);
@@ -141,10 +128,6 @@ export default function ClosetScreen() {
     () => items.find((it) => it.id === selectedItemId) ?? null,
     [items, selectedItemId]
   );
-
-  // Pack Bag checklist session
-  const [packFilter, setPackFilter] = useState<PackFilter>('clean');
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   const place = getLocationLabel(currentLocation);
 
@@ -168,11 +151,6 @@ export default function ClosetScreen() {
       setShowAllPlaces(false);
     }, []),
   );
-
-  // A checklist from another location is meaningless — start fresh when the location changes
-  useEffect(() => {
-    setSelectedIds(new Set());
-  }, [currentLocation]);
 
   // ── Smooth Sliding Tab Indicator Physics (Zero Latency) ─────────
   const { width: windowWidth } = useWindowDimensions();
@@ -314,107 +292,6 @@ export default function ClosetScreen() {
   const wornDisplayed = displayed.filter((it) => it.status === 'worn');
   const bagDirtyCount = zoneItems.bag.filter((it) => isDirtyStatus(it.status)).length;
 
-  // ── Pack Bag session ─────────────────────────────────────────────
-  const packSource = useMemo(
-    () => items.filter((it) => it.location === currentLocation),
-    [items, currentLocation],
-  );
-  const packable = useMemo(
-    () =>
-      packSource.filter((it) =>
-        packFilter === 'clean'
-          ? !isDirtyStatus(it.status)
-          : packFilter === 'dirty'
-          ? isDirtyStatus(it.status)
-          : true,
-      ),
-    [packSource, packFilter],
-  );
-  const selectedCount = packSource.filter((it) => selectedIds.has(it.id)).length;
-
-  const startPackingSession = (filter: PackFilter = 'clean') => {
-    setPackFilter(filter);
-    setSelectedIds(new Set());
-    setIsPackingSession(true);
-  };
-
-  const endPackingSession = () => {
-    setIsPackingSession(false);
-    setSelectedIds(new Set());
-    setPackFilter('clean');
-  };
-
-  const [confirmStopPacking, setConfirmStopPacking] = useState(false);
-  /** Returns false when packing stays open to ask about ticked clothes. */
-  const handleCancelPacking = () => {
-    if (selectedCount > 0) {
-      setConfirmStopPacking(true);
-      return false;
-    }
-    endPackingSession();
-    return true;
-  };
-  useBackLayer(useIsFocused() && isPackingSession, BackLevel.task, handleCancelPacking);
-
-  const toggleSelect = (id: string) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-
-  const handleSelectAll = () => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      packable.forEach((it) => next.add(it.id));
-      return next;
-    });
-  };
-
-  // 3-Day Weekend formula: 3 tops + 2 bottoms + 3 underwear + 1 footwear (clean ones here)
-  const handleWeekendPreset = () => {
-    const cleanHere = packSource.filter((it) => isReadyStatus(it.status));
-    const pick = (cat: Category, n: number) =>
-      cleanHere
-        // Socks share the underwear category but aren't a day's underwear
-        .filter((it) => it.category === cat && (cat !== 'underwear' || !isSockItem(it)))
-        .slice(0, n);
-    const picked = [
-      ...pick('tops', 3),
-      ...pick('bottoms', 2),
-      ...pick('underwear', 3),
-      ...pick('footwear', 1),
-    ];
-    setSelectedIds(new Set(picked.map((it) => it.id)));
-    showToast({
-      message: `Selected 3-Day Weekend Formula (${picked.length} items)`,
-      type: 'info',
-    });
-  };
-
-  const handleConfirmPack = () => {
-    // Only pieces actually at this location can be packed
-    const ids = packSource.filter((it) => selectedIds.has(it.id)).map((it) => it.id);
-    if (ids.length === 0) {
-      showToast({ message: 'Tap clothes to add them to your bag', type: 'warning' });
-      return;
-    }
-    const sourceLoc = currentLocation;
-    batchMoveItems(ids, 'in_transit_bag');
-    showToast({
-      message: `Packed ${ids.length} item${ids.length > 1 ? 's' : ''} in your Transit Bag`,
-      type: 'success',
-      action: {
-        label: 'Undo',
-        onPress: () => batchMoveItems(ids, sourceLoc),
-      },
-    });
-    endPackingSession();
-    setClosetTab('bag');
-  };
-
   // ── Laundry batch actions (apply to what's currently listed) ─────
   const handleWornToLaundry = () => {
     if (wornDisplayed.length === 0) {
@@ -475,122 +352,6 @@ export default function ClosetScreen() {
     );
   }
 
-  // ── Pack Bag checklist session ───────────────────────────────────
-  if (isPackingSession) {
-    return (
-      <View style={styles.container}>
-        <SafeAreaView style={styles.safe} edges={['top']}>
-          <FadeSlideIn delay={0} fromY={-10}>
-            <View style={styles.header}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.title}>Pack Bag</Text>
-                <Text style={styles.subtitle}>Tap what you're bringing from {place}</Text>
-              </View>
-              <PressableScale onPress={handleCancelPacking} scaleTo={0.92}>
-                <View style={styles.cancelBtn}>
-                  <X size={13} color={Colors.textSecondary} strokeWidth={2.4} />
-                  <Text style={styles.cancelBtnText}>Cancel</Text>
-                </View>
-              </PressableScale>
-            </View>
-          </FadeSlideIn>
-
-          <FadeSlideIn delay={30} fromY={8}>
-            <View style={styles.packFilterRow}>
-              {PACK_FILTERS.map((f) => {
-                const active = f.key === packFilter;
-                return (
-                  <Tap
-                    key={f.key}
-                    activeOpacity={0.7}
-                    onPress={() => setPackFilter(f.key)}
-                    accessibilityState={{ selected: active }}
-                    style={[styles.pill, active && styles.pillActive]}
-                  >
-                    <Text style={[styles.pillText, active && styles.pillTextActive]}>
-                      {f.label}
-                    </Text>
-                  </Tap>
-                );
-              })}
-            </View>
-
-            <View style={styles.quickSelectRow}>
-              <Tap onPress={handleSelectAll} activeOpacity={0.7}>
-                <Text style={styles.quickSelectText}>Select all ({packable.length})</Text>
-              </Tap>
-              {selectedCount > 0 && (
-                <Tap onPress={() => setSelectedIds(new Set())} activeOpacity={0.7}>
-                  <Text style={[styles.quickSelectText, { color: Colors.textTertiary }]}>
-                    Clear
-                  </Text>
-                </Tap>
-              )}
-              <Tap
-                onPress={handleWeekendPreset}
-                activeOpacity={0.7}
-                style={styles.presetPill}
-              >
-                <Text style={styles.presetPillText}>3-Day Weekend</Text>
-              </Tap>
-            </View>
-          </FadeSlideIn>
-
-          <FlatList
-            data={packable}
-            extraData={selectedIds}
-            keyExtractor={(it) => it.id}
-            renderItem={({ item, index }) => (
-              <ClothingCard
-                item={item}
-                selectable
-                selected={selectedIds.has(item.id)}
-                onToggleSelect={() => toggleSelect(item.id)}
-                delay={0}
-                hideLocation
-              />
-            )}
-            contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 190 }]}
-            showsVerticalScrollIndicator={false}
-            ListEmptyComponent={
-              <Text style={styles.sessionEmpty}>
-                No {packFilter === 'dirty' ? 'worn or laundry' : packFilter === 'clean' ? 'clean' : ''}{' '}
-                clothes at {place}
-              </Text>
-            }
-          />
-
-          <View
-            pointerEvents="box-none"
-            style={[styles.floatingWrap, { bottom: insets.bottom + 86 }]}
-          >
-            <PressableScale onPress={handleConfirmPack} scaleTo={0.97}>
-              <View style={[styles.floatingBtn, selectedCount === 0 && styles.floatingBtnIdle]}>
-                <Luggage size={18} color="#FFFFFF" strokeWidth={2.2} />
-                <Text style={styles.floatingBtnText}>
-                  {selectedCount === 0
-                    ? 'Select clothes to pack'
-                    : `Put ${selectedCount} item${selectedCount > 1 ? 's' : ''} in Transit Bag`}
-                </Text>
-              </View>
-            </PressableScale>
-          </View>
-        </SafeAreaView>
-        <DiscardDialog
-          visible={confirmStopPacking}
-          title="Stop packing?"
-          message={`You ticked ${selectedCount} item${selectedCount === 1 ? '' : 's'}. Nothing has moved to your bag yet.`}
-          keepLabel="Keep Packing"
-          onKeep={() => setConfirmStopPacking(false)}
-          onDiscard={() => {
-            setConfirmStopPacking(false);
-            endPackingSession();
-          }}
-        />
-      </View>
-    );
-  }
-
   // ── Normal closet ────────────────────────────────────────────────
   const hideLocationBadge = closetTab === 'bag' || (!showAllPlaces && closetTab !== 'all');
   const showSearchBar = isSearchOpen || searchQuery.length > 0;
@@ -599,6 +360,7 @@ export default function ClosetScreen() {
     <View style={styles.container}>
       <SafeAreaView style={styles.safe} edges={['top']}>
         <ScrollView
+          ref={scrollRef}
           stickyHeaderIndices={[1]}
           onScroll={showMoreCards}
           scrollEventThrottle={64}
@@ -630,13 +392,13 @@ export default function ClosetScreen() {
                 />
                 <IconButton
                   label="Pack bag"
-                  onPress={() => startPackingSession('clean')}
+                  onPress={() => navigation.navigate('Pack')}
                   icon={(color) => <Luggage size={16} color={color} strokeWidth={2.2} />}
                 />
                 <IconButton
                   label="Add clothing"
                   primary
-                  onPress={() => navigation.navigate('Add', { editItem: undefined })}
+                  onPress={() => navigation.navigate('Add')}
                   icon={(color) => <Plus size={16} color={color} strokeWidth={2.4} />}
                 />
                 </>
@@ -919,7 +681,7 @@ export default function ClosetScreen() {
                         Start cataloging your clothes to build outfits and pack smart between locations.
                       </Text>
                       <PressableScale
-                        onPress={() => navigation.navigate('Add', { editItem: undefined })}
+                        onPress={() => navigation.navigate('Add')}
                         scaleTo={0.94}
                         style={[styles.emptyBtn, { backgroundColor: Colors.accent }]}
                       >
@@ -941,7 +703,7 @@ export default function ClosetScreen() {
                       <Text style={styles.emptyTitle}>Your bag is empty</Text>
                       <Text style={styles.emptyText}>Pack what you're bringing for the trip</Text>
                       <PressableScale
-                        onPress={() => startPackingSession('clean')}
+                        onPress={() => navigation.navigate('Pack')}
                         scaleTo={0.94}
                         style={styles.emptyBtn}
                       >
@@ -1017,14 +779,6 @@ const styles = StyleSheet.create({
   topScrollableHeader: {
     paddingBottom: 2,
   },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 24,
-    paddingTop: 16,
-    paddingBottom: Spacing.sm,
-  },
   iconBtn: {
     width: 36,
     height: 36,
@@ -1038,32 +792,6 @@ const styles = StyleSheet.create({
   iconBtnFilled: {
     backgroundColor: Colors.accent,
     borderColor: Colors.accent,
-  },
-  title: {
-    color: Colors.textPrimary,
-    ...Typography.title1,
-  },
-  subtitle: {
-    color: Colors.textTertiary,
-    fontSize: 13,
-    marginTop: 2,
-    letterSpacing: -0.1,
-  },
-  cancelBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: '#FFFFFF',
-    borderRadius: Radii.pill,
-    borderWidth: 1,
-    borderColor: Colors.borderGlassBright,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-  },
-  cancelBtnText: {
-    color: Colors.textSecondary,
-    fontSize: 12,
-    fontWeight: '600',
   },
   locationRow: {
     flexDirection: 'row',
@@ -1343,101 +1071,4 @@ const styles = StyleSheet.create({
   },
 
   // Pack Bag session
-  packFilterRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 24,
-    paddingTop: Spacing.xs,
-    paddingBottom: Spacing.xs,
-  },
-  pill: {
-    height: 34,
-    paddingHorizontal: 14,
-    borderRadius: Radii.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: Colors.borderGlass,
-  },
-  pillActive: {
-    backgroundColor: Colors.accent,
-    borderColor: Colors.accent,
-    shadowColor: '#141413',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.12,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  pillText: {
-    color: Colors.textSecondary,
-    fontSize: 12.5,
-    fontWeight: '600',
-    letterSpacing: -0.1,
-  },
-  pillTextActive: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
-  quickSelectRow: {
-    minHeight: 40,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    paddingHorizontal: Spacing.xl,
-  },
-  quickSelectText: {
-    color: Colors.textSecondary,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  presetPill: {
-    marginLeft: 'auto',
-    backgroundColor: Colors.locBatangasBg,
-    paddingHorizontal: 11,
-    paddingVertical: 5,
-    borderRadius: Radii.pill,
-    borderWidth: 1,
-    borderColor: 'rgba(29, 78, 216, 0.22)',
-  },
-  presetPillText: {
-    color: Colors.locBatangas,
-    fontSize: 11.5,
-    fontWeight: '700',
-  },
-  sessionEmpty: {
-    color: Colors.textTertiary,
-    textAlign: 'center',
-    marginTop: 40,
-    fontSize: 13,
-  },
-  floatingWrap: {
-    position: 'absolute',
-    left: Spacing.xl,
-    right: Spacing.xl,
-  },
-  floatingBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 9,
-    backgroundColor: Colors.accent,
-    borderRadius: Radii.xl,
-    paddingVertical: 15,
-    shadowColor: '#141413',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.16,
-    shadowRadius: 12,
-    elevation: 4,
-  },
-  floatingBtnIdle: {
-    backgroundColor: Colors.textTertiary,
-  },
-  floatingBtnText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '700',
-    letterSpacing: -0.2,
-  },
 });

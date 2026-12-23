@@ -4,7 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { WardrobeProvider, useWardrobe } from './src/context/WardrobeContext';
-import TabNavigator from './src/navigation/TabNavigator';
+import RootNavigator from './src/navigation/RootNavigator';
 import AppShell from './src/components/AppShell';
 import { Colors } from './src/theme/theme';
 import { requestPersistentStorage } from './src/utils/storage';
@@ -115,7 +115,7 @@ export default function App() {
             <StatusBar style="dark" />
             <LoadingGate>
               <NavigationContainer theme={AppTheme}>
-                <TabNavigator />
+                <RootNavigator />
               </NavigationContainer>
             </LoadingGate>
           </View>

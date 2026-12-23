@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -14,6 +14,7 @@ import Tap from '../components/Tap';
 import app from '../../app.json';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useWardrobe } from '../context/WardrobeContext';
+import { useScrollToTopOnTab } from '../utils/tabs';
 import { BackLevel, restartApp, useBackLayer } from '../utils/backLayers';
 import { Colors, Radii, Spacing, Typography } from '../theme/theme';
 import FadeSlideIn from '../components/FadeSlideIn';
@@ -49,6 +50,10 @@ export default function SettingsScreen() {
   const [isRestoring, setIsRestoring] = useState(false);
   const [confirmAction, setConfirmAction] = useState<'reset' | 'clear' | 'erase' | null>(null);
   const [isActionLoading, setIsActionLoading] = useState(false);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  useScrollToTopOnTab(scrollRef);
+  const homeField = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const bagField = useRef<React.ComponentRef<typeof TextInput>>(null);
   useBackLayer(!!confirmAction, BackLevel.dialog, () => {
     if (isActionLoading) return false;
     setConfirmAction(null);
@@ -208,6 +213,7 @@ export default function SettingsScreen() {
         />
 
         <ScrollView
+          ref={scrollRef}
           contentContainerStyle={styles.scroll}
           showsVerticalScrollIndicator={false}
           showsHorizontalScrollIndicator={false}
@@ -257,6 +263,9 @@ export default function SettingsScreen() {
                   <TextInput
                     style={styles.textInput}
                     accessibilityLabel="Dorm name"
+                    returnKeyType="next"
+                    blurOnSubmit={false}
+                    onSubmitEditing={() => homeField.current?.focus()}
                     value={dormName}
                     onChangeText={setDormName}
                     placeholder="e.g. Batangas Dorm, Taft Condo, UP Dorm"
@@ -271,7 +280,11 @@ export default function SettingsScreen() {
                   <LocationIcon location="calamba_home" size={16} color={Colors.locCalamba} />
                   <TextInput
                     style={styles.textInput}
+                    ref={homeField}
                     accessibilityLabel="Home name"
+                    returnKeyType="next"
+                    blurOnSubmit={false}
+                    onSubmitEditing={() => bagField.current?.focus()}
                     value={homeName}
                     onChangeText={setHomeName}
                     placeholder="e.g. Calamba Home, Family House, Cavite Home"
@@ -286,7 +299,9 @@ export default function SettingsScreen() {
                   <LocationIcon location="in_transit_bag" size={16} color={Colors.locInTransit} />
                   <TextInput
                     style={styles.textInput}
+                    ref={bagField}
                     accessibilityLabel="Bag name"
+                    returnKeyType="done"
                     value={bagName}
                     onChangeText={setBagName}
                     placeholder="e.g. In-Transit Bag, Weekend Duffel"

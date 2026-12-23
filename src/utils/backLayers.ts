@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { BackHandler, NativeEventSubscription, Platform } from 'react-native';
+import { forgetTab } from './tabs';
 
 /**
  * Makes Back (Android button or gesture, iPhone edge swipe, browser arrow) close
@@ -81,7 +82,7 @@ if (isWeb) {
     if (wentBack) closeTop();
     changed();
   });
-  // After a reload everything is closed again, so drop the entries left behind.
+  // After a reload sheets and tasks are closed again, so drop the entries left behind.
   if (entries) {
     if (document.readyState === 'complete') changed();
     else window.addEventListener('load', changed, { once: true });
@@ -94,6 +95,7 @@ if (isWeb) {
  */
 export function restartApp() {
   restarting = true;
+  forgetTab();
   const open = () => window.location.replace('/');
   if (!entries) return open();
   window.addEventListener('popstate', open, { once: true });

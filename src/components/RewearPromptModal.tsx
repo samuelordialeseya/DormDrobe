@@ -3,10 +3,8 @@ import {
   View,
   Text,
   StyleSheet,
-  Modal,
   Image,
   ScrollView,
-  TouchableWithoutFeedback,
 } from 'react-native';
 import {
   ClothingItem,
@@ -19,7 +17,8 @@ import {
 } from '../types/wardrobe';
 import { Colors, Radii, Spacing } from '../theme/theme';
 import { useWardrobe } from '../context/WardrobeContext';
-import { BackLevel, useBackLayer } from '../utils/backLayers';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Sheet from './Sheet';
 import PressableScale from './PressableScale';
 import IntimatesMockupBadge from './IntimatesMockupBadge';
 import { CategoryIcon, AlertTriangle } from './AppIcons';
@@ -52,7 +51,7 @@ export function RewearPromptModal({
   onSendToLaundry,
   onCancel,
 }: PromptProps) {
-  useBackLayer(visible, BackLevel.dialog, onCancel);
+  const insets = useSafeAreaInsets();
   const isSingle = items.length === 1;
   const single = isSingle ? items[0] : null;
   const singleCount = single ? getWornCount(single) : 0;
@@ -83,19 +82,22 @@ export function RewearPromptModal({
   const laundryLabel = single ? 'Send to laundry instead' : 'Send worn pieces to laundry';
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel} aria-label={title}>
-      <View style={styles.overlay}>
-        <TouchableWithoutFeedback onPress={onCancel} focusable={false}>
-          <View style={styles.backdrop} />
-        </TouchableWithoutFeedback>
-
-        <View style={styles.card}>
+    <Sheet
+      visible={visible}
+      onClose={onCancel}
+      label={title}
+      header={
+        <View style={styles.header}>
           <View style={styles.iconWrap}>
             <AlertTriangle size={20} color={Colors.statusWorn} strokeWidth={2.4} />
           </View>
 
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.body}>{body}</Text>
+        </View>
+      }
+    >
+        <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.md }]}>
 
           <ScrollView
             style={styles.listScroll}
@@ -149,9 +151,8 @@ export function RewearPromptModal({
           <PressableScale onPress={onCancel} scaleTo={0.96} style={styles.cancelWrap}>
             <Text style={styles.cancelText}>Cancel</Text>
           </PressableScale>
-        </View>
-      </View>
-    </Modal>
+        </ScrollView>
+    </Sheet>
   );
 }
 
@@ -285,30 +286,13 @@ function uniqueById(list: ClothingItem[]): ClothingItem[] {
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
+  header: {
     alignItems: 'center',
-    justifyContent: 'center',
     paddingHorizontal: Spacing.xl,
   },
-  backdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(20, 20, 19, 0.5)',
-  },
-  card: {
-    width: '100%',
-    maxWidth: 360,
-    backgroundColor: Colors.bgBase,
-    borderRadius: Radii.xxl,
-    paddingHorizontal: Spacing.xl,
-    paddingTop: Spacing.xl,
-    paddingBottom: Spacing.md,
+  content: {
     alignItems: 'center',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.18,
-    shadowRadius: 24,
-    elevation: 12,
+    paddingHorizontal: Spacing.xl,
   },
   iconWrap: {
     width: 44,

@@ -1,18 +1,17 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   View,
   Text,
   TextInput,
   ScrollView,
   StyleSheet,
-  KeyboardAvoidingView,
   Platform,
   Image,
   ActivityIndicator,
 } from 'react-native';
 import Tap from '../components/Tap';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useIsFocused, useNavigation, useRoute } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import {
   Category,
@@ -24,12 +23,12 @@ import {
   STATUS_COLORS,
   COLOR_SWATCHES,
 } from '../types/wardrobe';
-import { Colors, Radii, Spacing, Typography } from '../theme/theme';
+import { Colors, Radii, Spacing } from '../theme/theme';
 import { useWardrobe } from '../context/WardrobeContext';
 import FadeSlideIn from '../components/FadeSlideIn';
 import PressableScale from '../components/PressableScale';
 import DiscardDialog from '../components/DiscardDialog';
-import { BackLevel, useBackLayer } from '../utils/backLayers';
+import Sheet, { SheetCloseButton, SheetHeader } from '../components/Sheet';
 import { removeImageBackground } from '../utils/backgroundRemoval';
 import { persistPhoto } from '../utils/photoStorage';
 import {
@@ -38,7 +37,6 @@ import {
   Camera,
   RotateCcw,
   Sparkles,
-  X,
 } from '../components/AppIcons';
 
 const CATEGORIES: Category[] = ['tops', 'bottoms', 'underwear', 'footwear', 'outerwear', 'accessories'];
@@ -53,6 +51,7 @@ const LOC_SHORT: Record<Location, string> = {
 
 export default function AddItemScreen() {
   const navigation = useNavigation<any>();
+  const insets = useSafeAreaInsets();
   const route = useRoute<any>();
   const editItem = route.params?.editItem as ClothingItem | undefined;
 
@@ -84,58 +83,6 @@ export default function AddItemScreen() {
   const hasEntries = () =>
     (Object.keys(form) as (keyof typeof form)[]).some((key) => form[key] !== opened.current[key]);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
-
-  const resetForm = () => {
-    opened.current = {
-      name: '', category: 'tops', color: 'White', brand: '', location: currentLocation,
-      status: 'clean', isUniform: false, notes: '', quantity: 1, photo: null, isCutoutActive: false,
-    };
-    setName('');
-    setCategory('tops');
-    setColor('White');
-    setBrand('');
-    setLocation(currentLocation);
-    setStatus('clean');
-    setIsUniform(false);
-    setNotes('');
-    setOriginalUri(null);
-    setCutoutUri(null);
-    setIsCutoutActive(false);
-    setQuantity(1);
-  };
-
-  useEffect(() => {
-    if (editItem) {
-      opened.current = {
-        name: editItem.name, category: editItem.category, color: editItem.color,
-        brand: editItem.brand ?? '', location: editItem.location, status: editItem.status,
-        isUniform: editItem.isUniformWhiteTee, notes: editItem.notes, quantity: 1,
-        photo: editItem.imageUrl, isCutoutActive: false,
-      };
-      setName(editItem.name);
-      setCategory(editItem.category);
-      setColor(editItem.color);
-      setBrand(editItem.brand ?? '');
-      setLocation(editItem.location);
-      setStatus(editItem.status);
-      setIsUniform(editItem.isUniformWhiteTee);
-      setNotes(editItem.notes);
-      setOriginalUri(editItem.imageUrl);
-      setCutoutUri(null);
-      setIsCutoutActive(false);
-      setQuantity(1);
-    } else {
-      resetForm();
-    }
-  }, [editItem]);
-
-  // This screen stays loaded between visits, so a new item follows the current
-  // place until the user picks one for it.
-  useEffect(() => {
-    if (editItem || location !== opened.current.location) return;
-    opened.current = { ...opened.current, location: currentLocation };
-    setLocation(currentLocation);
-  }, [currentLocation]);
 
   const usePhoto = async (picked: string) => {
     try {
@@ -196,31 +143,24 @@ export default function AddItemScreen() {
     }
   };
 
-  const navigateBack = () => {
-    const returnTarget = route.params?.returnTo;
-    navigation.setParams({ editItem: undefined, returnTo: undefined });
-    resetForm();
-    if (navigation.canGoBack()) {
-      navigation.goBack();
-    } else if (returnTarget) {
-      navigation.navigate(returnTarget);
-    } else {
-      navigation.navigate('Closet');
-    }
-  };
-
-  /** Returns false when the screen stays open to ask about unsaved entries. */
+  const [open, setOpen] = useState(true);
+  /** Returns false when the sheet stays open to ask about unsaved entries. */
   const handleClose = () => {
     if (hasEntries()) {
       setConfirmDiscard(true);
       return false;
     }
-    navigateBack();
+    setOpen(false);
     return true;
   };
-  useBackLayer(useIsFocused(), BackLevel.task, handleClose);
+
+  // The keyboard's Next key moves through these
+  const colorField = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const brandField = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const notesField = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   const handleSave = () => {
+    if (!open) return; // already saved, sliding away
     if (!name.trim()) {
       showToast({ message: 'Give your clothing item a name', type: 'warning' });
       return;
@@ -309,39 +249,49 @@ export default function AddItemScreen() {
       showToast({ message: `Added ${name.trim()} to wardrobe`, type: 'success' });
     }
 
-    navigateBack();
+    setOpen(false);
   };
 
   const activeImagePreview = isCutoutActive && cutoutUri ? cutoutUri : originalUri;
 
   return (
-    <View style={styles.container}>
-      <SafeAreaView style={styles.safe} edges={['top']}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={{ flex: 1 }}
+    <Sheet
+      page
+      visible={open}
+      onClose={handleClose}
+      onClosed={() => navigation.goBack()}
+      label={editItem ? 'Edit Piece' : 'Add Item'}
+      header={
+        <SheetHeader
+          title={editItem ? 'Edit Piece' : 'Add Item'}
+          subtitle={editItem ? 'Update garment details' : 'Capture a new clothing item'}
         >
+          <SheetCloseButton onPress={handleClose} />
+        </SheetHeader>
+      }
+      dialogs={
+        <DiscardDialog
+          visible={confirmDiscard}
+          title={editItem ? 'Discard your changes?' : 'Discard this item?'}
+          message={
+            editItem
+              ? `Your changes to ${editItem.name} haven't been saved.`
+              : "What you entered hasn't been saved."
+          }
+          keepLabel="Keep Editing"
+          onKeep={() => setConfirmDiscard(false)}
+          onDiscard={() => {
+            setConfirmDiscard(false);
+            setOpen(false);
+          }}
+        />
+      }
+    >
           <ScrollView
-            contentContainerStyle={styles.scroll}
+            contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 32 }]}
             showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
           >
-            {/* Header */}
-            <FadeSlideIn delay={0} fromY={-10}>
-              <View style={styles.header}>
-                <View>
-                  <Text style={styles.title}>
-                    {editItem ? 'Edit Piece' : 'Add Item'}
-                  </Text>
-                  <Text style={styles.subtitle}>
-                    {editItem ? 'Update garment details' : 'Capture a new clothing item'}
-                  </Text>
-                </View>
-                <PressableScale onPress={handleClose} accessibilityLabel="Close" style={styles.closeBtn}>
-                  <X size={18} color={Colors.textTertiary} />
-                </PressableScale>
-              </View>
-            </FadeSlideIn>
-
             {/* Photo Picker & Non-AI Background Cutout Card */}
             <FadeSlideIn delay={40} fromY={12}>
               <View style={styles.photoCard}>
@@ -509,6 +459,9 @@ export default function AddItemScreen() {
                   value={name}
                   onChangeText={setName}
                   accessibilityLabel="Item name"
+                  returnKeyType="next"
+                  blurOnSubmit={false}
+                  onSubmitEditing={() => colorField.current?.focus()}
                   placeholder='e.g. "White Uniqlo Airism Tee"'
                   placeholderTextColor={Colors.textTertiary}
                 />
@@ -556,7 +509,11 @@ export default function AddItemScreen() {
                   style={styles.input}
                   value={color}
                   onChangeText={setColor}
+                  ref={colorField}
                   accessibilityLabel="Color"
+                  returnKeyType="next"
+                  blurOnSubmit={false}
+                  onSubmitEditing={() => brandField.current?.focus()}
                   placeholder="Or enter custom color name..."
                   placeholderTextColor={Colors.textTertiary}
                 />
@@ -569,7 +526,11 @@ export default function AddItemScreen() {
                   style={styles.input}
                   value={brand}
                   onChangeText={setBrand}
+                  ref={brandField}
                   accessibilityLabel="Brand"
+                  returnKeyType="next"
+                  blurOnSubmit={false}
+                  onSubmitEditing={() => notesField.current?.focus()}
                   placeholder='e.g. "Uniqlo", "Zara", "Nike"'
                   placeholderTextColor={Colors.textTertiary}
                 />
@@ -759,6 +720,7 @@ export default function AddItemScreen() {
                   style={[styles.input, styles.textArea]}
                   value={notes}
                   onChangeText={setNotes}
+                  ref={notesField}
                   accessibilityLabel="Notes"
                   placeholder="e.g. Wash cold, loose fit, keeps me cool in Batangas heat"
                   placeholderTextColor={Colors.textTertiary}
@@ -779,60 +741,14 @@ export default function AddItemScreen() {
               </PressableScale>
             </FadeSlideIn>
           </ScrollView>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
-      <DiscardDialog
-        visible={confirmDiscard}
-        title={editItem ? 'Discard your changes?' : 'Discard this item?'}
-        message={
-          editItem
-            ? `Your changes to ${editItem.name} haven't been saved.`
-            : "What you entered hasn't been saved."
-        }
-        keepLabel="Keep Editing"
-        onKeep={() => setConfirmDiscard(false)}
-        onDiscard={() => {
-          setConfirmDiscard(false);
-          navigateBack();
-        }}
-      />
-    </View>
+    </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.bgBase },
-  safe: { flex: 1 },
   scroll: {
     paddingHorizontal: 24,
-    paddingBottom: 130,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 16,
-    marginBottom: Spacing.md,
-  },
-  title: {
-    color: Colors.textPrimary,
-    ...Typography.title1,
-    fontSize: 24,
-    marginBottom: 2,
-  },
-  subtitle: {
-    color: Colors.textTertiary,
-    fontSize: 13,
-  },
-  closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: Colors.borderGlass,
+    paddingTop: Spacing.xs,
   },
   photoCard: {
     backgroundColor: '#FFFFFF',

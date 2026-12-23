@@ -49,7 +49,6 @@ interface WardrobeState {
   /** Which of the 3 Closet zones is showing (Home deep-links into these) */
   closetTab: ClosetSubTab;
   /** True while the Closet is in the "Pack Bag" checklist session */
-  isPackingSession: boolean;
   /** True while the full-screen step-by-step "Get Dressed" Wear Wizard is open */
   isWearWizardSession: boolean;
   /** Currently selected location filter (null = All) */
@@ -74,7 +73,6 @@ interface WardrobeState {
   // ── Actions ──────────────────────────────────────────────────────
   setCurrentLocation: (loc: Location) => void;
   setClosetTab: (tab: ClosetSubTab) => void;
-  setIsPackingSession: (active: boolean) => void;
   setIsWearWizardSession: (active: boolean) => void;
   setLocationFilter: (loc: Location | null) => void;
   setStatusFilter: (st: Status | null) => void;
@@ -154,7 +152,6 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ClothingItem[]>([]);
   const [currentLocation, setCurrentLocationState] = useState<Location>('batangas_dorm');
   const [closetTab, setClosetTab] = useState<ClosetSubTab>('all');
-  const [isPackingSession, setIsPackingSession] = useState(false);
   const [isWearWizardSession, setIsWearWizardSession] = useState(false);
   const [locationNames, setLocationNames] = useState<LocationNames>(DEFAULT_LOCATION_NAMES);
   const [locationFilter, setLocationFilter] = useState<Location | null>(null);
@@ -1016,7 +1013,6 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       items,
       currentLocation,
       closetTab,
-      isPackingSession,
       isWearWizardSession,
       locationFilter,
       statusFilter,
@@ -1029,7 +1025,6 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       locationNames,
       setCurrentLocation,
       setClosetTab,
-      setIsPackingSession,
       setIsWearWizardSession,
       setLocationFilter,
       setStatusFilter,
@@ -1063,7 +1058,6 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       items,
       currentLocation,
       closetTab,
-      isPackingSession,
       isWearWizardSession,
       locationFilter,
       statusFilter,
@@ -1076,7 +1070,6 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       locationNames,
       setCurrentLocation,
       setClosetTab,
-      setIsPackingSession,
       setIsWearWizardSession,
       setLocationFilter,
       setStatusFilter,

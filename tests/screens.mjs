@@ -87,7 +87,7 @@ const screens = [
   ['fit-gen-save', a => a.text('Save').click(), async a => { await a.page.keyboard.press('Escape') }],
   ['lookbook', a => a.page.getByText(/^Lookbook/).first().click()],
   ['wear-log', async a => { await a.page.getByText('Wear This').first().click(); await a.page.getByText(/^Wear Log/).first().click() },
-    // The message with Undo briefly covers the top of the next screen.
+    // The message with Undo briefly covers the bottom of the next screen.
     a => a.page.getByRole('status').waitFor({state: 'hidden', timeout: 10000})],
   ['guided', async a => {
     await a.page.getByRole('tab', {name: 'Get Dressed'}).click()

@@ -4,16 +4,16 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import HomeScreen from '../screens/HomeScreen';
 import ClosetScreen from '../screens/ClosetScreen';
 import FitGeneratorScreen from '../screens/FitGeneratorScreen';
-import AddItemScreen from '../screens/AddItemScreen';
 import SettingsScreen from '../screens/SettingsScreen';
 import LiquidGlassTabBar from '../components/LiquidGlassTabBar';
+import { lastTab } from '../utils/tabs';
 
 const Tab = createBottomTabNavigator();
 
 export default function TabNavigator() {
   return (
     <Tab.Navigator
-      initialRouteName="Home"
+      initialRouteName={lastTab()}
       backBehavior="history"
       tabBar={(props) => <LiquidGlassTabBar {...props} />}
       screenOptions={{
@@ -28,11 +28,6 @@ export default function TabNavigator() {
       <Tab.Screen name="Closet" component={ClosetScreen} />
       <Tab.Screen name="FitGen" component={FitGeneratorScreen} options={{ title: 'Outfits' }} />
       <Tab.Screen name="Settings" component={SettingsScreen} />
-      <Tab.Screen
-        name="Add"
-        component={AddItemScreen}
-        options={{ tabBarButton: () => null }}
-      />
     </Tab.Navigator>
   );
 }
