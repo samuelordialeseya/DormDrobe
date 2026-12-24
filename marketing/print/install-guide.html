@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="size" content="794x1123">
+<meta name="paper" content="A4">
+<title>DormDrobe install guide, A4</title>
+<link rel="stylesheet" href="../graphics/kit.css">
+<style>
+  @page{size:A4;margin:0}
+  body{width:794px;height:1122px;background:#fff;padding:40px 44px 44px;display:flex;flex-direction:column;justify-content:space-between}
+  .logo{display:block;width:190px;margin:0 0 20px -3px}
+  h1{font-size:72px;margin-left:-4px}
+  .first{margin-top:20px;font-size:25px;line-height:1.25}
+  .first span{display:block;font-weight:400;font-size:18px;line-height:1.4;letter-spacing:0;margin-top:4px;color:var(--soft)}
+  .open{display:flex;align-items:center;gap:26px}
+  .open .qr{flex:none;width:136px;height:136px;font-size:18px;line-height:1.2}
+  .open .addr{font-size:32px;font-weight:700;letter-spacing:-.02em;line-height:1.2}
+  .open p+p{margin-top:6px;font-size:19px;line-height:1.4}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:40px}
+  h2{font-size:30px;font-weight:700;letter-spacing:-.03em;line-height:1.1;padding-bottom:10px;border-bottom:3px solid var(--ink)}
+  h2 small{font-size:19px;font-weight:500;letter-spacing:-.01em;color:var(--soft);margin-left:6px}
+  ol{list-style:none;counter-reset:s;margin-top:16px}
+  li{counter-increment:s;position:relative;padding-left:38px;font-size:19px;line-height:1.35;min-height:52px}
+  li+li{margin-top:12px}
+  li::before{content:counter(s);position:absolute;left:0;top:-5px;font-size:29px;font-weight:700;letter-spacing:-.03em}
+  li span{display:block;font-size:16px;color:var(--soft)}
+  h3{font-size:21px;font-weight:700;letter-spacing:-.02em;line-height:1.2;padding-top:14px;border-top:1.5px solid var(--ink)}
+  .after p{margin-top:8px;font-size:17px;line-height:1.42}
+</style>
+</head>
+<body>
+  <header>
+    <img class="logo" src="../../assets/logo-lockup.svg" alt="DormDrobe">
+    <h1 class="head">Add it to your<br>Home Screen first.</h1>
+    <p class="first line">Then add your clothes.<span>The installed app may keep a separate closet from the one in your browser. Already added some there? Export a backup, then restore it in the installed app.</span></p>
+  </header>
+
+  <div class="open">
+    <div class="qr">QR goes<br>here</div>
+    <div>
+      <p class="addr">[LINK]</p>
+      <p>Open it in <b>Safari</b> or <b>Chrome</b>, not inside Messenger, Instagram or TikTok. Those can keep a separate closet too.</p>
+    </div>
+  </div>
+
+  <div class="two">
+    <section>
+      <h2>iPhone <small>in Safari</small></h2>
+      <ol>
+        <li>Open the link in Safari. <span>Wait for the page to finish loading.</span></li>
+        <li>Tap <b>Share</b>. <span>Can’t see it? Tap the three dots first.</span></li>
+        <li>Tap <b>Add to Home Screen</b>,<br>then tap <b>Add</b>. <span>You may need to scroll down to find it.</span></li>
+        <li>Open it from your Home Screen. <span>Use it from there every time.</span></li>
+      </ol>
+    </section>
+    <section>
+      <h2>Android <small>in Chrome</small></h2>
+      <ol>
+        <li>Open the link in Chrome. <span>Wait for the page to finish loading.</span></li>
+        <li>Tap the <b>three dots</b> menu. <span>It’s beside the address bar.</span></li>
+        <li>Tap <b>Install app</b> or <b>Add to Home screen</b>. <span>Then follow what Chrome asks.</span></li>
+        <li>Open it from your Home screen. <span>Use it from there every time.</span></li>
+      </ol>
+    </section>
+  </div>
+
+  <div class="two after">
+    <section>
+      <h3>Before you travel, try it offline</h3>
+      <p>Open the installed app once with internet and let it finish loading. Close it, turn on airplane mode, then open it again. If it gets stuck, reconnect and reopen it.</p>
+    </section>
+    <section>
+      <h3>Before changing phones, back up</h3>
+      <p>Old phone: <b>Settings &gt; Export Backup</b>. Move the file over, then on the new phone: <b>Settings &gt; Restore from Backup</b>. This replaces the closet there. Keep the file private, since it can include your photos. Export before clearing browser data too.</p>
+    </section>
+  </div>
+</body>
+</html>

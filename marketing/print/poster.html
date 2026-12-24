@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fil">
+<head>
+<meta charset="utf-8">
+<meta name="size" content="794x1123">
+<meta name="paper" content="A4">
+<title>DormDrobe poster, A4</title>
+<link rel="stylesheet" href="../graphics/kit.css">
+<style>
+  /* 1mm is 3.78px. Everything sits at least 11mm in, so a home printer's white border only trims the linen. */
+  @page{size:A4;margin:0}
+  body{width:794px;height:1122px}
+  h1{position:absolute;left:42px;top:32px;font-size:119px;white-space:nowrap}
+  .n{margin-left:-6px}
+  .q{margin-left:-.06em}
+  .phone{left:392px;top:316px;width:360px;height:764px;border-width:9px;border-radius:46px}
+  .left{position:absolute;left:42px;top:308px;width:322px;height:772px;display:flex;flex-direction:column}
+  .promise{font-size:56px;line-height:1.06}
+  .logo{display:block;width:264px;margin:auto 0 14px -4px}
+  .free{font-size:38px;white-space:nowrap}
+  .qr{width:227px;height:227px;margin-top:20px;font-size:24px;line-height:1.2} /* 60mm */
+  /* An address of about 20 characters fits on one line at 30px. */
+  .link{margin-top:22px;padding-top:12px;font-size:30px}
+  .open{margin-top:4px;font-size:18px;line-height:1.3;color:var(--soft);font-weight:500}
+</style>
+</head>
+<body>
+  <h1 class="head"><span class="n">Nasa <span class="dorm">dorm</span> ba</span><br>o nasa <span class="home">bahay</span><span class="q">?</span></h1>
+  <div class="left">
+    <p class="promise line">Know where<br>your clothes<br>are before<br>you pack.</p>
+    <img class="logo" src="../../assets/logo-lockup.svg" alt="DormDrobe">
+    <p class="free line">Free. No account.</p>
+    <div class="qr">QR goes<br>here</div>
+    <p class="link">[LINK]</p>
+    <p class="open">Open it in Safari or Chrome.</p>
+  </div>
+  <div class="phone"><img src="../assets/screens/closet-places.png" alt="My Closet in DormDrobe, showing whether each piece is at the dorm, at home or in the bag"></div>
+</body>
+</html>
