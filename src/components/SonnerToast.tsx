@@ -10,9 +10,11 @@ import {
 import Tap from './Tap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FontSize, Radii, Spacing } from '../theme/theme';
-import { Check, AlertTriangle, Info } from './AppIcons';
+import { Check, AlertTriangle, ChevronRight, Info } from './AppIcons';
 import haptics from '../utils/haptics';
 import useKeyboard from '../utils/keyboard';
+import { switchTab, useCanGo } from '../utils/tabs';
+import type { Destination } from '../utils/destinations';
 
 export interface ToastConfig {
   id: string;
@@ -22,6 +24,8 @@ export interface ToastConfig {
     label: string;
     onPress: () => void;
   };
+  /** Where tapping the message leads. Without it, a tap only dismisses the message. */
+  to?: Destination;
   duration?: number;
 }
 
@@ -49,6 +53,7 @@ export function useToastLift(px: number) {
 
 export default function SonnerToast({ toast, onDismiss }: Props) {
   const insets = useSafeAreaInsets();
+  const canGo = useCanGo(toast?.to);
 
   const keyboard = useKeyboard();
   const raised = useSyncExternalStore(
@@ -65,8 +70,10 @@ export default function SonnerToast({ toast, onDismiss }: Props) {
   const opacity = useRef(new Animated.Value(0)).current;
   const scale = useRef(new Animated.Value(0.92)).current;
   const timerRef = useRef<any>(null);
-  // A second tap while the toast fades out must not run Undo twice
+  // A second tap while the toast fades out must not run Undo twice, or go somewhere after it
   const actedOn = useRef<string | null>(null);
+  // Browsers also report a click where a swipe ends
+  const swipedAt = useRef(0);
 
   // Just above the tab bar, or above the keyboard while typing
   const bottomOffset = keyboard.open
@@ -101,9 +108,9 @@ export default function SonnerToast({ toast, onDismiss }: Props) {
         }),
       ]).start();
 
-      // Auto dismiss with asymmetric quick exit. Toasts with an Undo action stay up
-      // longer so there is a realistic chance to reach the button.
-      const duration = toast.duration ?? (toast.action ? 6000 : 3200);
+      // Auto dismiss with asymmetric quick exit. Toasts with something to tap stay up
+      // longer so there is a realistic chance to reach it.
+      const duration = toast.duration ?? (toast.action ? 6000 : toast.to ? 4500 : 3200);
       timerRef.current = setTimeout(() => {
         dismissWithAnimation();
       }, duration);
@@ -150,6 +157,7 @@ export default function SonnerToast({ toast, onDismiss }: Props) {
       onMoveShouldSetPanResponder: (_, g) => g.dy > 6,
       onPanResponderMove: (_, g) => translateY.setValue(Math.max(0, g.dy)),
       onPanResponderRelease: (_, g) => {
+        swipedAt.current = Date.now();
         if (g.dy > 20 || g.vy > 0.5) {
           dismissWithAnimation(g.dy);
         } else {
@@ -160,6 +168,23 @@ export default function SonnerToast({ toast, onDismiss }: Props) {
   ).current;
 
   if (!toast) return null;
+
+  /** Runs what was tapped, once per message. */
+  const act = (run: () => void) => {
+    if (actedOn.current === toast.id || Date.now() - swipedAt.current < 100) return;
+    actedOn.current = toast.id;
+    run();
+    dismissWithAnimation();
+  };
+
+  const { to } = toast;
+  const go = () => {
+    if (!to || !canGo) return dismissWithAnimation();
+    act(() => {
+      haptics.selection();
+      switchTab(to.tab, to.params);
+    });
+  };
 
   const renderIcon = () => {
     if (toast.type === 'warning') {
@@ -182,6 +207,7 @@ export default function SonnerToast({ toast, onDismiss }: Props) {
         {...panResponder.panHandlers}
         style={[
           styles.toastPill,
+          canGo && styles.toastTall,
           {
             opacity,
             transform: [{ translateY }, { scale }],
@@ -191,7 +217,7 @@ export default function SonnerToast({ toast, onDismiss }: Props) {
         <View style={styles.specular} />
         <Tap
           activeOpacity={0.88}
-          onPress={() => dismissWithAnimation()}
+          onPress={go}
           style={styles.pillContent}
         >
           <View
@@ -204,20 +230,23 @@ export default function SonnerToast({ toast, onDismiss }: Props) {
           >
             {renderIcon()}
           </View>
-          <Text style={styles.message} numberOfLines={toast.type === 'warning' ? 4 : 2}>
-            {toast.message}
-          </Text>
+          <View style={styles.texts}>
+            <Text style={styles.message} numberOfLines={toast.type === 'warning' ? 4 : 2}>
+              {toast.message}
+            </Text>
+            {to && canGo && (
+              <View style={styles.leadsTo}>
+                <Text style={styles.leadsToText}>{to.label}</Text>
+                <ChevronRight size={10} color="rgba(255, 255, 255, 0.78)" />
+              </View>
+            )}
+          </View>
         </Tap>
 
         {toast.action && (
           <Tap
             activeOpacity={0.7}
-            onPress={() => {
-              if (actedOn.current === toast.id) return;
-              actedOn.current = toast.id;
-              toast.action?.onPress();
-              dismissWithAnimation();
-            }}
+            onPress={() => act(() => toast.action?.onPress())}
             style={styles.actionBtn}
           >
             <Text style={styles.actionText}>{toast.action.label}</Text>
@@ -264,6 +293,9 @@ const styles = StyleSheet.create({
       default: {},
     }),
   },
+  toastTall: {
+    borderRadius: 22,
+  },
   pillContent: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -293,6 +325,20 @@ const styles = StyleSheet.create({
   },
   iconWrapInfo: {
     backgroundColor: 'rgba(59, 130, 246, 0.20)',
+  },
+  texts: {
+    flexShrink: 1,
+    gap: 1,
+  },
+  leadsTo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+  leadsToText: {
+    color: 'rgba(255, 255, 255, 0.78)',
+    fontSize: FontSize.footnote,
+    fontWeight: '500',
   },
   message: {
     color: '#FFFFFF',

@@ -9,6 +9,7 @@ import {
   LayoutAnimation,
   Platform,
   UIManager,
+  useWindowDimensions,
 } from 'react-native';
 import Tap from '../components/Tap';
 import { prefersReducedMotion } from '../utils/useReducedMotion';
@@ -60,6 +61,7 @@ export default function HomeScreen() {
     getLocationLabel,
   } = useWardrobe();
   const { requestUnpack, unpackModal } = useUnpackFlow();
+  const narrow = useWindowDimensions().width < 360;
 
   // Displayed location trails currentLocation by a brief exit fade so numbers & cards
   // cross-dissolve smoothly instead of snapping on frame 0
@@ -352,6 +354,27 @@ export default function HomeScreen() {
           bounces={true}
           overScrollMode="never"
         >
+          <FadeSlideIn delay={20} fromY={8}>
+            <View style={styles.actions}>
+              {[
+                { label: 'Get Dressed', Icon: Sparkles, onPress: startWearWizard, main: true },
+                { label: 'Pack Bag', Icon: Luggage, onPress: startPacking, main: false },
+                { label: 'Add Clothes', Icon: Plus, onPress: () => navigation.navigate('Add'), main: false },
+              ].map(({ label, Icon, onPress, main }) => (
+                <PressableScale
+                  key={label}
+                  onPress={onPress}
+                  style={[styles.action, main && styles.actionMain]}
+                >
+                  {!narrow && <Icon size={16} color={main ? '#FFFFFF' : Colors.textPrimary} weight="regular" />}
+                  <Text style={[styles.actionText, main && styles.actionTextMain]} numberOfLines={1}>
+                    {label}
+                  </Text>
+                </PressableScale>
+              ))}
+            </View>
+          </FadeSlideIn>
+
           {/* Transit Bag or Empty State Welcome */}
           {items.length === 0 ? (
             <FadeSlideIn delay={40} fromY={8}>
@@ -705,55 +728,6 @@ export default function HomeScreen() {
             )}
           </Animated.View>
 
-          {/* Quick actions */}
-          <FadeSlideIn delay={120} fromY={12}>
-            <Text style={styles.sectionTitle}>QUICK ACTIONS</Text>
-            <View style={styles.actionsGrid}>
-              <PressableScale
-                onPress={startWearWizard}
-                scaleTo={0.96}
-                style={styles.actionCol}
-              >
-                <View style={styles.actionCard}>
-                  <View style={styles.actionIconBox}>
-                    <Sparkles size={20} color={Colors.textPrimary} />
-                  </View>
-                  <View style={styles.actionTextWrap}>
-                    <Text style={styles.actionTitle} numberOfLines={2}>Get Dressed</Text>
-                    <Text style={styles.actionSub} numberOfLines={1} ellipsizeMode="tail">Step-by-step fit</Text>
-                  </View>
-                </View>
-              </PressableScale>
-
-              <PressableScale onPress={startPacking} scaleTo={0.96} style={styles.actionCol}>
-                <View style={styles.actionCard}>
-                  <View style={styles.actionIconBox}>
-                    <Luggage size={20} color={Colors.textPrimary} />
-                  </View>
-                  <View style={styles.actionTextWrap}>
-                    <Text style={styles.actionTitle} numberOfLines={2}>Pack Bag</Text>
-                    <Text style={styles.actionSub} numberOfLines={1} ellipsizeMode="tail">Checklist & go</Text>
-                  </View>
-                </View>
-              </PressableScale>
-
-              <PressableScale
-                onPress={() => navigation.navigate('Add')}
-                scaleTo={0.96}
-                style={styles.actionCol}
-              >
-                <View style={styles.actionCard}>
-                  <View style={styles.actionIconBox}>
-                    <Plus size={20} color={Colors.textPrimary} />
-                  </View>
-                  <View style={styles.actionTextWrap}>
-                    <Text style={styles.actionTitle} numberOfLines={2}>Add Clothes</Text>
-                    <Text style={styles.actionSub} numberOfLines={1} ellipsizeMode="tail">Log a new piece</Text>
-                  </View>
-                </View>
-              </PressableScale>
-            </View>
-          </FadeSlideIn>
         </ScrollView>
 
         {unpackModal}
@@ -1152,61 +1126,38 @@ const styles = StyleSheet.create({
   },
 
   // Quick actions
-  sectionTitle: {
-    color: Colors.textTertiary,
-    fontSize: FontSize.caption,
-    fontWeight: '700',
-    letterSpacing: 1.2,
-    marginTop: Spacing.lg,
-    marginBottom: Spacing.sm,
-  },
-  actionsGrid: {
+  actions: {
     flexDirection: 'row',
-    alignItems: 'stretch',
     gap: Spacing.sm,
+    marginBottom: Spacing.md,
   },
-  actionCol: {
-    flex: 1,
+  action: {
+    flexGrow: 1,
+    flexShrink: 1,
     minWidth: 0,
-  },
-  actionCard: {
-    flex: 1,
-    width: '100%',
-    backgroundColor: '#FFFFFF',
-    borderRadius: Radii.xl,
-    borderWidth: 1,
-    borderColor: Colors.borderGlass,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: 10,
-    minHeight: 114,
-    justifyContent: 'space-between',
-    shadowColor: '#141413',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  actionIconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: Colors.bgSubtle,
+    height: 44,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: Spacing.sm,
+    gap: 5,
+    paddingHorizontal: 9,
+    borderRadius: Radii.pill,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: Colors.borderGlassBright,
   },
-  actionTextWrap: {
-    width: '100%',
+  actionMain: {
+    backgroundColor: Colors.accent,
+    borderColor: Colors.accent,
   },
-  actionTitle: {
+  actionText: {
+    flexShrink: 1,
     color: Colors.textPrimary,
     fontSize: FontSize.subhead,
     fontWeight: '700',
     letterSpacing: -0.2,
   },
-  actionSub: {
-    color: Colors.textTertiary,
-    fontSize: FontSize.caption,
-    marginTop: 2,
+  actionTextMain: {
+    color: '#FFFFFF',
   },
 });

@@ -28,9 +28,10 @@ import { useWardrobe } from '../context/WardrobeContext';
 import FadeSlideIn from '../components/FadeSlideIn';
 import PressableScale from '../components/PressableScale';
 import DiscardDialog from '../components/DiscardDialog';
-import Sheet, { SheetCloseButton, SheetHeader } from '../components/Sheet';
+import Sheet, { SheetCloseButton, SheetHeader, SheetScrollView } from '../components/Sheet';
 import { removeImageBackground } from '../utils/backgroundRemoval';
 import { persistPhoto } from '../utils/photoStorage';
+import { toPiece } from '../utils/destinations';
 import {
   CategoryIcon,
   LocationIcon,
@@ -198,7 +199,7 @@ export default function AddItemScreen() {
         isUniformWhiteTee: isUniform,
         notes: notes.trim(),
       });
-      showToast({ message: `Updated ${name.trim()}`, type: 'success' });
+      showToast({ message: `Updated ${name.trim()}`, type: 'success', to: toPiece(editItem.id) });
     } else if (quantity > 1) {
       const baseName = name.trim();
       const createdItems: ClothingItem[] = [];
@@ -232,8 +233,9 @@ export default function AddItemScreen() {
 
       addItems(createdItems);
     } else {
+      const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
       addItem({
-        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        id,
         name: name.trim(),
         category,
         color: color.trim(),
@@ -247,7 +249,7 @@ export default function AddItemScreen() {
         notes: notes.trim(),
         createdAt: new Date().toISOString(),
       });
-      showToast({ message: `Added ${name.trim()} to wardrobe`, type: 'success' });
+      showToast({ message: `Added ${name.trim()} to wardrobe`, type: 'success', to: toPiece(id) });
     }
 
     setOpen(false);
@@ -288,7 +290,7 @@ export default function AddItemScreen() {
         />
       }
     >
-          <ScrollView
+          <SheetScrollView
             contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 32 }]}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
@@ -741,7 +743,7 @@ export default function AddItemScreen() {
                 </View>
               </PressableScale>
             </FadeSlideIn>
-          </ScrollView>
+          </SheetScrollView>
     </Sheet>
   );
 }

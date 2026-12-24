@@ -18,7 +18,7 @@ import {
 import { Colors, FontSize, Radii, Spacing } from '../theme/theme';
 import { useWardrobe } from '../context/WardrobeContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Sheet from './Sheet';
+import Sheet, { SheetScrollView } from './Sheet';
 import PressableScale from './PressableScale';
 import IntimatesMockupBadge from './IntimatesMockupBadge';
 import { CategoryIcon, AlertTriangle } from './AppIcons';
@@ -97,7 +97,7 @@ export function RewearPromptModal({
         </View>
       }
     >
-        <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.md }]}>
+        <SheetScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.md }]}>
 
           <ScrollView
             style={styles.listScroll}
@@ -151,7 +151,7 @@ export function RewearPromptModal({
           <PressableScale onPress={onCancel} scaleTo={0.96} style={styles.cancelWrap}>
             <Text style={styles.cancelText}>Cancel</Text>
           </PressableScale>
-        </ScrollView>
+        </SheetScrollView>
     </Sheet>
   );
 }

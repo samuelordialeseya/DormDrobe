@@ -25,10 +25,8 @@ interface ScreenHeaderProps {
   scrolled?: boolean;
   /** Fades just the title block, so it can cross-dissolve in step with the content below. */
   textOpacity?: Animated.Value;
-  /** Current place. Tints the header with a place wash (and shows the icon tile unless hidden). */
+  /** Current place. Tints the header with a place wash and shows the icon tile. */
   place?: Location;
-  /** Hide the place icon tile and keep only the wash (for headers that need the width). */
-  hidePlaceTile?: boolean;
   /** Rows below the title (e.g. the location switch). */
   children?: React.ReactNode;
 }
@@ -46,7 +44,6 @@ export default function ScreenHeader({
   scrolled = false,
   textOpacity,
   place,
-  hidePlaceTile = false,
   children,
 }: ScreenHeaderProps) {
   const narrow = useWindowDimensions().width < 360;
@@ -76,7 +73,6 @@ export default function ScreenHeader({
   });
 
   const showWash = !!place && place !== 'in_transit_bag';
-  const showTile = showWash && !hidePlaceTile;
 
   return (
     <View
@@ -98,7 +94,7 @@ export default function ScreenHeader({
       ) : null}
 
       <View style={styles.row}>
-        {showTile && place ? (
+        {showWash && place ? (
           <Animated.View style={[styles.tile, { backgroundColor: tileColor }]}>
             <LocationIcon location={place} size={22} color="#FFFFFF" weight="regular" />
           </Animated.View>

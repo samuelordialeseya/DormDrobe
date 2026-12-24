@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Links opened inside Messenger, Facebook, Instagram and TikTok suggest Safari or Chrome first**, with a Copy Link button, because a closet started in those apps' own browsers may not show up elsewhere. You can still continue there, and a closet already started there opens as before (`public/site.js`).
+- **Messages lead to what they are about**: tap "Logged…" to open the Wear Log, "Added…" to open the piece, "Packed…" to open the bag, and so on. A second line says where the tap leads (`src/utils/destinations.ts`). Undo stays its own button. While Add Item, Pack Bag or Guided Fit is open, a tap only closes the message.
+- **A simpler top of Closet**: one row holds the Dorm/Home switch, search and filter, with plain tabs below. Clothing types, School uniform and Show all places moved into a Filter card, and filters that are on show as small tags you can remove.
+- **Quick actions at the top of Home**: Get Dressed, Pack Bag and Add Clothes are now three buttons side by side.
 - **Real photos for the sample clothes**: 41 cut-out photos from Unsplash and Pexels replace the drawings, and names, colors and brands now match them. They are part of the app, so they work offline. Untouched samples in an existing closet switch over by themselves; renamed or changed ones stay as they were. Underwear and socks keep their badges.
 - **Back works like in an app**: it closes the open garment, dialog or task first, steps back through Guided Fit, then goes to Home, then leaves. Before, one press left DormDrobe from anywhere (`src/utils/backLayers.ts`).
 - **One kind of sheet** (`src/components/Sheet.tsx`): a garment, Add Item, Pack Bag, Unpack, Wear Again and Save to Lookbook all open the same way and close by pulling down anywhere on their top area, not only the small handle.
@@ -42,6 +46,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **No more drawn iPhone**: tablets and phones turned sideways now use the whole screen, and computers show the app as a plain centered column (`AppShell` replaces `DeviceFrame`).
 
 ### Fixed
+- **Privacy and the footer in Settings read cleanly**: the long paragraph under Privacy is now a short line in each row, Turn On looks like a button, Expo Go no longer shows an empty Privacy section, and the footer is centered in short lines.
+- **Cards slide down from anywhere**, not only by their top area, and a short card like the place name one no longer needs a longer pull than the screen has room for.
+- **No more ringing buzz in Expo Go**: iPhones played a long phone-call vibration for every tap. The short ticks in Android browsers and the installed app are unchanged.
 - **Phones turned sideways**: Fit Gen on the Outfits tab was stuck under the tab bar, and long sheets now scroll to their last button.
 - **A double tap can't answer a question or close a sheet** that has just opened under your finger.
 - **Long place names** are shortened in the Dorm/Home switch instead of printing over each other, and longer warnings are shown in full.

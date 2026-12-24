@@ -6,7 +6,6 @@ import {
   Animated,
   Image,
   TextInput,
-  ScrollView,
 } from 'react-native';
 import Tap from './Tap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -31,8 +30,9 @@ import PressableScale from './PressableScale';
 import StatusBadge from './StatusBadge';
 import { useRewearPrompt } from './RewearPromptModal';
 import ConfirmDialog from './ConfirmDialog';
-import Sheet, { SheetCloseButton } from './Sheet';
+import Sheet, { SheetCloseButton, SheetScrollView } from './Sheet';
 import haptics from '../utils/haptics';
+import { toCloset, toPiece } from '../utils/destinations';
 import {
   CategoryIcon,
   LocationIcon,
@@ -227,6 +227,7 @@ export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: P
     showToast({
       message: toastMessage,
       type: 'success',
+      to: toPiece(activeItem.id),
       action: {
         label: 'Undo',
         onPress: () => updateItem(activeItem.id, prevSnapshot),
@@ -305,6 +306,7 @@ export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: P
       showToast({
         message: `Removed ${name}`,
         type: 'info',
+        to: toCloset(),
         action: { label: 'Undo', onPress: undo },
       });
     });
@@ -395,7 +397,7 @@ export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: P
         </>
       }
     >
-          <ScrollView
+          <SheetScrollView
             showsVerticalScrollIndicator={false}
             contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(insets.bottom + 16, 32) }]}
             keyboardShouldPersistTaps="handled"
@@ -690,7 +692,7 @@ export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: P
                 <Text style={styles.actionBtnDeleteText}>Delete</Text>
               </PressableScale>
             </View>
-          </ScrollView>
+          </SheetScrollView>
     </Sheet>
   );
 }

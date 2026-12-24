@@ -35,6 +35,7 @@ import PressableScale from './PressableScale';
 import { useRewearPrompt } from './RewearPromptModal';
 import DiscardDialog from './DiscardDialog';
 import { BackLevel, useBackLayer } from '../utils/backLayers';
+import { useTaskOpen } from '../utils/tabs';
 import { Colors, FontSize, Radii, Spacing } from '../theme/theme';
 import {
   CategoryIcon,
@@ -99,6 +100,7 @@ export default function WearWizardFlow({
     getLocationLabel,
   } = useWardrobe();
 
+  useTaskOpen(true);
   const place = getLocationLabel(currentLocation);
   const { requestWear, rewearModal } = useRewearPrompt();
 

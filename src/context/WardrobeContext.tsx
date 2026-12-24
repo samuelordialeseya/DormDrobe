@@ -27,6 +27,7 @@ import { AppStorage, StaleTabError, type CommitOptions, type StorageEntries } fr
 import { fillPhotosInText, splitPhotos } from '../utils/photoRecords';
 import { KEYS, WardrobeRecords, mergeStranded, readBackup, readStored, toEntries, BACKUP_FORMAT } from '../utils/records';
 import SonnerToast, { ToastConfig } from '../components/SonnerToast';
+import { toCloset, toLookbook, toPiece, toSettings, toWearLog } from '../utils/destinations';
 
 // ─── Outfit slots that point at a clothing item ──────────────────────
 const OUTFIT_SLOTS = ['topId', 'bottomId', 'shoesId', 'outerwearId', 'accessoriesId', 'socksId', 'underwearId'] as const;
@@ -235,10 +236,11 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       showToast({
         message: "Some saved data couldn't be read. The original was kept and is included when you export a backup.",
         type: 'warning',
+        to: toSettings,
         duration: 12000,
       });
     } else if (recovered) {
-      showToast({ message: `Recovered ${recovered} change${recovered > 1 ? 's' : ''} saved while storage was limited`, type: 'success' });
+      showToast({ message: `Recovered ${recovered} change${recovered > 1 ? 's' : ''} saved while storage was limited`, type: 'success', to: toCloset() });
     }
   }, [showRecords, showToast]);
 
@@ -272,7 +274,7 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
     try {
       await load();
       if (changedWhileSwapping.current) {
-        showToast({ message: 'Your closet changed in another tab, so your last change was not saved. Please try it again.', type: 'warning', duration: 8000 });
+        showToast({ message: 'Your closet changed in another tab, so your last change was not saved. Please try it again.', type: 'warning', to: toCloset(), duration: 8000 });
       }
     } catch (err) {
       console.warn('[DormDrobe] Reload error:', err);
@@ -304,7 +306,7 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       console.warn('[DormDrobe] Failed to save', err);
       for (const name of changed) if (saved.current) saved.current = { ...saved.current, [name]: null };
       // Replaces the "done" message this change already showed.
-      showToast({ message: "That change isn't saved yet. Export a backup in Settings before you leave.", type: 'warning', duration: 8000 });
+      showToast({ message: "That change isn't saved yet. Export a backup in Settings before you leave.", type: 'warning', to: toSettings, duration: 8000 });
     });
   }, [items, savedOutfits, wearHistory, locationNames, currentLocation, reloadFromOtherTab, showToast]);
 
@@ -382,6 +384,7 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       showToast({
         message: `Added ${newItems.length} items to wardrobe`,
         type: 'success',
+        to: toCloset('all', newItems),
         action: {
           label: 'Undo',
           onPress: () => {
@@ -428,6 +431,7 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       showToast({
         message: `Duplicated as "${newName}"`,
         type: 'success',
+        to: toPiece(duplicate.id),
         action: {
           label: 'Undo',
           onPress: () => {
@@ -570,6 +574,7 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
         showToast({
           message: toastMessage,
           type: 'success',
+          to: toCloset(DIRTY_STATUSES.includes(newStatus) ? 'laundry' : 'clean', items.filter((it) => idSet.has(it.id))),
           action: {
             label: 'Undo',
             onPress: () => writeStatusAndWear(snapshot),
@@ -615,6 +620,7 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       showToast({
         message,
         type: 'success',
+        to: nextStatus === 'worn' ? toWearLog : toCloset(nextStatus === 'clean' ? 'clean' : 'laundry', [target]),
         action: {
           label: 'Undo',
           onPress: () => {
@@ -652,6 +658,7 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       showToast({
         message: `Wearing ${target.name} again · Worn ${nextCount}x`,
         type: 'success',
+        to: toWearLog,
         action: {
           label: 'Undo',
           onPress: () => {
@@ -750,6 +757,8 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       showToast({
         message: `Unpacked ${count} item${count > 1 ? 's' : ''} to ${getLocationLabel(toLocation)}${note}`,
         type: 'success',
+        // Not the bag they were in a moment ago
+        to: toCloset('all', bagItems.map((it) => ({ ...it, location: toLocation }))),
         action: {
           label: 'Undo',
           // Restores only the unpacked items (location + their own previous status).
@@ -770,6 +779,7 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       showToast({
         message: `Saved "${outfit.name}" to Lookbook`,
         type: 'success',
+        to: toLookbook,
       });
     },
     [showToast],
@@ -786,6 +796,7 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       showToast({
         message: `Removed "${target?.name ?? 'outfit'}" from Lookbook`,
         type: 'info',
+        to: toLookbook,
         action: target
           ? {
               label: 'Undo',
@@ -869,6 +880,7 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       showToast({
         message: outfitName ? `Logged "${outfitName}" as worn` : 'Logged outfit as worn today',
         type: 'success',
+        to: toWearLog,
         action: {
           label: 'Undo',
           onPress: () => {
@@ -909,6 +921,7 @@ export function WardrobeProvider({ children }: { children: ReactNode }) {
       showToast({
         message: `Removed ${target?.outfitName || 'wear entry'} from log`,
         type: 'info',
+        to: toWearLog,
         action: target
           ? {
               label: 'Undo',

@@ -73,6 +73,12 @@ const screens = [
   ['closet', a => a.tab('Closet')],
   ['closet-laundry', a => a.page.getByRole('tab', {name: /^Laundry|^Worn/}).click()],
   ['closet-bag', a => a.page.getByRole('tab', {name: /Bag/}).click()],
+  ['closet-filter', async a => {
+    await a.page.getByRole('tab', {name: /^All/}).click()
+    await a.page.getByRole('button', {name: 'Filter', exact: true}).click()
+    await a.page.getByRole('dialog').getByText('Tops', {exact: true}).click()
+  }, a => a.page.keyboard.press('Escape')],
+  ['closet-filtered', async a => { await a.page.getByLabel('Remove filter Tops').waitFor() }, a => a.page.getByLabel('Remove filter Tops').click()],
   ['closet-no-match', async a => {
     await a.page.getByRole('tab', {name: /^All/}).click()
     await a.page.getByLabel('Search closet').click()

@@ -4,10 +4,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useWardrobe } from '../context/WardrobeContext';
 import { switchTab } from '../utils/tabs';
+import { toCloset } from '../utils/destinations';
 import ClothingCard from '../components/ClothingCard';
 import DiscardDialog from '../components/DiscardDialog';
 import PressableScale from '../components/PressableScale';
-import Sheet, { SheetHeader } from '../components/Sheet';
+import Sheet, { SheetHeader, SheetScrollView } from '../components/Sheet';
 import Tap from '../components/Tap';
 import { Luggage, X } from '../components/AppIcons';
 import { Category, isDirtyStatus, isReadyStatus, isSockItem } from '../types/wardrobe';
@@ -110,6 +111,7 @@ export default function PackBagScreen() {
     showToast({
       message: `Packed ${ids.length} item${ids.length > 1 ? 's' : ''} in your Transit Bag`,
       type: 'success',
+      to: toCloset('bag'),
       action: {
         label: 'Undo',
         onPress: () => batchMoveItems(ids, currentLocation),
@@ -194,6 +196,7 @@ export default function PackBagScreen() {
       <FlatList
         data={packable}
         extraData={selectedIds}
+        renderScrollComponent={(props) => <SheetScrollView {...props} />}
         keyExtractor={(it) => it.id}
         renderItem={({ item }) => (
           <ClothingCard

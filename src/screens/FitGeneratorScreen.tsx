@@ -20,7 +20,7 @@ import OutfitTierSeparator from '../components/OutfitTierSeparator';
 import WearWizardFlow from '../components/WearWizardFlow';
 import { useRewearPrompt } from '../components/RewearPromptModal';
 import PressableScale from '../components/PressableScale';
-import Sheet, { SheetCloseButton, SheetHeader } from '../components/Sheet';
+import Sheet, { SheetCloseButton, SheetHeader, SheetScrollView } from '../components/Sheet';
 import FadeSlideIn from '../components/FadeSlideIn';
 import LiquidGlassLocationSwitch from '../components/LiquidGlassLocationSwitch';
 import ScreenHeader from '../components/ScreenHeader';
@@ -223,6 +223,14 @@ export default function FitGeneratorScreen() {
       navigation.setParams({ startWizard: undefined });
     }
   }, [route.params?.startWizard, navigation, setIsWearWizardSession]);
+
+  // A tapped message leads to the Lookbook or Wear Log
+  useEffect(() => {
+    if (!route.params?.section) return;
+    setActiveTab(route.params.section);
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+    navigation.setParams({ section: undefined });
+  }, [route.params?.section, navigation]);
 
   // Mode select handlers
   const handleSelectGuidedFit = () => {
@@ -1150,7 +1158,7 @@ export default function FitGeneratorScreen() {
             </SheetHeader>
           }
         >
-            <ScrollView
+            <SheetScrollView
               keyboardShouldPersistTaps="handled"
               contentContainerStyle={{ paddingHorizontal: Spacing.xl, paddingBottom: insets.bottom + Spacing.xl }}
             >
@@ -1190,7 +1198,7 @@ export default function FitGeneratorScreen() {
               >
                 <Text style={styles.modalDoneText}>Save Outfit</Text>
               </PressableScale>
-            </ScrollView>
+            </SheetScrollView>
         </Sheet>
       </SafeAreaView>
       {rewearModal}

@@ -1,4 +1,4 @@
-import { Platform, Vibration } from 'react-native';
+import { Platform } from 'react-native';
 
 /**
  * Tiny haptics layer, shaped like the native vocabulary (selection / impact /
@@ -6,6 +6,8 @@ import { Platform, Vibration } from 'react-native';
  *
  * - Android browsers & installed PWA: Vibration API (navigator.vibrate).
  * - iOS Safari: the Vibration API does not exist, so every call is a silent no-op.
+ * - Native builds and Expo Go: silent. React Native's Vibration ignores short lengths on
+ *   iPhones and plays the full ringing buzz; a real tap there needs expo-haptics.
  * - Respects prefers-reduced-motion as a "less physical feedback" preference.
  *
  * Patterns are kept very short on purpose: long buzzes feel like a web page,
@@ -22,12 +24,8 @@ function reducedMotion(): boolean {
 function buzz(pattern: Pattern) {
   if (reducedMotion()) return;
   try {
-    if (Platform.OS === 'web') {
-      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-        navigator.vibrate(pattern);
-      }
-    } else {
-      Vibration.vibrate(pattern as any);
+    if (Platform.OS === 'web' && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(pattern);
     }
   } catch {
     // Some browsers throw when vibrate is called outside a user gesture; ignore.

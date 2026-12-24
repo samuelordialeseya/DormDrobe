@@ -3,14 +3,13 @@ import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DIRTY_STATUSES, UnpackStatusAction } from '../types/wardrobe';
 import { Colors, FontSize, Radii, Spacing } from '../theme/theme';
 import { useWardrobe } from '../context/WardrobeContext';
 import PressableScale from './PressableScale';
-import Sheet, { SheetHeader } from './Sheet';
+import Sheet, { SheetHeader, SheetScrollView } from './Sheet';
 
 interface PromptProps {
   visible: boolean;
@@ -68,7 +67,7 @@ export function UnpackPromptModal({ visible, onClose }: PromptProps) {
         />
       }
     >
-        <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.lg }]}>
+        <SheetScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.lg }]}>
           <View style={styles.optionList}>
             {options.map((opt) => (
               <PressableScale
@@ -90,7 +89,7 @@ export function UnpackPromptModal({ visible, onClose }: PromptProps) {
           <PressableScale onPress={onClose} scaleTo={0.96} style={styles.cancelWrap}>
             <Text style={styles.cancelText}>Cancel</Text>
           </PressableScale>
-        </ScrollView>
+        </SheetScrollView>
     </Sheet>
   );
 }

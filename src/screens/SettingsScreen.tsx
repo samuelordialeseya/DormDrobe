@@ -15,12 +15,13 @@ import app from '../../app.json';
 import { useWardrobe } from '../context/WardrobeContext';
 import { DEFAULT_LOCATION_NAMES, Location } from '../types/wardrobe';
 import { useScrollToTopOnTab } from '../utils/tabs';
+import { toCloset, toSettings } from '../utils/destinations';
 import { restartApp } from '../utils/backLayers';
 import { AppStorage, isStoragePersisted, requestPersistentStorage } from '../utils/storage';
 import { Colors, FontSize, Radii, Spacing } from '../theme/theme';
 import ScreenHeader from '../components/ScreenHeader';
 import PressableScale from '../components/PressableScale';
-import Sheet, { SheetCloseButton, SheetHeader } from '../components/Sheet';
+import Sheet, { SheetCloseButton, SheetHeader, SheetScrollView } from '../components/Sheet';
 import { ScreenDialog } from '../components/ConfirmDialog';
 import DormDrobeLogo from '../components/DormDrobeLogo';
 import { ToastConfig } from '../components/SonnerToast';
@@ -94,7 +95,7 @@ export default function SettingsScreen() {
       isSaving.current = false;
     }
     setRenameOpen(false);
-    showToast({ message: 'Place name saved!', type: 'success' });
+    showToast({ message: 'Place name saved!', type: 'success', to: toSettings });
   };
 
   // ── Counts ───────────────────────────────────────────────────────
@@ -110,8 +111,8 @@ export default function SettingsScreen() {
     const granted = await requestPersistentStorage();
     setIsPersisted(granted);
     showToast(granted
-      ? { message: 'Protected Storage is on. Keep a backup too.', type: 'success' }
-      : { message: 'Your browser left Protected Storage off. Keep a backup.', type: 'info' });
+      ? { message: 'Protected Storage is on. Keep a backup too.', type: 'success', to: toSettings }
+      : { message: 'Your browser left Protected Storage off. Keep a backup.', type: 'info', to: toSettings });
   };
 
   // ── Backup ───────────────────────────────────────────────────────
@@ -136,16 +137,16 @@ export default function SettingsScreen() {
         document.body.removeChild(a);
         // Safari can still be reading the file right after click()
         setTimeout(() => URL.revokeObjectURL(url), 60_000);
-        showToast({ message: `Backup downloading: ${filename}`, type: 'success' });
+        showToast({ message: `Backup downloading: ${filename}`, type: 'success', to: toSettings });
       } else {
         await Share.share({
           message: jsonStr,
           title: filename,
         });
-        showToast({ message: 'Wardrobe backup generated!', type: 'success' });
+        showToast({ message: 'Wardrobe backup generated!', type: 'success', to: toSettings });
       }
     } catch (err: any) {
-      showToast({ message: `Export failed: ${err?.message || 'could not export wardrobe backup.'}`, type: 'warning' });
+      showToast({ message: `Export failed: ${err?.message || 'could not export wardrobe backup.'}`, type: 'warning', to: toSettings });
     } finally {
       setIsExporting(false);
     }
@@ -176,16 +177,17 @@ export default function SettingsScreen() {
   const restore = async (file: File): Promise<Message> => {
     try {
       const res = await restoreBackup(await file.text());
-      if (!res.success) return { message: `Restore failed: ${res.error || 'invalid backup file.'}`, type: 'warning' };
+      if (!res.success) return { message: `Restore failed: ${res.error || 'invalid backup file.'}`, type: 'warning', to: toSettings };
       const left = res.droppedPhotos;
       return {
         message: `Restored ${res.count} garment${res.count === 1 ? '' : 's'}` + (left
           ? `. ${left} photo${left > 1 ? 's were' : ' was'} stored outside the backup and left out.` : ''),
         type: left ? 'warning' : 'success',
+        to: toCloset(),
         duration: left ? 9000 : undefined,
       };
     } catch (err: any) {
-      return { message: `Couldn't read that file: ${err?.message || 'unknown error'}`, type: 'warning' };
+      return { message: `Couldn't read that file: ${err?.message || 'unknown error'}`, type: 'warning', to: toSettings };
     }
   };
 
@@ -209,7 +211,7 @@ export default function SettingsScreen() {
       confirm: 'Yes, Load Samples',
       run: async () => {
         await resetToSeedData();
-        return { message: 'Sample wardrobe loaded.', type: 'success' };
+        return { message: 'Sample wardrobe loaded.', type: 'success', to: toCloset() };
       },
     },
     clear: {
@@ -218,7 +220,7 @@ export default function SettingsScreen() {
       confirm: 'Yes, Clear All',
       run: async () => {
         await clearAllData();
-        return { message: 'Wardrobe cleared to 0 items.', type: 'info' };
+        return { message: 'Wardrobe cleared to 0 items.', type: 'info', to: toCloset() };
       },
     },
     erase: {
@@ -240,7 +242,7 @@ export default function SettingsScreen() {
     try {
       result = await asked.run();
     } catch (err: any) {
-      result = { message: err?.message || 'Action failed', type: 'warning' };
+      result = { message: err?.message || 'Action failed', type: 'warning', to: toSettings };
     }
     if (!result) return;
     setIsWorking(false);
@@ -284,16 +286,21 @@ export default function SettingsScreen() {
           <Group
             title="Privacy"
             note={
-              'Your photos, clothing, place names and wear logs stay on this device. ' +
-              (isWeb ? 'Clearing browser data can erase them. ' : '') +
-              'Export a backup before switching devices.' +
-              (isWeb ? ' Protected Storage asks the browser to keep your wardrobe when space runs low.' : '')
+              isWeb
+                ? 'Clearing browser data can erase your closet. Export a backup now and then, and before switching devices.'
+                : 'Export a backup before switching devices.'
             }
           >
+            <Row
+              label="Stays on This Device"
+              detail="Photos, clothes, places and wear logs"
+            />
             {isWeb && (
               <Row
                 label="Protected Storage"
+                detail="Helps keep your closet when space is low"
                 value={isPersisted ? 'On' : 'Turn On'}
+                button={!isPersisted}
                 onPress={protectStorage}
                 chevron={false}
               />
@@ -332,8 +339,10 @@ export default function SettingsScreen() {
           </Group>
 
           <View style={styles.brand}>
-            <DormDrobeLogo size={36} showWordmark />
-            <Text style={styles.brandText}>Made by Samuel Ordiales for life between home and dorm.</Text>
+            <DormDrobeLogo size={44} />
+            <Text style={styles.brandName}>DormDrobe</Text>
+            <Text style={styles.brandText}>For life between home and dorm</Text>
+            <Text style={styles.brandText}>Made by Samuel Ordiales</Text>
             {!isWeb && <Text style={styles.brandText}>Version {app.expo.version}</Text>}
           </View>
         </ScrollView>
@@ -349,7 +358,7 @@ export default function SettingsScreen() {
           </SheetHeader>
         }
       >
-        <ScrollView
+        <SheetScrollView
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingTop: Spacing.xs, paddingHorizontal: Spacing.xl, paddingBottom: insets.bottom + Spacing.xl }}
         >
@@ -372,7 +381,7 @@ export default function SettingsScreen() {
           <PressableScale onPress={saveName} style={styles.saveBtn}>
             <Text style={styles.saveText}>Save</Text>
           </PressableScale>
-        </ScrollView>
+        </SheetScrollView>
       </Sheet>
 
       <Sheet
@@ -385,7 +394,7 @@ export default function SettingsScreen() {
           </SheetHeader>
         }
       >
-        <ScrollView contentContainerStyle={{ paddingHorizontal: Spacing.lg, paddingBottom: insets.bottom + Spacing.xl }}>
+        <SheetScrollView contentContainerStyle={{ paddingHorizontal: Spacing.lg, paddingBottom: insets.bottom + Spacing.xl }}>
           <Group>
             <Row label="Total Pieces" value={items.length} valueColor={Colors.textPrimary} />
             <Row label="Clean & Ready" value={countItems({ status: 'clean' })} valueColor={Colors.statusClean} />
@@ -406,7 +415,7 @@ export default function SettingsScreen() {
               />
             ))}
           </Group>
-        </ScrollView>
+        </SheetScrollView>
       </Sheet>
 
       {asked && (
@@ -452,6 +461,8 @@ function Group({ title, note, children }: { title?: string; note?: string; child
 
 interface RowProps {
   label: string;
+  /** A short explanation under the label. */
+  detail?: string;
   value?: string | number;
   valueColor?: string;
   icon?: React.ReactNode;
@@ -460,20 +471,33 @@ interface RowProps {
   href?: string;
   /** Off for rows that do their work right here instead of opening something. */
   chevron?: boolean;
+  /** Draws the value as a small button, for something waiting to be turned on. */
+  button?: boolean;
   danger?: boolean;
 }
 
 /** One line of a group. Tappable when it has `onPress` or `href`. */
-function Row({ label, value, valueColor, icon, onPress, href, chevron = true, danger }: RowProps) {
+function Row({ label, detail, value, valueColor, icon, onPress, href, chevron = true, button, danger }: RowProps) {
   const tappable = !!(onPress || href);
-  const words = typeof value === 'string'; // may be long, so it gives way instead of the label
+  const words = typeof value === 'string' && !detail; // may be long, so it gives way instead of the label
   const content = (
     <>
       {icon && <View style={styles.fixed}>{icon}</View>}
-      <Text style={[styles.rowLabel, !words && styles.fill, danger && styles.rowLabelDanger]} numberOfLines={2}>
-        {label}
-      </Text>
-      {value !== undefined && (
+      {detail ? (
+        <View style={styles.fill}>
+          <Text style={styles.rowLabel}>{label}</Text>
+          <Text style={styles.rowDetail}>{detail}</Text>
+        </View>
+      ) : (
+        <Text style={[styles.rowLabel, !words && styles.fill, danger && styles.rowLabelDanger]} numberOfLines={2}>
+          {label}
+        </Text>
+      )}
+      {button ? (
+        <View style={styles.rowButton}>
+          <Text style={styles.rowButtonText}>{value}</Text>
+        </View>
+      ) : value !== undefined && (
         <Text
           style={[styles.rowValue, words ? styles.fill : styles.fixed, valueColor !== undefined && { color: valueColor, fontWeight: '700' }]}
           numberOfLines={1}
@@ -562,6 +586,24 @@ const styles = StyleSheet.create({
   rowLabelDanger: {
     color: Colors.statusMisplaced,
   },
+  rowDetail: {
+    color: Colors.textTertiary,
+    fontSize: FontSize.subhead,
+    lineHeight: 18,
+    marginTop: 1,
+  },
+  rowButton: {
+    flexShrink: 0,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 6,
+    borderRadius: Radii.pill,
+    backgroundColor: Colors.accent,
+  },
+  rowButtonText: {
+    color: Colors.white,
+    fontSize: FontSize.subhead,
+    fontWeight: '600',
+  },
   rowValue: {
     color: Colors.textTertiary,
     fontSize: FontSize.body,
@@ -571,8 +613,15 @@ const styles = StyleSheet.create({
   // ── Brand footer ──
   brand: {
     alignItems: 'center',
-    gap: Spacing.sm,
-    paddingTop: Spacing.sm,
+    gap: 2,
+    paddingTop: Spacing.lg,
+    paddingHorizontal: Spacing.lg,
+  },
+  brandName: {
+    color: Colors.textPrimary,
+    fontSize: FontSize.body,
+    fontWeight: '700',
+    marginTop: Spacing.sm,
   },
   brandText: {
     color: Colors.textTertiary,

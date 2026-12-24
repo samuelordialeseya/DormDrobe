@@ -120,7 +120,7 @@ export default function LiquidGlassTabBar({
   useEffect(() => rememberTab(current), [current]);
   // `navigate` would also close a sheet above the tabs; `jumpTo` only switches
   useEffect(
-    () => registerTabs((name) => navigation.dispatch(TabActions.jumpTo(name))),
+    () => registerTabs((name, params) => navigation.dispatch(TabActions.jumpTo(name, params))),
     [navigation],
   );
 

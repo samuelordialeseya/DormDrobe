@@ -1,7 +1,8 @@
-import { ComponentRef, RefObject, useEffect } from 'react';
+import { ComponentRef, RefObject, useEffect, useSyncExternalStore } from 'react';
 import { ScrollView } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { prefersReducedMotion } from './useReducedMotion';
+import type { Destination } from './destinations';
 
 const KEY = '@dormdrobe/tab';
 const TABS = ['Home', 'Closet', 'FitGen', 'Settings'];
@@ -20,6 +21,8 @@ export function lastTab(): string {
 }
 
 export function rememberTab(name: string) {
+  current = name;
+  announce();
   try {
     sessionStorage.setItem(KEY, name);
   } catch {
@@ -35,10 +38,18 @@ export function forgetTab() {
   }
 }
 
-let showTab: ((name: string) => void) | null = null;
+let showTab: ((name: string, params?: object) => void) | null = null;
+let current = '';
+let openTasks = 0;
+const listeners = new Set<() => void>();
+const announce = () => listeners.forEach((listener) => listener());
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+};
 
 /** The tab bar registers how to switch tabs. Returns the cleanup. */
-export function registerTabs(show: (name: string) => void) {
+export function registerTabs(show: (name: string, params?: object) => void) {
   showTab = show;
   return () => {
     if (showTab === show) showTab = null;
@@ -46,8 +57,27 @@ export function registerTabs(show: (name: string) => void) {
 }
 
 /** Switches the tab under an open sheet, leaving the sheet in place. */
-export function switchTab(name: string) {
-  showTab?.(name);
+export function switchTab(name: string, params?: object) {
+  showTab?.(name, params);
+}
+
+/** Marks a full-screen task (Add Item, Pack Bag, Guided Fit) that a message must not lead away from. */
+export function useTaskOpen(open: boolean) {
+  useEffect(() => {
+    if (!open) return;
+    openTasks++;
+    announce();
+    return () => {
+      openTasks--;
+      announce();
+    };
+  }, [open]);
+}
+
+/** Whether going there now would show something new, without dropping unfinished work. */
+export function useCanGo(to?: Destination) {
+  const can = () => !!to && openTasks === 0 && (!!to.params || to.tab !== current);
+  return useSyncExternalStore(subscribe, can, can);
 }
 
 /** Tapping the tab you are already on scrolls its list to the top. */
