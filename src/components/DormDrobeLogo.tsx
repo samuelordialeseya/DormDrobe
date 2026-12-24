@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import Svg, { Rect, Path, Circle, G } from 'react-native-svg';
-import { Colors } from '../theme/theme';
+import { Colors, FontSize } from '../theme/theme';
 
 interface DormDrobeLogoProps {
   size?: number;
@@ -91,14 +91,14 @@ const styles = StyleSheet.create({
   },
   wordmark: {
     color: Colors.textPrimary,
-    fontSize: 19,
+    fontSize: FontSize.headline,
     fontWeight: '700',
     letterSpacing: -0.45,
     lineHeight: 22,
   },
   subtitle: {
     color: Colors.textTertiary,
-    fontSize: 11.5,
+    fontSize: FontSize.footnote,
     fontWeight: '500',
     letterSpacing: -0.1,
     marginTop: 1,

@@ -179,7 +179,7 @@ await Promise.all([run('photos', {
     const app = await (await open()).seed({clothing: old})
     await app.tab('Settings')
     await app.text('Delete All Local Data').click()
-    await app.text('Delete All').click()
+    await app.answer('Delete All')
     await app.page.locator('#start').waitFor()
     assert.deepEqual(await db.photos(app.page), {})
   },

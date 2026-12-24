@@ -84,11 +84,6 @@ const GLYPHS = {
     "regular": "M236 69.4a16.13 16.13 0 0 0-12.08-5.4H176a48 48 0 0 0-96 0H32.08a16.13 16.13 0 0 0-12 5.4 16 16 0 0 0-3.92 12.48l14.26 120a16 16 0 0 0 16 14.12h163.25a16 16 0 0 0 16-14.12l14.26-120A16 16 0 0 0 236 69.4M128 32a32 32 0 0 1 32 32H96a32 32 0 0 1 32-32m81.76 168a.13.13 0 0 1-.09 0H46.25L32.08 80H80v24a8 8 0 0 0 16 0V80h64v24a8 8 0 0 0 16 0V80h48Z",
     "bold": "M239 66.75A20.12 20.12 0 0 0 224 60h-44.17a52 52 0 0 0-103.66 0H32.08a20 20 0 0 0-19.94 22.35l14.25 120A20.06 20.06 0 0 0 46.33 220h163.34a20.06 20.06 0 0 0 19.94-17.65l14.25-120a20 20 0 0 0-4.86-15.6M128 36a28 28 0 0 1 27.71 24h-55.42A28 28 0 0 1 128 36m78.19 160H49.81L36.5 84H76v20a12 12 0 0 0 24 0V84h56v20a12 12 0 0 0 24 0V84h39.5Z"
   },
-  "ShieldCheck": {
-    "light": "M208 42H48a14 14 0 0 0-14 14v56c0 51.94 25.12 83.4 46.2 100.64 22.73 18.6 45.27 24.89 46.22 25.15a6 6 0 0 0 3.16 0c.95-.26 23.49-6.55 46.22-25.15C196.88 195.4 222 163.94 222 112V56a14 14 0 0 0-14-14m2 70c0 37.76-13.94 68.39-41.44 91.06A131.2 131.2 0 0 1 128 225.72a131 131 0 0 1-40.56-22.66C59.94 180.39 46 149.76 46 112V56a2 2 0 0 1 2-2h160a2 2 0 0 1 2 2Zm-37.76-12.24a6 6 0 0 1 0 8.48l-56 56a6 6 0 0 1-8.48 0l-24-24a6 6 0 0 1 8.48-8.48L112 151.51l51.76-51.75a6 6 0 0 1 8.48 0",
-    "regular": "M208 40H48a16 16 0 0 0-16 16v56c0 52.72 25.52 84.67 46.93 102.19 23.06 18.86 46 25.26 47 25.53a8 8 0 0 0 4.2 0c1-.27 23.91-6.67 47-25.53C198.48 196.67 224 164.72 224 112V56a16 16 0 0 0-16-16m0 72c0 37.07-13.66 67.16-40.6 89.42a129.3 129.3 0 0 1-39.4 22.2 128.3 128.3 0 0 1-38.92-21.81C61.82 179.51 48 149.3 48 112V56h160ZM82.34 141.66a8 8 0 0 1 11.32-11.32L112 148.69l50.34-50.35a8 8 0 0 1 11.32 11.32l-56 56a8 8 0 0 1-11.32 0Z",
-    "bold": "M208 36H48a20 20 0 0 0-20 20v56c0 54.29 26.32 87.22 48.4 105.29 23.71 19.39 47.44 26 48.44 26.29a12.1 12.1 0 0 0 6.32 0c1-.28 24.73-6.9 48.44-26.29 22.08-18.07 48.4-51 48.4-105.29V56a20 20 0 0 0-20-20m-4 76c0 35.71-13.09 64.69-38.91 86.15A126.3 126.3 0 0 1 128 219.38a126.1 126.1 0 0 1-37.09-21.23C65.09 176.69 52 147.71 52 112V60h152ZM79.51 144.49a12 12 0 1 1 17-17L112 143l47.51-47.52a12 12 0 0 1 17 17l-56 56a12 12 0 0 1-17 0Z"
-  },
   "GraduationCap": {
     "light": "m250.82 90.71-120-64a5.94 5.94 0 0 0-5.64 0l-120 64a6 6 0 0 0 0 10.58L34 116.67v49.62a14 14 0 0 0 3.55 9.32C50.42 189.94 79.29 214 128 214a127.2 127.2 0 0 0 50-9.73V240a6 6 0 0 0 12 0v-41.65a113.2 113.2 0 0 0 28.45-22.75 13.9 13.9 0 0 0 3.55-9.31v-49.62l28.82-15.38a6 6 0 0 0 0-10.58M128 202c-44 0-70-21.56-81.52-34.41a2 2 0 0 1-.48-1.3v-43.22l79.18 42.22a6 6 0 0 0 5.64 0L178 140.13v51c-13 6.22-29.55 10.87-50 10.87m82-35.71a2 2 0 0 1-.48 1.3A100.3 100.3 0 0 1 190 184.3v-50.57l20-10.66Zm-22.15-45a6.3 6.3 0 0 0-1-.71l-56-29.86a6 6 0 0 0-5.64 10.58l50.04 26.7L128 153.2 20.75 96 128 38.8 235.25 96Z",
     "regular": "m251.76 88.94-120-64a8 8 0 0 0-7.52 0l-120 64a8 8 0 0 0 0 14.12L32 117.87v48.42a15.9 15.9 0 0 0 4.06 10.65C49.16 191.53 78.51 216 128 216a130 130 0 0 0 48-8.76V240a8 8 0 0 0 16 0v-40.49a115.6 115.6 0 0 0 27.94-22.57 15.9 15.9 0 0 0 4.06-10.65v-48.42l27.76-14.81a8 8 0 0 0 0-14.12M128 200c-43.27 0-68.72-21.14-80-33.71V126.4l76.24 40.66a8 8 0 0 0 7.52 0L176 143.47v46.34c-12.6 5.88-28.48 10.19-48 10.19m80-33.75a97.8 97.8 0 0 1-16 14.25v-45.57l16-8.53Zm-20-47.31-.22-.13-56-29.87a8 8 0 0 0-7.52 14.12L171 128l-43 22.93L25 96l103-54.93L231 96Z",
@@ -139,6 +134,9 @@ const GLYPHS = {
     "regular": "M208 56h-27.72l-13.63-20.44A8 8 0 0 0 160 32H96a8 8 0 0 0-6.65 3.56L75.71 56H48a24 24 0 0 0-24 24v112a24 24 0 0 0 24 24h160a24 24 0 0 0 24-24V80a24 24 0 0 0-24-24m8 136a8 8 0 0 1-8 8H48a8 8 0 0 1-8-8V80a8 8 0 0 1 8-8h32a8 8 0 0 0 6.66-3.56L100.28 48h55.43l13.63 20.44A8 8 0 0 0 176 72h32a8 8 0 0 1 8 8ZM128 88a44 44 0 1 0 44 44 44.05 44.05 0 0 0-44-44m0 72a28 28 0 1 1 28-28 28 28 0 0 1-28 28",
     "bold": "M208 52h-25.58L170 33.34A12 12 0 0 0 160 28H96a12 12 0 0 0-10 5.34L73.57 52H48a28 28 0 0 0-28 28v112a28 28 0 0 0 28 28h160a28 28 0 0 0 28-28V80a28 28 0 0 0-28-28m4 140a4 4 0 0 1-4 4H48a4 4 0 0 1-4-4V80a4 4 0 0 1 4-4h32a12 12 0 0 0 10-5.34L102.42 52h51.15L166 70.66A12 12 0 0 0 176 76h32a4 4 0 0 1 4 4ZM128 84a48 48 0 1 0 48 48 48.05 48.05 0 0 0-48-48m0 72a24 24 0 1 1 24-24 24 24 0 0 1-24 24"
   },
+  "Image": {
+    "light": "M216 42H40a14 14 0 0 0-14 14v144a14 14 0 0 0 14 14h176a14 14 0 0 0 14-14V56a14 14 0 0 0-14-14M40 54h176a2 2 0 0 1 2 2v107.57l-29.47-29.47a14 14 0 0 0-19.8 0l-21.42 21.42-45.41-45.42a14 14 0 0 0-19.8 0L38 154.2V56a2 2 0 0 1 2-2m-2 146v-28.83l52.58-52.58a2 2 0 0 1 2.84 0L176.83 202H40a2 2 0 0 1-2-2m178 2h-22.2l-38-38 21.41-21.42a2 2 0 0 1 2.83 0l38 38V200a2 2 0 0 1-2 2m-70-102a10 10 0 1 1 10 10 10 10 0 0 1-10-10"
+  },
   "MagnifyingGlass": {
     "light": "m228.24 219.76-51.38-51.38a86.15 86.15 0 1 0-8.48 8.48l51.38 51.38a6 6 0 0 0 8.48-8.48M38 112a74 74 0 1 1 74 74 74.09 74.09 0 0 1-74-74",
     "regular": "m229.66 218.34-50.07-50.06a88.11 88.11 0 1 0-11.31 11.31l50.06 50.07a8 8 0 0 0 11.32-11.32M40 112a72 72 0 1 1 72 72 72.08 72.08 0 0 1-72-72",
@@ -153,11 +151,6 @@ const GLYPHS = {
     "light": "M222 128a94 94 0 0 1-92.74 94H128a93.43 93.43 0 0 1-64.5-25.65 6 6 0 1 1 8.24-8.72A82 82 0 1 0 70 70l-.19.19L39.44 98H72a6 6 0 0 1 0 12H24a6 6 0 0 1-6-6V56a6 6 0 0 1 12 0v34.34L61.63 61.4A94 94 0 0 1 222 128",
     "regular": "M224 128a96 96 0 0 1-94.71 96H128a95.38 95.38 0 0 1-65.9-26.2 8 8 0 0 1 11-11.63 80 80 0 1 0-1.67-114.78 3 3 0 0 1-.26.25L44.59 96H72a8 8 0 0 1 0 16H24a8 8 0 0 1-8-8V56a8 8 0 0 1 16 0v29.8L60.25 60A96 96 0 0 1 224 128",
     "bold": "M228 128a100 100 0 0 1-98.66 100H128a99.4 99.4 0 0 1-68.62-27.29 12 12 0 0 1 16.48-17.45 76 76 0 1 0-1.57-109c-.13.13-.25.25-.39.37L54.89 92H72a12 12 0 0 1 0 24H24a12 12 0 0 1-12-12V56a12 12 0 0 1 24 0v20.72l21.48-19.66A100 100 0 0 1 228 128"
-  },
-  "ChartBar": {
-    "light": "M224 202h-10V40a6 6 0 0 0-6-6h-56a6 6 0 0 0-6 6v42H96a6 6 0 0 0-6 6v42H48a6 6 0 0 0-6 6v66H32a6 6 0 0 0 0 12h192a6 6 0 0 0 0-12M158 46h44v156h-44Zm-56 48h44v108h-44Zm-48 48h36v60H54Z",
-    "regular": "M224 200h-8V40a8 8 0 0 0-8-8h-56a8 8 0 0 0-8 8v40H96a8 8 0 0 0-8 8v40H48a8 8 0 0 0-8 8v64h-8a8 8 0 0 0 0 16h192a8 8 0 0 0 0-16M160 48h40v152h-40Zm-56 48h40v104h-40Zm-48 48h32v56H56Z",
-    "bold": "M224 196h-4V40a12 12 0 0 0-12-12h-56a12 12 0 0 0-12 12v36H96a12 12 0 0 0-12 12v36H48a12 12 0 0 0-12 12v60h-4a12 12 0 0 0 0 24h192a12 12 0 0 0 0-24M164 52h32v144h-32Zm-56 48h32v96h-32Zm-48 48h24v48H60Z"
   },
   "CloudCheck": {
     "light": "M160 42a86.11 86.11 0 0 0-77.57 48.88A62 62 0 1 0 72 214h88a86 86 0 0 0 0-172m0 160H72a50 50 0 0 1 0-100 51 51 0 0 1 5.91.35A85.6 85.6 0 0 0 74 128a6 6 0 0 0 12 0 74 74 0 1 1 74 74m36.24-94.24a6 6 0 0 1 0 8.48l-48 48a6 6 0 0 1-8.48 0l-24-24a6 6 0 0 1 8.48-8.48L144 151.51l43.76-43.75a6 6 0 0 1 8.48 0",
@@ -219,7 +212,6 @@ export const Pants = (p: AppIconProps) => <PhosphorIcon {...p} paths={GLYPHS.Pan
 export const Sneaker = (p: AppIconProps) => <PhosphorIcon {...p} paths={GLYPHS.Sneaker} />;
 export const TShirt = (p: AppIconProps) => <PhosphorIcon {...p} paths={GLYPHS.TShirt} />;
 export const Tote = (p: AppIconProps) => <PhosphorIcon {...p} paths={GLYPHS.Tote} />;
-export const ShieldCheck = (p: AppIconProps) => <PhosphorIcon {...p} paths={GLYPHS.ShieldCheck} />;
 export const GraduationCap = (p: AppIconProps) => <PhosphorIcon {...p} paths={GLYPHS.GraduationCap} />;
 export const SuitcaseRolling = (p: AppIconProps) => <PhosphorIcon {...p} paths={GLYPHS.SuitcaseRolling} />;
 export const Sparkle = (p: AppIconProps) => <PhosphorIcon {...p} paths={GLYPHS.Sparkle} />;
@@ -229,10 +221,10 @@ export const LockKey = (p: AppIconProps) => <PhosphorIcon {...p} paths={GLYPHS.L
 export const LockKeyOpen = (p: AppIconProps) => <PhosphorIcon {...p} paths={GLYPHS.LockKeyOpen} />;
 export const ShuffleIcon = (p: AppIconProps) => <PhosphorIcon {...p} paths={GLYPHS.Shuffle} />;
 export const CameraIcon = (p: AppIconProps) => <PhosphorIcon {...p} paths={GLYPHS.Camera} />;
+export const ImageIcon = (p: AppIconProps) => <PhosphorIcon {...p} paths={GLYPHS.Image} />;
 export const MagnifyingGlass = (p: AppIconProps) => <PhosphorIcon {...p} paths={GLYPHS.MagnifyingGlass} />;
 export const CheckIcon = (p: AppIconProps) => <PhosphorIcon {...p} paths={GLYPHS.Check} />;
 export const ArrowCounterClockwise = (p: AppIconProps) => <PhosphorIcon {...p} paths={GLYPHS.ArrowCounterClockwise} />;
-export const ChartBar = (p: AppIconProps) => <PhosphorIcon {...p} paths={GLYPHS.ChartBar} />;
 export const CloudCheck = (p: AppIconProps) => <PhosphorIcon {...p} paths={GLYPHS.CloudCheck} />;
 export const CaretRight = (p: AppIconProps) => <PhosphorIcon {...p} paths={GLYPHS.CaretRight} />;
 export const ArrowRightIcon = (p: AppIconProps) => <PhosphorIcon {...p} paths={GLYPHS.ArrowRight} />;
@@ -399,7 +391,6 @@ export const Camera = (p: AppIconProps) => <CameraIcon size={p.size ?? 22} color
 export const Search = (p: AppIconProps) => <MagnifyingGlass size={p.size ?? 18} color={p.color ?? '#1C1C1E'} weight={p.weight ?? 'light'} style={p.style} />;
 export const Check = (p: AppIconProps) => <CheckIcon size={p.size ?? 16} color={p.color ?? '#1C1C1E'} weight={p.weight ?? 'bold'} style={p.style} />;
 export const RotateCcw = (p: AppIconProps) => <ArrowCounterClockwise size={p.size ?? 18} color={p.color ?? '#1C1C1E'} weight={p.weight ?? 'light'} style={p.style} />;
-export const BarChart3 = (p: AppIconProps) => <ChartBar size={p.size ?? 22} color={p.color ?? '#1C1C1E'} weight={p.weight ?? 'light'} style={p.style} />;
 export const Cloud = (p: AppIconProps) => <CloudCheck size={p.size ?? 22} color={p.color ?? '#1C1C1E'} weight={p.weight ?? 'light'} style={p.style} />;
 export const ChevronRight = (p: AppIconProps) => <CaretRight size={p.size ?? 16} color={p.color ?? '#1C1C1E'} weight={p.weight ?? 'bold'} style={p.style} />;
 export const ArrowRight = (p: AppIconProps) => <ArrowRightIcon size={p.size ?? 18} color={p.color ?? '#1C1C1E'} weight={p.weight ?? 'light'} style={p.style} />;
@@ -585,51 +576,6 @@ export function LayoutRowsIcon({
   );
 }
 
-
-export function DownloadSimple({ size = 20, color = '#1C1C1E', style }: AppIconProps) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={style}>
-      <Path
-        d="M12 3v13m0 0l-4-4m4 4l4-4M4 20h16"
-        stroke={color}
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
-}
-
-export function UploadSimple({ size = 20, color = '#1C1C1E', style }: AppIconProps) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={style}>
-      <Path
-        d="M12 16V3m0 0L8 7m4-4l4 4M4 20h16"
-        stroke={color}
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
-}
-
-export function HardDrive({ size = 20, color = '#1C1C1E', style }: AppIconProps) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={style}>
-      <Line x1="22" y1="12" x2="2" y2="12" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-      <Path
-        d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"
-        stroke={color}
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <Line x1="6" y1="16" x2="6.01" y2="16" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-      <Line x1="10" y1="16" x2="10.01" y2="16" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-    </Svg>
-  );
-}
 
 export function Copy({ size = 18, color = '#1C1C1E', style }: AppIconProps) {
   return (

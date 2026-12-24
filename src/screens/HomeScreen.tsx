@@ -30,7 +30,7 @@ import PressableScale from '../components/PressableScale';
 import LiquidGlassLocationSwitch from '../components/LiquidGlassLocationSwitch';
 import ScreenHeader from '../components/ScreenHeader';
 import { useUnpackFlow } from '../components/UnpackPromptModal';
-import { Colors, Radii, Spacing, Typography } from '../theme/theme';
+import { Colors, FontSize, Radii, Spacing } from '../theme/theme';
 import {
   LocationIcon,
   Sparkles,
@@ -513,7 +513,7 @@ export default function HomeScreen() {
                                 : '#116B39',
                           },
                         ]}
-                        numberOfLines={1}
+                        numberOfLines={2}
                       >
                         {minDaysLeft === 0
                           ? `Out of clean ${bottleneck?.label.toLowerCase()}! Wash or unpack soon.`
@@ -719,7 +719,7 @@ export default function HomeScreen() {
                     <Sparkles size={20} color={Colors.textPrimary} />
                   </View>
                   <View style={styles.actionTextWrap}>
-                    <Text style={styles.actionTitle} numberOfLines={1}>Get Dressed</Text>
+                    <Text style={styles.actionTitle} numberOfLines={2}>Get Dressed</Text>
                     <Text style={styles.actionSub} numberOfLines={1} ellipsizeMode="tail">Step-by-step fit</Text>
                   </View>
                 </View>
@@ -731,7 +731,7 @@ export default function HomeScreen() {
                     <Luggage size={20} color={Colors.textPrimary} />
                   </View>
                   <View style={styles.actionTextWrap}>
-                    <Text style={styles.actionTitle} numberOfLines={1}>Pack Bag</Text>
+                    <Text style={styles.actionTitle} numberOfLines={2}>Pack Bag</Text>
                     <Text style={styles.actionSub} numberOfLines={1} ellipsizeMode="tail">Checklist & go</Text>
                   </View>
                 </View>
@@ -747,7 +747,7 @@ export default function HomeScreen() {
                     <Plus size={20} color={Colors.textPrimary} />
                   </View>
                   <View style={styles.actionTextWrap}>
-                    <Text style={styles.actionTitle} numberOfLines={1}>Add Clothes</Text>
+                    <Text style={styles.actionTitle} numberOfLines={2}>Add Clothes</Text>
                     <Text style={styles.actionSub} numberOfLines={1} ellipsizeMode="tail">Log a new piece</Text>
                   </View>
                 </View>
@@ -777,7 +777,7 @@ const styles = StyleSheet.create({
   },
   dateText: {
     color: Colors.textTertiary,
-    fontSize: 13,
+    fontSize: FontSize.subhead,
     fontWeight: '500',
   },
 
@@ -813,14 +813,14 @@ const styles = StyleSheet.create({
   },
   bagTitle: {
     color: Colors.textPrimary,
-    fontSize: 13.5,
+    fontSize: FontSize.subhead,
     fontWeight: '700',
     letterSpacing: -0.2,
     marginBottom: 2,
   },
   bagSub: {
     color: Colors.textTertiary,
-    fontSize: 11,
+    fontSize: FontSize.caption,
   },
   bagBtn: {
     backgroundColor: Colors.locInTransit,
@@ -830,7 +830,7 @@ const styles = StyleSheet.create({
   },
   bagBtnText: {
     color: '#FFFFFF',
-    fontSize: 11.5,
+    fontSize: FontSize.footnote,
     fontWeight: '700',
     letterSpacing: 0.2,
   },
@@ -860,13 +860,13 @@ const styles = StyleSheet.create({
   },
   packPromptTitle: {
     color: Colors.textPrimary,
-    fontSize: 14,
+    fontSize: FontSize.callout,
     fontWeight: '700',
     letterSpacing: -0.2,
   },
   packPromptSub: {
     color: Colors.textTertiary,
-    fontSize: 12,
+    fontSize: FontSize.footnote,
     marginTop: 1,
   },
 
@@ -891,7 +891,7 @@ const styles = StyleSheet.create({
   },
   statusTitle: {
     color: Colors.textPrimary,
-    fontSize: 15,
+    fontSize: FontSize.body,
     fontWeight: '700',
     letterSpacing: -0.2,
   },
@@ -902,7 +902,7 @@ const styles = StyleSheet.create({
   },
   viewAllLink: {
     color: Colors.accent,
-    fontSize: 12.5,
+    fontSize: FontSize.subhead,
     fontWeight: '700',
     letterSpacing: -0.1,
   },
@@ -915,17 +915,18 @@ const styles = StyleSheet.create({
   },
   counterCell: {
     alignItems: 'center',
+    paddingHorizontal: 6,
     paddingVertical: 6,
   },
   counterNum: {
-    fontSize: 32,
+    fontSize: FontSize.largeTitle,
     fontWeight: '700',
     letterSpacing: -1,
   },
   counterLabel: {
     textAlign: 'center',
     color: Colors.textTertiary,
-    fontSize: 11.5,
+    fontSize: FontSize.footnote,
     fontWeight: '600',
     marginTop: 2,
   },
@@ -936,7 +937,7 @@ const styles = StyleSheet.create({
   },
   statusHint: {
     color: Colors.textTertiary,
-    fontSize: 11.5,
+    fontSize: FontSize.footnote,
     textAlign: 'center',
     marginTop: Spacing.md,
   },
@@ -969,13 +970,13 @@ const styles = StyleSheet.create({
   },
   supplyTitle: {
     color: Colors.textTertiary,
-    fontSize: 10.5,
+    fontSize: FontSize.caption,
     fontWeight: '700',
     letterSpacing: 1.1,
   },
   supplySub: {
     color: Colors.textPrimary,
-    fontSize: 14,
+    fontSize: FontSize.callout,
     fontWeight: '700',
     marginTop: 2,
     letterSpacing: -0.2,
@@ -1002,7 +1003,7 @@ const styles = StyleSheet.create({
   },
   viewCleanLink: {
     color: Colors.statusClean,
-    fontSize: 12,
+    fontSize: FontSize.footnote,
     fontWeight: '700',
     letterSpacing: -0.1,
   },
@@ -1030,7 +1031,7 @@ const styles = StyleSheet.create({
   },
   supplyBannerText: {
     flex: 1,
-    fontSize: 12.5,
+    fontSize: FontSize.subhead,
     fontWeight: '600',
     letterSpacing: -0.1,
   },
@@ -1090,17 +1091,17 @@ const styles = StyleSheet.create({
     borderColor: Colors.borderGlass,
   },
   catBadgeRatio: {
-    fontSize: 11.5,
+    fontSize: FontSize.footnote,
     fontWeight: '700',
   },
   catBadgeTotal: {
     color: Colors.textTertiary,
-    fontSize: 10.5,
+    fontSize: FontSize.caption,
     fontWeight: '500',
   },
   catName: {
     color: Colors.textPrimary,
-    fontSize: 13.5,
+    fontSize: FontSize.subhead,
     fontWeight: '700',
     letterSpacing: -0.2,
   },
@@ -1126,7 +1127,7 @@ const styles = StyleSheet.create({
   },
   catStatusText: {
     color: Colors.textTertiary,
-    fontSize: 11.5,
+    fontSize: FontSize.footnote,
     fontWeight: '500',
   },
   expandSupplyTouch: {
@@ -1145,7 +1146,7 @@ const styles = StyleSheet.create({
   },
   expandSupplyText: {
     color: Colors.textSecondary,
-    fontSize: 12,
+    fontSize: FontSize.footnote,
     fontWeight: '600',
     letterSpacing: -0.1,
   },
@@ -1153,7 +1154,7 @@ const styles = StyleSheet.create({
   // Quick actions
   sectionTitle: {
     color: Colors.textTertiary,
-    fontSize: 11,
+    fontSize: FontSize.caption,
     fontWeight: '700',
     letterSpacing: 1.2,
     marginTop: Spacing.lg,
@@ -1199,13 +1200,13 @@ const styles = StyleSheet.create({
   },
   actionTitle: {
     color: Colors.textPrimary,
-    fontSize: 13,
+    fontSize: FontSize.subhead,
     fontWeight: '700',
     letterSpacing: -0.2,
   },
   actionSub: {
     color: Colors.textTertiary,
-    fontSize: 11,
+    fontSize: FontSize.caption,
     marginTop: 2,
   },
 });

@@ -70,16 +70,17 @@ export const Spacing = {
   xxxl: 40,
 };
 
-export const Typography = {
-  largeTitle: { fontSize: 34, fontWeight: '700' as const, letterSpacing: -0.6 },
-  title1: { fontSize: 28, fontWeight: '700' as const, letterSpacing: -0.5 },
-  title2: { fontSize: 22, fontWeight: '600' as const, letterSpacing: -0.4 },
-  title3: { fontSize: 20, fontWeight: '600' as const, letterSpacing: -0.3 },
-  headline: { fontSize: 17, fontWeight: '600' as const, letterSpacing: -0.2 },
-  body: { fontSize: 15, fontWeight: '400' as const, letterSpacing: -0.1 },
-  callout: { fontSize: 14, fontWeight: '400' as const, letterSpacing: -0.1 },
-  subheadline: { fontSize: 13, fontWeight: '400' as const, letterSpacing: 0 },
-  footnote: { fontSize: 12, fontWeight: '400' as const, letterSpacing: 0 },
-  caption1: { fontSize: 11, fontWeight: '500' as const, letterSpacing: 0.2 },
-  caption2: { fontSize: 10, fontWeight: '600' as const, letterSpacing: 0.4 },
+/**
+ * Every text size in the app. Labels drawn inside garment badges are the only exception.
+ * Fields use `body`: anything smaller makes iPhones zoom in on focus.
+ */
+export const FontSize = {
+  caption: 11,     // Smallest: tags, counts, tab names
+  footnote: 12,    // Chips, small buttons
+  subhead: 13,     // Supporting lines
+  callout: 14,     // Card names, messages
+  body: 16,        // Fields, rows, main buttons
+  headline: 18,    // Sheet and dialog titles
+  title: 22,       // Screen titles on narrow phones
+  largeTitle: 28,  // Screen titles, big numbers
 };

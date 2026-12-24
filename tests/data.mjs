@@ -36,6 +36,60 @@ await run('data', {
     assert.match(saved.find(i => i.id === 'copy-old').imageUrl, /^\/samples\//)
   },
 
+  async 'untouched samples get their photos, changed ones stay as they were'({open}) {
+    const drawing = id => '/samples/' + id + '.png'
+    const olive = {category: 'tops', color: 'Olive', brand: 'Shein', notes: 'Comfy sleep shirt', imageUrl: drawing('2d')}
+    const black = {category: 'tops', color: 'Black', brand: 'Carhartt WIP', notes: 'Heavyweight cotton, good for layering', imageUrl: drawing('2a')}
+    const old = [
+      item('2d', 'Olive Green Oversized Tee', {...olive, status: 'worn', wearCount: 2}),
+      item('2a', 'My black tee', black),
+      item('1a', 'White Uniqlo Tee #1', {color: 'White', brand: 'Uniqlo', notes: 'Has my name in it', imageUrl: drawing('1a')}),
+      item('2c', 'Gray Graphic Tee', {color: 'Gray', brand: 'From my cousin', notes: 'Packed for the weekend', imageUrl: drawing('2c')}),
+      item('top_seed_1', 'Oxford Blue Button-Down', {color: 'Blue', brand: 'Ralph Lauren', notes: 'Crisp cotton for campus presentations',
+        imageUrl: 'https://pngimg.com/uploads/dress_shirt/dress_shirt_PNG8114.png'}),
+      item('2b', 'Renamed polo', {color: 'White', imageUrl: 'https://pngimg.com/uploads/polo_shirt/polo_shirt_PNG8166.png'}),
+      item('mine', 'Olive Green Oversized Tee', {color: 'Olive', imageUrl: photo}),
+    ]
+    const check = async (page, step) => {
+      const now = Object.fromEntries((await db.items(page)).map(i => [i.id, i]))
+      const look = id => [now[id].name, now[id].color, now[id].brand, now[id].notes, now[id].imageUrl]
+      assert.deepEqual(look('2d'), ['Light Blue Button-Down', 'Blue', null, 'Crisp cotton for campus days', '/samples/2d.webp'], step)
+      assert.deepEqual([now['2d'].status, now['2d'].wearCount], ['worn', 2], step)
+      assert.deepEqual(look('2a'), ['My black tee', 'Black', 'Carhartt WIP', black.notes, drawing('2a')], step)
+      assert.deepEqual(look('1a'), ['White Uniqlo Tee #1', 'White', 'Uniqlo', 'Has my name in it', '/samples/1a.webp'], step)
+      assert.deepEqual(look('2c'), ['Gray Graphic Tee', 'Gray', 'From my cousin', 'Packed for the weekend', drawing('2c')], step)
+      assert.deepEqual(look('top_seed_1').slice(0, 2), ['Black Plaid Flannel Shirt', 'Black'], step)
+      assert.equal(now.top_seed_1.imageUrl, '/samples/top_seed_1.webp', step)
+      assert.deepEqual([now['2b'].name, now['2b'].imageUrl], ['Renamed polo', drawing('2b')], step)
+      assert.deepEqual([now.mine.name, now.mine.imageUrl], ['Olive Green Oversized Tee', photo], step)
+    }
+    const app = await (await open()).seed({clothing: old})
+    await check(app.page, 'after an update')
+    assert.match(await app.restore(backupOf(old)), /^Restored 7 garments\b/)
+    await check(app.page, 'after restoring an older backup')
+    const restored = await app.restore(backupOf([
+      item('4a_und', 'Black Boxer Briefs #1', {category: 'underwear', imageUrl: 'https://images.unsplash.com/photo-old'}),
+      item('5a', 'From the phone app', {category: 'footwear', imageUrl: 'https://images.unsplash.com/photo-1550399865-ec7d23b18e8e?fm=jpg&q=80&w=600'}),
+    ]))
+    assert.doesNotMatch(restored, /photo/)
+    assert.deepEqual((await db.items(app.page)).map(i => i.imageUrl), [null, '/samples/5a.webp'])
+  },
+
+  async 'every sample picture is in the app'({open}) {
+    const app = await (await open()).start()
+    const {items} = JSON.parse(await app.exported())
+    const urls = items.map(i => i.imageUrl).filter(Boolean)
+    assert.equal(urls.length, 41)
+    const sizes = await app.page.evaluate(list => Promise.all(list.map(async src => {
+      const image = Object.assign(new Image(), {src})
+      await image.decode()
+      return image.naturalWidth
+    })), [...urls, ...urls.map(u => u.replace('.webp', '.png'))])
+    assert.ok(sizes.every(Boolean))
+    // Underwear and socks never show a photo.
+    assert.ok(items.filter(i => i.category === 'underwear').every(i => i.imageUrl === null))
+  },
+
   async 'web and phone-only photos are left out, and the user is told'({open}) {
     const app = await (await open()).start()
     const message = await app.restore(backupOf([
@@ -293,7 +347,7 @@ await run('data', {
     await app.page.evaluate(() => localStorage.setItem('someone-else', 'keep'))
     await app.tab('Settings')
     await app.text('Delete All Local Data').click()
-    await app.text('Delete All').click()
+    await app.answer('Delete All')
     await app.page.locator('#start').waitFor()
     assert.deepEqual(await app.page.evaluate(() => Object.keys(localStorage)), ['someone-else'])
     assert.equal(await db.get(app.page, 'clothing'), '[]')

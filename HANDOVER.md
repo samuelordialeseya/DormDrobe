@@ -36,7 +36,7 @@ All paths below are relative to the active project root above.
 | src/screens/, src/components/, src/navigation/, src/theme/ | Screens, interaction patterns, navigation and design tokens |
 | src/context/WardrobeContext.tsx | Wardrobe state, CRUD, undo, migrations, backup and restore |
 | src/utils/, src/types/ | IndexedDB, localStorage fallback, native AsyncStorage, photos, sample records and models |
-| assets/, public/icons/, public/samples/ | Branding, install icons and locally illustrated garments |
+| assets/, public/icons/, public/samples/ | Branding, install icons and sample garment photos (`.webp`; the older `.png` drawings stay for samples people renamed) |
 | public/ | HTML welcome, site.js, site.css, manifest, service worker template and preview image |
 | scripts/pages.mjs, scripts/site.mjs | Legal copy and build-time generation of routes, metadata, license notices and offline cache list |
 | firebase.json, scripts/smoke.mjs | Hosting settings and executable Edge smoke tests |

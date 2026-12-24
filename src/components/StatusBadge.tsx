@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Animated, Easing, StyleProp, ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { Status, STATUS_COLORS, STATUS_LABELS, formatStatusLabel } from '../types/wardrobe';
-import { Radii } from '../theme/theme';
+import { FontSize, Radii } from '../theme/theme';
 import { Drop } from './AppIcons';
 import useReducedMotion from '../utils/useReducedMotion';
 
@@ -352,6 +352,8 @@ export default function StatusBadge({ status, wearCount, size = 'md', style }: P
     };
   }, [isLaundry]);
 
+  const labelSize = isSm ? FontSize.caption : FontSize.footnote;
+
   // Standard static badge styling for clean, worn, misplaced
   if (!isLaundry) {
     const bg = color + '14'; // Subtle 8% tint
@@ -371,7 +373,7 @@ export default function StatusBadge({ status, wearCount, size = 'md', style }: P
         ]}
       >
         <View style={[styles.dot, { backgroundColor: color, width: isSm ? 5 : 6, height: isSm ? 5 : 6 }]} />
-        <Text style={[styles.label, { color, fontSize: isSm ? 10 : 12 }]}>
+        <Text style={[styles.label, { color, fontSize: labelSize }]}>
           {formatStatusLabel(status, wearCount)}
         </Text>
       </View>
@@ -510,7 +512,7 @@ export default function StatusBadge({ status, wearCount, size = 'md', style }: P
         style={[
           styles.label,
           styles.laundryLabel,
-          { color, fontSize: isSm ? 10 : 12 },
+          { color, fontSize: labelSize },
         ]}
       >
         {STATUS_LABELS[status]}

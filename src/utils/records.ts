@@ -11,7 +11,7 @@ import {
   isIntimatesItem,
 } from '../types/wardrobe';
 import { fillPhotos, type Photos } from './photoRecords';
-import { LEGACY_SEED_VALUES, MOCK_CLOTHING, SAMPLE_ID_BY_PHOTO_URL, sampleOutfits } from './mockData';
+import { DRAWN_SAMPLES, drawnSampleImage, LEGACY_SEED_VALUES, MOCK_CLOTHING, SAMPLE_ID_BY_PHOTO_URL, sampleOutfits, samplePhotoFor } from './mockData';
 
 // Turns stored or imported JSON into safe records. Nothing here reads or writes storage.
 
@@ -59,11 +59,17 @@ function uniqueIds<T extends { id: string }>(rows: T[]): T[] {
 
 // ─── Clothing ────────────────────────────────────────────────────────
 
-/** The bundled photo for a sample item, or for a copy of one that still uses its old web photo. */
+/** The bundled picture for a sample item, or for a copy of one, that still uses its old web photo. */
 function bundledPhoto(id: string, uri: string): string | null | undefined {
-  const byId = MOCK_CLOTHING.find((m) => m.id === id && /^https:\/\/(pngimg\.com|images\.unsplash\.com)\//.test(uri));
-  const byUrl = MOCK_CLOTHING.find((m) => m.id === SAMPLE_ID_BY_PHOTO_URL[uri]);
-  return (byId ?? byUrl)?.imageUrl;
+  const current = samplePhotoFor(id, uri);
+  if (current) return current;
+  if (/^https:\/\/(pngimg\.com|images\.unsplash\.com)\//.test(uri)) {
+    // Sample underwear once had web photos; it shows a badge now.
+    if (MOCK_CLOTHING.some((m) => m.id === id && !m.imageUrl)) return null;
+    const drawing = drawnSampleImage(id);
+    if (drawing) return drawing;
+  }
+  return drawnSampleImage(SAMPLE_ID_BY_PHOTO_URL[uri]);
 }
 
 /** Fills in anything missing so one odd row can't crash search or filtering. */
@@ -88,18 +94,39 @@ function completeItem(r: any): ClothingItem {
   };
 }
 
-/** Moves untouched sample items and old web photos to the corrected, bundled versions. */
+const isLegacySample = (item: { id: string; name: string; imageUrl?: unknown }) => {
+  const legacy = LEGACY_SEED_VALUES[item.id];
+  return !!legacy && item.name === legacy.name && item.imageUrl === legacy.imageUrl;
+};
+
+/** Moves untouched sample items and old web photos to the current, bundled versions. */
 function updateSamples(item: ClothingItem): ClothingItem {
   const sample = MOCK_CLOTHING.find((m) => m.id === item.id);
-  const legacy = LEGACY_SEED_VALUES[item.id];
-  if (sample && legacy && item.name === legacy.name && item.imageUrl === legacy.imageUrl) {
-    return { ...item, name: sample.name, color: sample.color, imageUrl: sample.imageUrl };
+  const drawn = DRAWN_SAMPLES[item.id];
+  if (drawn && isLegacySample(item)) {
+    return photographed({ ...item, name: drawn.name, color: drawn.color, imageUrl: drawnSampleImage(item.id)! });
   }
   if (isIntimatesItem(item) && item.imageUrl?.startsWith('http')) return { ...item, imageUrl: null };
   // Match by id only. Matching by name would put a sample photo on the user's own clothes.
-  if (!item.imageUrl) return sample?.imageUrl ? { ...item, imageUrl: sample.imageUrl } : item;
+  if (!item.imageUrl) {
+    const image = item.name === sample?.name ? sample.imageUrl : drawnSampleImage(item.id);
+    return image ? photographed({ ...item, imageUrl: image }) : item;
+  }
   const bundled = item.imageUrl.startsWith('http') ? bundledPhoto(item.id, item.imageUrl) : undefined;
-  return bundled ? { ...item, imageUrl: bundled } : item;
+  return photographed(bundled ? { ...item, imageUrl: bundled } : item);
+}
+
+/** Swaps a sample's drawing for its photo, unless the user changed what the piece is. */
+function photographed(item: ClothingItem): ClothingItem {
+  const sample = MOCK_CLOTHING.find((m) => m.id === item.id);
+  const drawn = DRAWN_SAMPLES[item.id];
+  if (!sample || !drawn || item.imageUrl !== drawnSampleImage(item.id) || item.name !== drawn.name || item.color !== drawn.color) return item;
+  const untouched = item.brand === drawn.brand && item.notes === drawn.notes;
+  if (untouched) {
+    return { ...item, name: sample.name, color: sample.color, brand: sample.brand, notes: sample.notes, imageUrl: sample.imageUrl };
+  }
+  // With the user's own brand or note, only a photo of the same garment fits.
+  return sample.name === drawn.name ? { ...item, imageUrl: sample.imageUrl } : item;
 }
 
 // ─── Reading what is stored on this device ───────────────────────────
@@ -198,7 +225,8 @@ const EMBEDDED_PHOTO = /^data:image\/(png|jpe?g|webp|gif|avif|heic|heif);base64,
 function backupPhoto(id: string, uri: unknown): { photo: string | null; dropped: boolean } {
   if (uri == null || uri === '') return { photo: null, dropped: false };
   if (isStr(uri)) {
-    if (EMBEDDED_PHOTO.test(uri) || MOCK_CLOTHING.some((m) => m.imageUrl === uri)) return { photo: uri, dropped: false };
+    const bundledNow = MOCK_CLOTHING.some((m) => m.imageUrl === uri) || Object.keys(DRAWN_SAMPLES).some((k) => drawnSampleImage(k) === uri);
+    if (EMBEDDED_PHOTO.test(uri) || bundledNow) return { photo: uri, dropped: false };
     const bundled = bundledPhoto(id, uri);
     if (bundled !== undefined) return { photo: bundled, dropped: false };
   }
@@ -240,9 +268,10 @@ export function readBackup(text: string, current: { names: LocationNames; locati
     if ((r.createdAt != null && !isDate(r.createdAt)) || (r.lastWornAt != null && !isDate(r.lastWornAt))) {
       throw Error('Invalid clothing date.');
     }
-    const { photo, dropped } = backupPhoto(r.id, r.imageUrl);
+    // updateSamples needs the old address to recognize an early sample, and then replaces it.
+    const { photo, dropped } = isLegacySample(r) ? { photo: r.imageUrl, dropped: false } : backupPhoto(r.id, r.imageUrl);
     if (dropped) droppedPhotos++;
-    return completeItem({ ...r, imageUrl: photo });
+    return updateSamples(completeItem({ ...r, imageUrl: photo }));
   });
 
   const ids = new Set(items.map((item) => item.id));

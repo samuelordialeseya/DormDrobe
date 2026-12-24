@@ -12,7 +12,7 @@ import { ClothingItem, isSockItem, isIntimatesItem } from '../types/wardrobe';
 import StatusBadge from './StatusBadge';
 import PressableScale from './PressableScale';
 import IntimatesMockupBadge from './IntimatesMockupBadge';
-import { Colors, Radii, Spacing } from '../theme/theme';
+import { Colors, FontSize, Radii, Spacing } from '../theme/theme';
 import { CategoryIcon, Lock, Unlock } from './AppIcons';
 
 const CARD_WIDTH = 220;
@@ -218,7 +218,7 @@ const styles = StyleSheet.create({
   },
   title: {
     color: Colors.textSecondary,
-    fontSize: 11,
+    fontSize: FontSize.caption,
     fontWeight: '700',
     letterSpacing: 0.8,
   },
@@ -231,7 +231,7 @@ const styles = StyleSheet.create({
   },
   counterText: {
     color: Colors.textTertiary,
-    fontSize: 10,
+    fontSize: FontSize.caption,
     fontWeight: '600',
   },
   lockBtn: {
@@ -253,7 +253,7 @@ const styles = StyleSheet.create({
   },
   lockText: {
     color: Colors.textTertiary,
-    fontSize: 10,
+    fontSize: FontSize.caption,
     fontWeight: '600',
   },
   lockTextActive: {
@@ -294,7 +294,7 @@ const styles = StyleSheet.create({
     width: 64,
     height: 78,
     borderRadius: Radii.md,
-    backgroundColor: '#F2F2F7',
+    backgroundColor: Colors.bgSubtle,
     marginRight: 10,
     position: 'relative',
     borderWidth: 1,
@@ -307,7 +307,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#F2F2F7',
+    backgroundColor: Colors.bgSubtle,
   },
   thumbImage: {
     width: 64,
@@ -331,13 +331,13 @@ const styles = StyleSheet.create({
   },
   itemName: {
     color: Colors.textPrimary,
-    fontSize: 13,
+    fontSize: FontSize.subhead,
     fontWeight: '700',
     letterSpacing: -0.2,
   },
   itemBrand: {
     color: Colors.textTertiary,
-    fontSize: 11,
+    fontSize: FontSize.caption,
   },
   statusRow: {
     flexDirection: 'row',
@@ -354,7 +354,7 @@ const styles = StyleSheet.create({
   },
   uniformText: {
     color: '#0A84FF',
-    fontSize: 8,
+    fontSize: FontSize.caption,
     fontWeight: '700',
     letterSpacing: 0.5,
   },
@@ -378,7 +378,7 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     color: Colors.textTertiary,
-    fontSize: 12,
+    fontSize: FontSize.footnote,
     fontStyle: 'italic',
   },
 });

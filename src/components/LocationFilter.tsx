@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { Location, LOCATION_LABELS } from '../types/wardrobe';
-import { Colors, Radii, Spacing } from '../theme/theme';
+import { Colors, FontSize, Radii, Spacing } from '../theme/theme';
 import PressableScale from './PressableScale';
 import { LocationIcon, Layers } from './AppIcons';
 
@@ -76,7 +76,7 @@ const styles = StyleSheet.create({
   },
   chipText: {
     color: Colors.textTertiary,
-    fontSize: 13,
+    fontSize: FontSize.subhead,
     fontWeight: '500',
     letterSpacing: -0.1,
   },

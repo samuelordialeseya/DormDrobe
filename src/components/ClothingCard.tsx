@@ -4,7 +4,7 @@ import { ClothingItem, Status, isSockItem, isIntimatesItem } from '../types/ward
 import StatusBadge from './StatusBadge';
 import PressableScale from './PressableScale';
 import IntimatesMockupBadge from './IntimatesMockupBadge';
-import { Colors, Radii, Spacing } from '../theme/theme';
+import { Colors, FontSize, Radii, Spacing } from '../theme/theme';
 import { CategoryIcon, LocationIcon, Check } from './AppIcons';
 import { useWardrobe } from '../context/WardrobeContext';
 import { useRewearPrompt } from './RewearPromptModal';
@@ -198,7 +198,7 @@ export default function ClothingCard({
                 )}
                 {item.isUniformWhiteTee && (
                   <View style={styles.uniformBadge}>
-                    <Text style={styles.uniformText}>UNIFORM</Text>
+                    <Text style={styles.uniformText}>Uniform</Text>
                   </View>
                 )}
               </View>
@@ -218,8 +218,9 @@ export default function ClothingCard({
                     size={11}
                     color={loc.fg}
                     strokeWidth={2}
+                    style={{ flexShrink: 0 }}
                   />
-                  <Text style={[styles.location, { color: loc.fg }]}>
+                  <Text style={[styles.location, { color: loc.fg }]} numberOfLines={1}>
                     {getLocationLabel(item.location)}
                   </Text>
                 </View>
@@ -407,7 +408,7 @@ const styles = StyleSheet.create({
   },
   checkmark: {
     color: '#fff',
-    fontSize: 11,
+    fontSize: FontSize.caption,
     fontWeight: '700',
   },
   info: {
@@ -423,7 +424,7 @@ const styles = StyleSheet.create({
   },
   name: {
     color: Colors.textPrimary,
-    fontSize: 14,
+    fontSize: FontSize.callout,
     fontWeight: '600',
     letterSpacing: -0.2,
     flexShrink: 1,
@@ -431,20 +432,19 @@ const styles = StyleSheet.create({
   uniformBadge: {
     backgroundColor: Colors.locBatangasBg,
     borderRadius: 4,
-    paddingHorizontal: 5,
-    paddingVertical: 1,
+    paddingHorizontal: 4,
     borderWidth: 1,
     borderColor: 'rgba(29, 78, 216, 0.22)',
   },
   uniformText: {
     color: Colors.locBatangas,
-    fontSize: 8.5,
-    fontWeight: '700',
-    letterSpacing: 0.6,
+    fontSize: FontSize.caption,
+    lineHeight: 14,
+    fontWeight: '600',
   },
   brand: {
     color: Colors.textSecondary,
-    fontSize: 11.5,
+    fontSize: FontSize.footnote,
     letterSpacing: -0.1,
     flexShrink: 1,
   },
@@ -456,6 +456,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   locBadge: {
+    maxWidth: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
@@ -467,8 +468,9 @@ const styles = StyleSheet.create({
   },
   location: {
     color: Colors.textTertiary,
-    fontSize: 10.5,
+    fontSize: FontSize.caption,
     fontWeight: '600',
+    flexShrink: 1,
   },
   quickWrap: {
     alignSelf: 'center',
@@ -489,14 +491,14 @@ const styles = StyleSheet.create({
   quickBtn: {
     minWidth: 72,
     height: 30,
-    paddingHorizontal: 10,
+    paddingHorizontal: 9,
     borderRadius: Radii.pill,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   quickBtnText: {
-    fontSize: 11.5,
+    fontSize: FontSize.footnote,
     fontWeight: '700',
     letterSpacing: 0.1,
   },

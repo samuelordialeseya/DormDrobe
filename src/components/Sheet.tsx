@@ -13,11 +13,12 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Colors, Radii, Spacing } from '../theme/theme';
+import { Colors, FontSize, Radii, Spacing } from '../theme/theme';
 import { BackLevel, useBackLayer } from '../utils/backLayers';
 import useKeyboard from '../utils/keyboard';
 import { prefersReducedMotion } from '../utils/useReducedMotion';
 import haptics from '../utils/haptics';
+import useSettled from '../utils/useSettled';
 import { SHEET_MAX_WIDTH } from './AppShell';
 import PressableScale from './PressableScale';
 import { X } from './AppIcons';
@@ -47,6 +48,7 @@ export default function Sheet({ visible, onClose, onClosed, label, header, child
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const keyboard = useKeyboard();
+  const settled = useSettled(visible);
 
   const offscreen = page ? height : Math.min(Math.max(height * 0.8, 500), 620);
   const translateY = useRef(new Animated.Value(offscreen)).current;
@@ -122,6 +124,17 @@ export default function Sheet({ visible, onClose, onClosed, label, header, child
     }),
   ).current;
 
+  // The control that opened the sheet gets focus back. <Modal> does this too, but not
+  // when the sheet starts in a text field, which has focus before <Modal> looks.
+  const opener = useRef<HTMLElement | null>(null);
+  const wasVisible = useRef(false);
+  if (Platform.OS === 'web' && visible && !wasVisible.current) opener.current = document.activeElement as HTMLElement | null;
+  wasVisible.current = visible;
+  useEffect(() => {
+    if (Platform.OS !== 'web' || page || mounted || visible) return;
+    if (document.activeElement === document.body) opener.current?.focus?.({ preventScroll: true });
+  }, [mounted]);
+
   // <Modal> handles focus and Escape itself. A page sheet is part of the app's own page.
   const panel = useRef<View>(null);
   useEffect(() => {
@@ -146,7 +159,7 @@ export default function Sheet({ visible, onClose, onClosed, label, header, child
       style={[styles.fill, { paddingBottom: keyboard.covered }]}
       pointerEvents={visible ? 'auto' : 'none'}
     >
-      <TouchableWithoutFeedback onPress={requestClose} focusable={false}>
+      <TouchableWithoutFeedback onPress={() => void (settled() && requestClose())} focusable={false}>
         <Animated.View style={[styles.backdrop, { opacity: backdrop }]} />
       </TouchableWithoutFeedback>
       <Animated.View
@@ -259,13 +272,13 @@ const styles = StyleSheet.create({
   },
   title: {
     color: Colors.textPrimary,
-    fontSize: 19,
+    fontSize: FontSize.headline,
     fontWeight: '700',
     letterSpacing: -0.3,
   },
   subtitle: {
     color: Colors.textTertiary,
-    fontSize: 13,
+    fontSize: FontSize.subhead,
     lineHeight: 18,
     marginTop: 2,
   },

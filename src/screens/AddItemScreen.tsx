@@ -23,7 +23,7 @@ import {
   STATUS_COLORS,
   COLOR_SWATCHES,
 } from '../types/wardrobe';
-import { Colors, Radii, Spacing } from '../theme/theme';
+import { Colors, FontSize, Radii, Spacing } from '../theme/theme';
 import { useWardrobe } from '../context/WardrobeContext';
 import FadeSlideIn from '../components/FadeSlideIn';
 import PressableScale from '../components/PressableScale';
@@ -35,6 +35,7 @@ import {
   CategoryIcon,
   LocationIcon,
   Camera,
+  ImageIcon,
   RotateCcw,
   Sparkles,
 } from '../components/AppIcons';
@@ -441,7 +442,7 @@ export default function AddItemScreen() {
                         onPress={pickFromGallery}
                         style={styles.photoChoiceBtn}
                       >
-                        <Sparkles size={20} color={Colors.textPrimary} />
+                        <ImageIcon size={20} color={Colors.textPrimary} />
                         <Text style={styles.photoChoiceText}>Choose Gallery</Text>
                       </PressableScale>
                     </View>
@@ -785,13 +786,13 @@ const styles = StyleSheet.create({
   },
   photoLabel: {
     color: Colors.textPrimary,
-    fontSize: 15,
+    fontSize: FontSize.body,
     fontWeight: '700',
   },
   photoSubLabel: {
     textAlign: 'center',
     color: Colors.textTertiary,
-    fontSize: 11.5,
+    fontSize: FontSize.footnote,
     marginBottom: 8,
   },
   photoChoiceRow: {
@@ -806,7 +807,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     backgroundColor: '#FFFFFF',
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     paddingVertical: 9,
     borderRadius: Radii.pill,
     borderWidth: 1,
@@ -818,7 +819,7 @@ const styles = StyleSheet.create({
   },
   photoChoiceText: {
     color: Colors.textPrimary,
-    fontSize: 12.5,
+    fontSize: FontSize.subhead,
     fontWeight: '600',
   },
   previewContainer: {
@@ -862,7 +863,7 @@ const styles = StyleSheet.create({
   },
   removeBgText: {
     color: '#FFFFFF',
-    fontSize: 12,
+    fontSize: FontSize.footnote,
     fontWeight: '700',
   },
   changePhotoBtn: {
@@ -877,7 +878,7 @@ const styles = StyleSheet.create({
   },
   changePhotoText: {
     color: Colors.textSecondary,
-    fontSize: 12,
+    fontSize: FontSize.footnote,
     fontWeight: '600',
   },
   cutoutControls: {
@@ -909,7 +910,7 @@ const styles = StyleSheet.create({
   },
   viewToggleText: {
     color: Colors.textTertiary,
-    fontSize: 11,
+    fontSize: FontSize.caption,
     fontWeight: '600',
   },
   viewToggleTextActive: {
@@ -918,15 +919,15 @@ const styles = StyleSheet.create({
   toleranceRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 4,
   },
   toleranceLabel: {
     color: Colors.textTertiary,
-    fontSize: 10,
+    fontSize: FontSize.caption,
     fontWeight: '600',
   },
   tolBtn: {
-    paddingHorizontal: 8,
+    paddingHorizontal: 6,
     paddingVertical: 3,
     borderRadius: Radii.pill,
     backgroundColor: '#FFFFFF',
@@ -939,7 +940,7 @@ const styles = StyleSheet.create({
   },
   tolText: {
     color: Colors.textTertiary,
-    fontSize: 10,
+    fontSize: FontSize.caption,
     fontWeight: '600',
   },
   tolTextActive: {
@@ -947,7 +948,7 @@ const styles = StyleSheet.create({
   },
   fieldLabel: {
     color: Colors.textTertiary,
-    fontSize: 10,
+    fontSize: FontSize.caption,
     fontWeight: '700',
     marginBottom: 6,
     marginTop: 14,
@@ -961,7 +962,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   quantitySub: {
-    fontSize: 11,
+    fontSize: FontSize.caption,
     color: Colors.textTertiary,
     fontStyle: 'italic',
   },
@@ -984,7 +985,7 @@ const styles = StyleSheet.create({
   },
   qtyChipText: {
     color: Colors.textTertiary,
-    fontSize: 13,
+    fontSize: FontSize.subhead,
     fontWeight: '600',
   },
   qtyChipTextActive: {
@@ -1018,7 +1019,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   colorSwatchName: {
-    fontSize: 11.5,
+    fontSize: FontSize.footnote,
     color: Colors.textSecondary,
     fontWeight: '500',
   },
@@ -1041,7 +1042,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingVertical: 11,
     color: Colors.textPrimary,
-    fontSize: 16, // smaller makes iPhones zoom in on focus
+    fontSize: FontSize.body, // smaller makes iPhones zoom in on focus
   },
   textAreaWrap: {
     minHeight: 80,
@@ -1071,7 +1072,7 @@ const styles = StyleSheet.create({
   },
   chipText: {
     color: Colors.textTertiary,
-    fontSize: 12,
+    fontSize: FontSize.footnote,
     fontWeight: '500',
   },
   chipTextActive: {
@@ -1101,13 +1102,13 @@ const styles = StyleSheet.create({
   toggleLeft: { flex: 1 },
   toggleTitle: {
     color: Colors.textPrimary,
-    fontSize: 14,
+    fontSize: FontSize.callout,
     fontWeight: '600',
     marginBottom: 2,
   },
   toggleSub: {
     color: Colors.textTertiary,
-    fontSize: 11,
+    fontSize: FontSize.caption,
     lineHeight: 15,
   },
   toggleIndicator: {
@@ -1147,7 +1148,7 @@ const styles = StyleSheet.create({
   },
   saveBtnText: {
     color: '#FFFFFF',
-    fontSize: 15,
+    fontSize: FontSize.body,
     fontWeight: '700',
   },
 });

@@ -75,7 +75,7 @@ await run('sheets', {
     const before = await title(app, 'Add Item').boundingBox()
     await app.page.getByPlaceholder(/Airism/).fill('Draft')
     await drag(app, title(app, 'Add Item'))
-    await app.text('Keep Editing').click(); await settle(app)
+    await app.answer('Keep Editing'); await settle(app)
     assert.equal(await app.page.getByPlaceholder(/Airism/).inputValue(), 'Draft')
     assert.ok(Math.abs((await title(app, 'Add Item').boundingBox()).y - before.y) < 2)
   },
@@ -173,10 +173,25 @@ await run('sheets', {
     await app.tab('Closet'); await open.add(app)
     await page.getByLabel('Item name', {exact: true}).focus()
     for (const next of ['Color', 'Brand', 'Notes']) { await page.keyboard.press('Enter'); assert.equal(await focused(), next) }
-    await page.keyboard.press('Escape'); await settle(app)
+  },
+
+  async 'a place is renamed in its own sheet'({open: start}) {
+    const app = await (await start()).start()
+    const {page} = app
+    const row = name => page.getByRole('button', {name}).filter({visible: true})
+    const field = page.getByLabel('Dorm name', {exact: true})
     await app.tab('Settings')
-    await page.getByLabel('Dorm name', {exact: true}).focus()
-    for (const next of ['Home name', 'Bag name']) { await page.keyboard.press('Enter'); assert.equal(await focused(), next) }
+    await row(/^Dorm/).click(); await settle(app)
+    assert.equal(await field.inputValue(), 'Batangas Dorm')
+    assert.ok(await field.evaluate(e => e === document.activeElement), 'ready to type')
+    await field.fill('Taft Condo'); await page.keyboard.press('Enter'); await settle(app)
+    assert.equal(await sheet(app).count(), 0)
+    await row(/^Dorm.*Taft Condo/).waitFor()
+    assert.ok(await row(/^Dorm/).evaluate(e => e === document.activeElement), 'focus is back on the row')
+    assert.deepEqual(JSON.parse(await db.get(page, 'location_names')), {batangas_dorm: 'Taft Condo', calamba_home: 'Calamba Home', in_transit_bag: 'Transit Bag'})
+    // Clearing the name brings the original back.
+    await row(/^Dorm/).click(); await settle(app); await field.fill('  '); await app.text('Save').click(); await settle(app)
+    await row(/^Dorm.*Batangas Dorm/).waitFor()
   },
 
   async 'only the first Guided Fit step takes its time'({open: start}) {

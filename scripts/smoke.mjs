@@ -14,9 +14,13 @@ try {
     if (/^https?:/.test(r.url()) && new URL(r.url()).origin !== base) errors.push(r.url())
   })
   page.on('pageerror',e => errors.push(e.message))
-  page.on('dialog',d=>d.accept())
   const text = label => page.getByText(label,{exact:true}).last()
   const click = label => text(label).click()
+  // Questions ignore taps for their first moment
+  const answer = async label => {
+    await page.getByRole('alertdialog').waitFor(); await page.waitForTimeout(600)
+    await page.getByRole('alertdialog').getByText(label,{exact:true}).click()
+  }
   const audit = async () => {
     await page.waitForTimeout(700)
     await page.evaluate(axe.source)
@@ -28,9 +32,10 @@ try {
     return JSON.parse(await readFile(await file.path(),'utf8'))
   }
   const restore = async (data, success) => {
-    const [chooser] = await Promise.all([page.waitForEvent('filechooser'),click('Restore')])
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'),click('Restore from Backup')])
     await chooser.setFiles({name:'test.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))})
-    await page.getByText(success?/Restored .* garments/:/Restore failed/).last().waitFor()
+    await answer('Restore')
+    await page.getByText(success?/Restored \d+ garments?/:/Restore failed/).last().waitFor()
   }
   const response = await page.goto(base)
   assert.ok(response.headers()['content-security-policy'])
@@ -78,13 +83,13 @@ try {
   console.log('PASS transaction abort preserved previous wardrobe')
   console.log('PASS export, restore, photo preservation, legacy sample migration and invalid import')
   await click('Clear Wardrobe')
-  await click('Yes, Clear All')
+  await answer('Yes, Clear All')
   const cleared = await backup()
   assert.deepEqual(cleared.items,[])
   assert.equal(cleared.locationNames.calamba_home,'Test place')
   await restore(saved,true)
   await click('Delete All Local Data')
-  await click('Delete All')
+  await answer('Delete All')
   await text('Get Started').waitFor()
   assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('@dormdrobe/'))),[])
   await click('Get Started')

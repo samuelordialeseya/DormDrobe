@@ -6,7 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { WardrobeProvider, useWardrobe } from './src/context/WardrobeContext';
 import RootNavigator from './src/navigation/RootNavigator';
 import AppShell from './src/components/AppShell';
-import { Colors } from './src/theme/theme';
+import { Colors, FontSize } from './src/theme/theme';
 import { requestPersistentStorage } from './src/utils/storage';
 
 // Override nav theme background to match our Apple Frost light design
@@ -139,7 +139,7 @@ const styles = StyleSheet.create({
   loadingText: {
     paddingHorizontal: 32,
     textAlign: 'center',
-    fontSize: 14,
+    fontSize: FontSize.callout,
     color: Colors.textSecondary,
   },
 });

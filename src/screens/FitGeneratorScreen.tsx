@@ -34,7 +34,7 @@ import {
   calendarDaysAgo,
 } from '../types/wardrobe';
 import IntimatesMockupBadge from '../components/IntimatesMockupBadge';
-import { Colors, Radii, Spacing, Typography } from '../theme/theme';
+import { Colors, FontSize, Radii, Spacing } from '../theme/theme';
 import {
   X,
   RotateCcw,
@@ -1219,7 +1219,7 @@ const styles = StyleSheet.create({
   },
   subTabActive: {},
   subTabText: {
-    fontSize: 13,
+    fontSize: FontSize.subhead,
     fontWeight: '500',
     color: Colors.textTertiary,
   },
@@ -1298,13 +1298,13 @@ const styles = StyleSheet.create({
     minWidth: 140,
   },
   modeCardTitle: {
-    fontSize: 18,
+    fontSize: FontSize.headline,
     fontWeight: '700',
     color: Colors.textPrimary,
     letterSpacing: -0.3,
   },
   modeCardSubtitle: {
-    fontSize: 13,
+    fontSize: FontSize.subhead,
     color: Colors.textTertiary,
     marginTop: 2,
   },
@@ -1326,7 +1326,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.borderGlass,
   },
   backToModesBtnText: {
-    fontSize: 11.5,
+    fontSize: FontSize.footnote,
     fontWeight: '600',
     color: Colors.textPrimary,
   },
@@ -1349,7 +1349,7 @@ const styles = StyleSheet.create({
     shadowRadius: 3,
   },
   layerPillText: {
-    fontSize: 11,
+    fontSize: FontSize.caption,
     fontWeight: '600',
     color: Colors.textTertiary,
   },
@@ -1377,7 +1377,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   filterChipText: {
-    fontSize: 11.5,
+    fontSize: FontSize.footnote,
     fontWeight: '500',
     color: Colors.textSecondary,
   },
@@ -1396,7 +1396,7 @@ const styles = StyleSheet.create({
     marginLeft: 'auto',
   },
   resetChipText: {
-    fontSize: 11,
+    fontSize: FontSize.caption,
     fontWeight: '600',
     color: Colors.textSecondary,
   },
@@ -1443,7 +1443,7 @@ const styles = StyleSheet.create({
   },
   dockDiceText: {
     color: '#FFFFFF',
-    fontSize: 12.5,
+    fontSize: FontSize.footnote,
     fontWeight: '700',
   },
   dockSaveBtn: {
@@ -1458,7 +1458,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.borderGlass,
   },
   dockSaveText: {
-    fontSize: 12,
+    fontSize: FontSize.footnote,
     fontWeight: '600',
     color: Colors.textPrimary,
   },
@@ -1473,7 +1473,7 @@ const styles = StyleSheet.create({
   },
   dockWearText: {
     color: '#FFFFFF',
-    fontSize: 12,
+    fontSize: FontSize.footnote,
     fontWeight: '700',
   },
   emptyStudioState: {
@@ -1493,12 +1493,12 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   emptyStudioTitle: {
-    fontSize: 18,
+    fontSize: FontSize.headline,
     fontWeight: '700',
     color: Colors.textPrimary,
   },
   emptyStudioSub: {
-    fontSize: 13,
+    fontSize: FontSize.subhead,
     color: Colors.textTertiary,
     textAlign: 'center',
     lineHeight: 19,
@@ -1519,13 +1519,13 @@ const styles = StyleSheet.create({
   },
   emptyLookbookTitle: {
     color: Colors.textPrimary,
-    fontSize: 17,
+    fontSize: FontSize.headline,
     fontWeight: '700',
     marginTop: 6,
   },
   emptyLookbookSub: {
     color: Colors.textTertiary,
-    fontSize: 13,
+    fontSize: FontSize.subhead,
     textAlign: 'center',
     lineHeight: 18,
   },
@@ -1559,12 +1559,12 @@ const styles = StyleSheet.create({
   },
   lookbookTitle: {
     color: Colors.textPrimary,
-    fontSize: 16,
+    fontSize: FontSize.body,
     fontWeight: '700',
     letterSpacing: -0.2,
   },
   lookbookWornMeta: {
-    fontSize: 11,
+    fontSize: FontSize.caption,
     color: Colors.textTertiary,
     marginTop: 1,
   },
@@ -1581,7 +1581,7 @@ const styles = StyleSheet.create({
   },
   lookbookTagText: {
     color: Colors.textSecondary,
-    fontSize: 10.5,
+    fontSize: FontSize.caption,
     fontWeight: '600',
   },
   trashBtn: {
@@ -1625,7 +1625,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: Radii.pill,
     borderWidth: 1,
-    maxWidth: '48%',
+    maxWidth: '100%',
   },
   availDot: {
     width: 6,
@@ -1633,7 +1633,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   availText: {
-    fontSize: 10.5,
+    fontSize: FontSize.caption,
     fontWeight: '600',
   },
   lookbookActionGroup: {
@@ -1651,7 +1651,7 @@ const styles = StyleSheet.create({
   },
   openInStudioText: {
     color: Colors.textPrimary,
-    fontSize: 11.5,
+    fontSize: FontSize.footnote,
     fontWeight: '600',
   },
   wearLookbookBtn: {
@@ -1662,7 +1662,7 @@ const styles = StyleSheet.create({
   },
   wearLookbookBtnText: {
     color: '#FFFFFF',
-    fontSize: 11.5,
+    fontSize: FontSize.footnote,
     fontWeight: '700',
   },
 
@@ -1688,12 +1688,12 @@ const styles = StyleSheet.create({
   },
   wearLogTitle: {
     color: Colors.textPrimary,
-    fontSize: 14,
+    fontSize: FontSize.callout,
     fontWeight: '700',
   },
   wearLogDate: {
     color: Colors.textTertiary,
-    fontSize: 11.5,
+    fontSize: FontSize.footnote,
     marginTop: 1,
   },
   wearLogRight: {
@@ -1709,7 +1709,7 @@ const styles = StyleSheet.create({
   },
   wearLogLocText: {
     color: Colors.textSecondary,
-    fontSize: 10,
+    fontSize: FontSize.caption,
     fontWeight: '600',
   },
   wearLogTrash: {
@@ -1733,7 +1733,7 @@ const styles = StyleSheet.create({
 
   // ── Modal Styles ──
   filterSectionLabel: {
-    fontSize: 10,
+    fontSize: FontSize.caption,
     fontWeight: '700',
     color: Colors.textTertiary,
     letterSpacing: 0.8,
@@ -1744,7 +1744,7 @@ const styles = StyleSheet.create({
     borderRadius: Radii.md,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    fontSize: 16, // smaller makes iPhones zoom in on focus
+    fontSize: FontSize.body, // smaller makes iPhones zoom in on focus
     color: Colors.textPrimary,
     borderWidth: 1,
     borderColor: Colors.borderGlass,
@@ -1769,7 +1769,7 @@ const styles = StyleSheet.create({
   },
   tagPresetText: {
     color: Colors.textSecondary,
-    fontSize: 11.5,
+    fontSize: FontSize.footnote,
     fontWeight: '500',
   },
   tagPresetTextActive: {
@@ -1784,7 +1784,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   modalDoneText: {
-    fontSize: 14,
+    fontSize: FontSize.callout,
     fontWeight: '700',
     color: '#FFFFFF',
   },

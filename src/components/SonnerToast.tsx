@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import Tap from './Tap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Radii, Spacing } from '../theme/theme';
+import { FontSize, Radii, Spacing } from '../theme/theme';
 import { Check, AlertTriangle, Info } from './AppIcons';
 import haptics from '../utils/haptics';
 import useKeyboard from '../utils/keyboard';
@@ -204,7 +204,7 @@ export default function SonnerToast({ toast, onDismiss }: Props) {
           >
             {renderIcon()}
           </View>
-          <Text style={styles.message} numberOfLines={2}>
+          <Text style={styles.message} numberOfLines={toast.type === 'warning' ? 4 : 2}>
             {toast.message}
           </Text>
         </Tap>
@@ -296,7 +296,7 @@ const styles = StyleSheet.create({
   },
   message: {
     color: '#FFFFFF',
-    fontSize: 13,
+    fontSize: FontSize.subhead,
     fontWeight: '600',
     letterSpacing: -0.15,
     flexShrink: 1,
@@ -310,7 +310,7 @@ const styles = StyleSheet.create({
   },
   actionText: {
     color: '#FFFFFF',
-    fontSize: 11,
+    fontSize: FontSize.caption,
     fontWeight: '700',
     letterSpacing: 0.2,
   },

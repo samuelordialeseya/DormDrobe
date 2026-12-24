@@ -7,7 +7,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DIRTY_STATUSES, UnpackStatusAction } from '../types/wardrobe';
-import { Colors, Radii, Spacing } from '../theme/theme';
+import { Colors, FontSize, Radii, Spacing } from '../theme/theme';
 import { useWardrobe } from '../context/WardrobeContext';
 import PressableScale from './PressableScale';
 import Sheet, { SheetHeader } from './Sheet';
@@ -151,13 +151,13 @@ const styles = StyleSheet.create({
   },
   optionTitle: {
     color: Colors.textPrimary,
-    fontSize: 15,
+    fontSize: FontSize.body,
     fontWeight: '600',
     letterSpacing: -0.2,
   },
   optionSub: {
     color: Colors.textTertiary,
-    fontSize: 12,
+    fontSize: FontSize.footnote,
     lineHeight: 16,
     marginTop: 2,
   },
@@ -168,7 +168,7 @@ const styles = StyleSheet.create({
   },
   cancelText: {
     color: Colors.textSecondary,
-    fontSize: 14,
+    fontSize: FontSize.callout,
     fontWeight: '600',
   },
 });

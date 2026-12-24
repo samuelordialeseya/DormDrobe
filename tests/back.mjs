@@ -1,6 +1,6 @@
 // Back closes what is open, then goes Home, then leaves. Unfinished work asks first.
 import assert from 'node:assert/strict'
-import {run} from './helpers.mjs'
+import {backupOf, db, run} from './helpers.mjs'
 
 /** Starts the app with a page before it, so leaving by mistake shows up. */
 async function start({open, server}) {
@@ -68,7 +68,7 @@ await run('back', {
     await app.back(); await app.gone('Unsaved changes')
     await app.page.getByRole('button', {name: 'Worn', exact: true, pressed: true}).waitFor()
     await app.back()
-    await app.text('Discard Changes').click()
+    await app.answer('Discard Changes')
     await app.on('Closet')
   },
 
@@ -80,12 +80,12 @@ await run('back', {
     await add(); await app.button('Close').click(); await app.on('Closet')
     await add(); await nameField(app).fill('Draft')
     await app.button('Close').click(); await app.shows('Discard this item?')
-    await app.text('Keep Editing').click()
+    await app.answer('Keep Editing')
     assert.equal(await nameField(app).inputValue(), 'Draft')
     await app.back(); await app.shows('Discard this item?')
     await app.back(); await app.gone('Discard this item?')
     assert.equal(await nameField(app).inputValue(), 'Draft')
-    await app.back(); await app.text('Discard').click(); await app.on('Closet')
+    await app.back(); await app.answer('Discard'); await app.on('Closet')
     await add(); assert.equal(await nameField(app).inputValue(), '')
     // Saving doesn't ask.
     await nameField(app).fill('Kept'); await app.text('Save to Wardrobe').click(); await app.on('Closet')
@@ -99,7 +99,7 @@ await run('back', {
     await edit(); await app.back(); await app.on('Closet')
     await edit(); await nameField(app).fill('Renamed')
     await app.back(); await app.shows('Discard your changes?')
-    await app.text('Discard').click(); await app.on('Closet')
+    await app.answer('Discard'); await app.on('Closet')
     assert.equal(await app.page.getByText('Renamed').count(), 0)
   },
 
@@ -110,9 +110,9 @@ await run('back', {
     await pack(); await app.back(); await app.on('Closet')
     await pack(); await app.page.getByText(/^Select all/).click()
     await app.back(); await app.shows('Stop packing?')
-    await app.text('Keep Packing').click()
+    await app.answer('Keep Packing')
     await app.page.getByText(/^Put \d+ items/).waitFor()
-    await app.text('Cancel').click(); await app.text('Discard').click(); await app.on('Closet')
+    await app.text('Cancel').click(); await app.answer('Discard'); await app.on('Closet')
     // Packing itself doesn't ask.
     await pack(); await app.page.getByText(/^Select all/).click(); await app.page.getByText(/^Put \d+ items/).click()
     await app.on('Closet')
@@ -129,12 +129,12 @@ await run('back', {
     for (const step of seen.slice(0, -1).reverse()) { await app.back(); assert.equal(await title(), step) }
     await app.back(); await app.on('Outfits') // nothing picked, so no question
     await app.text('Guided Fit').click(); await app.page.waitForTimeout(1500); await next()
-    await app.page.getByText('Black Carhartt Pocket Tee').filter({visible: true}).last().click()
+    await app.page.getByText('Black Crew Tee').filter({visible: true}).last().click()
     await app.button('Close').click(); await app.shows('Discard this outfit?')
-    await app.text('Keep Picking').click()
+    await app.answer('Keep Picking')
     await app.back(); assert.equal(await title(), seen[0])
     await app.back(); await app.shows('Discard this outfit?')
-    await app.text('Discard').click(); await app.on('Outfits')
+    await app.answer('Discard'); await app.on('Outfits')
   },
 
   async 'dialogs and Fit Gen close'(tools) {
@@ -146,9 +146,55 @@ await run('back', {
     await app.back(); await app.shows('Guided Fit'); await app.on('Outfits')
   },
 
+  async 'Settings closes a sheet or question first, and cancelling a restore changes nothing'(tools) {
+    const app = await start(tools)
+    await app.tab('Settings')
+    for (const row of ['Dorm', 'Pieces']) {
+      await app.text(row).click(); await app.page.getByRole('dialog').waitFor(); await app.page.waitForTimeout(350)
+      await app.back(); assert.equal(await app.page.getByRole('dialog').count(), 0, row); await app.on('Settings')
+    }
+    for (const close of [app.back, () => app.page.keyboard.press('Escape'), () => app.text('Cancel').click()]) {
+      await app.pickBackup(backupOf([])); await app.page.waitForTimeout(600); await close(); await app.on('Settings')
+      assert.equal(await app.page.getByRole('alertdialog').count(), 0)
+    }
+    assert.equal((await db.items(app.page)).length, 51)
+    await app.back(); await app.on('Home')
+    await app.left()
+  },
+
+  async 'a double tap never answers a question'(tools) {
+    const app = await start(tools)
+    const {page} = app
+    await app.tab('Settings')
+    for (const [width, height] of [[390, 844], [430, 932], [320, 568]]) {
+      await page.setViewportSize({width, height})
+      for (const row of ['Clear Wardrobe', 'Delete All Local Data', 'Load Sample Wardrobe']) {
+        await page.mouse.move(width / 2, height / 2); await page.mouse.wheel(0, 5000); await page.waitForTimeout(150)
+        const box = await app.text(row).boundingBox()
+        for (const gap of [0, 200]) {
+          // The question opens with a button where the finger already is.
+          await page.mouse.click(width / 2, box.y + box.height / 2); await page.waitForTimeout(gap)
+          await page.mouse.click(width / 2, box.y + box.height / 2); await page.waitForTimeout(600)
+          assert.equal(await page.getByRole('alertdialog').count(), 1, `${row} at ${width}x${height}, ${(await db.items(page)).length} pieces left`)
+          await app.text('Cancel').click(); await page.waitForTimeout(150)
+        }
+      }
+    }
+    assert.equal((await db.items(page)).length, 51)
+  },
+
+  async 'the keyboard goes on where it was after a question'(tools) {
+    const app = await start(tools)
+    await app.text('Add Clothes').click(); await nameField(app).fill('Half a shirt')
+    await app.page.keyboard.press('Escape')
+    await app.button('Keep Editing').waitFor(); await app.page.waitForTimeout(600)
+    await app.button('Keep Editing').click(); await app.page.waitForTimeout(300)
+    assert.ok(await nameField(app).evaluate(e => e === document.activeElement))
+  },
+
   async 'deleting everything starts over cleanly'(tools) {
     const app = await start(tools)
-    await app.tab('Settings'); await app.text('Delete All Local Data').click(); await app.text('Delete All').click()
+    await app.tab('Settings'); await app.text('Delete All Local Data').click(); await app.answer('Delete All')
     await app.page.locator('#start').waitFor()
     assert.equal(await app.entries(), 0)
     await app.left()

@@ -11,7 +11,7 @@ import Sheet, { SheetHeader } from '../components/Sheet';
 import Tap from '../components/Tap';
 import { Luggage, X } from '../components/AppIcons';
 import { Category, isDirtyStatus, isReadyStatus, isSockItem } from '../types/wardrobe';
-import { Colors, Radii, Spacing } from '../theme/theme';
+import { Colors, FontSize, Radii, Spacing } from '../theme/theme';
 
 type PackFilter = 'clean' | 'dirty' | 'all';
 
@@ -248,7 +248,7 @@ const styles = StyleSheet.create({
   },
   cancelBtnText: {
     color: Colors.textSecondary,
-    fontSize: 12,
+    fontSize: FontSize.footnote,
     fontWeight: '600',
   },
   list: {
@@ -258,14 +258,14 @@ const styles = StyleSheet.create({
   packFilterRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
     paddingHorizontal: Spacing.xl,
     paddingTop: Spacing.xs,
     paddingBottom: Spacing.xs,
   },
   pill: {
     height: 34,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     borderRadius: Radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
@@ -284,7 +284,7 @@ const styles = StyleSheet.create({
   },
   pillText: {
     color: Colors.textSecondary,
-    fontSize: 12.5,
+    fontSize: FontSize.subhead,
     fontWeight: '600',
     letterSpacing: -0.1,
   },
@@ -301,7 +301,7 @@ const styles = StyleSheet.create({
   },
   quickSelectText: {
     color: Colors.textSecondary,
-    fontSize: 12,
+    fontSize: FontSize.footnote,
     fontWeight: '600',
   },
   presetPill: {
@@ -315,14 +315,14 @@ const styles = StyleSheet.create({
   },
   presetPillText: {
     color: Colors.locBatangas,
-    fontSize: 11.5,
+    fontSize: FontSize.footnote,
     fontWeight: '700',
   },
   sessionEmpty: {
     color: Colors.textTertiary,
     textAlign: 'center',
     marginTop: 40,
-    fontSize: 13,
+    fontSize: FontSize.subhead,
   },
   floatingWrap: {
     position: 'absolute',
@@ -348,7 +348,7 @@ const styles = StyleSheet.create({
   },
   floatingBtnText: {
     color: '#FFFFFF',
-    fontSize: 15,
+    fontSize: FontSize.body,
     fontWeight: '700',
     letterSpacing: -0.2,
   },

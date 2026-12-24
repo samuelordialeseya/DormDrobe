@@ -16,7 +16,7 @@ import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Home, Shirt, Sparkles, Settings } from './AppIcons';
 import haptics from '../utils/haptics';
-import { Colors, Radii } from '../theme/theme';
+import { Colors, FontSize, Radii } from '../theme/theme';
 import { useWardrobe } from '../context/WardrobeContext';
 import { BackLevel, useBackLayer } from '../utils/backLayers';
 import useKeyboard from '../utils/keyboard';
@@ -474,8 +474,7 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   tabLabel: {
-    fontSize: 10,
-    letterSpacing: 0.25,
+    fontSize: FontSize.caption,
   },
   tabLabelActive: {
     color: Colors.textPrimary,

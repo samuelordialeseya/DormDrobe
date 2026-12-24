@@ -15,7 +15,7 @@ import {
   isIntimatesItem,
   isSockItem,
 } from '../types/wardrobe';
-import { Colors, Radii, Spacing } from '../theme/theme';
+import { Colors, FontSize, Radii, Spacing } from '../theme/theme';
 import { useWardrobe } from '../context/WardrobeContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Sheet from './Sheet';
@@ -305,14 +305,14 @@ const styles = StyleSheet.create({
   },
   title: {
     color: Colors.textPrimary,
-    fontSize: 19,
+    fontSize: FontSize.headline,
     fontWeight: '700',
     letterSpacing: -0.3,
     textAlign: 'center',
   },
   body: {
     color: Colors.textTertiary,
-    fontSize: 13.5,
+    fontSize: FontSize.subhead,
     lineHeight: 19,
     textAlign: 'center',
     marginTop: 6,
@@ -352,7 +352,7 @@ const styles = StyleSheet.create({
   rowName: {
     flex: 1,
     color: Colors.textPrimary,
-    fontSize: 13.5,
+    fontSize: FontSize.subhead,
     fontWeight: '600',
     letterSpacing: -0.2,
   },
@@ -364,7 +364,7 @@ const styles = StyleSheet.create({
   },
   countPillText: {
     color: Colors.statusWorn,
-    fontSize: 11,
+    fontSize: FontSize.caption,
     fontWeight: '700',
   },
   reasonPill: {
@@ -385,13 +385,13 @@ const styles = StyleSheet.create({
   },
   primaryText: {
     color: '#FFFFFF',
-    fontSize: 15,
+    fontSize: FontSize.body,
     fontWeight: '700',
     letterSpacing: -0.2,
   },
   primarySub: {
     color: 'rgba(255, 255, 255, 0.72)',
-    fontSize: 11.5,
+    fontSize: FontSize.footnote,
     fontWeight: '600',
     marginTop: 1,
   },
@@ -407,7 +407,7 @@ const styles = StyleSheet.create({
   },
   secondaryText: {
     color: Colors.statusLaundry,
-    fontSize: 14,
+    fontSize: FontSize.callout,
     fontWeight: '700',
     letterSpacing: -0.2,
   },
@@ -418,7 +418,7 @@ const styles = StyleSheet.create({
   },
   cancelText: {
     color: Colors.textSecondary,
-    fontSize: 14,
+    fontSize: FontSize.callout,
     fontWeight: '600',
   },
 });

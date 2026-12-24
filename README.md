@@ -120,7 +120,7 @@ DormDrobe's core mechanism: the barrier to wardrobe tracking is effortless (1-ta
 
 - **Works Offline:** The wardrobe is saved in the browser's IndexedDB (AsyncStorage in native builds)
 - **JSON Backup & Restore:** Export your whole wardrobe to a file and restore it on any device — no server involved
-- **Pre-Seeded Wardrobe:** 51 illustrated sample garments across Batangas and Calamba for instant testing
+- **Pre-Seeded Wardrobe:** 51 sample garments with real photos across Batangas and Calamba for instant testing
 
 ---
 
@@ -244,7 +244,7 @@ DormDrobe keeps the web wardrobe in IndexedDB with a local storage fallback. No 
 
 ### Pre-Seeded Student Wardrobe
 
-The application includes 51 illustrated sample garments (Uniform White Tees, Denim Jeans, Oversized Hoodies, Sneakers, Canvas Backpacks) distributed between Batangas Dorm and Calamba Home for immediate out-of-the-box testing.
+The application includes 51 sample garments (white tees, polos, jeans, sneakers, jackets, backpacks and more) with cut-out photos from Unsplash and Pexels, distributed between Batangas Dorm and Calamba Home for immediate out-of-the-box testing.
 
 ---
 

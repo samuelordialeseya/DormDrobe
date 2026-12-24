@@ -25,7 +25,7 @@ import {
   calendarDaysAgo,
 } from '../types/wardrobe';
 import IntimatesMockupBadge from './IntimatesMockupBadge';
-import { Colors, Radii, Spacing, Typography } from '../theme/theme';
+import { Colors, FontSize, Radii, Spacing } from '../theme/theme';
 import { useWardrobe } from '../context/WardrobeContext';
 import PressableScale from './PressableScale';
 import StatusBadge from './StatusBadge';
@@ -446,7 +446,7 @@ export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: P
 
                 {activeItem.isUniformWhiteTee && (
                   <View style={styles.uniformPill}>
-                    <Text style={styles.uniformPillText}>SCHOOL UNIFORM</Text>
+                    <Text style={styles.uniformPillText}>School uniform</Text>
                   </View>
                 )}
 
@@ -711,13 +711,13 @@ const styles = StyleSheet.create({
   },
   garmentName: {
     color: Colors.textPrimary,
-    fontSize: 18,
+    fontSize: FontSize.headline,
     fontWeight: '700',
     letterSpacing: -0.3,
   },
   garmentBrand: {
     color: Colors.textTertiary,
-    fontSize: 13,
+    fontSize: FontSize.subhead,
     fontWeight: '500',
     marginTop: 1,
   },
@@ -771,23 +771,22 @@ const styles = StyleSheet.create({
   },
   tagText: {
     color: Colors.textSecondary,
-    fontSize: 12,
+    fontSize: FontSize.footnote,
     fontWeight: '600',
   },
   uniformPill: {
     backgroundColor: Colors.locBatangasBg,
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 6,
+    borderRadius: Radii.pill,
     alignSelf: 'flex-start',
     borderWidth: 1,
     borderColor: 'rgba(29, 78, 216, 0.22)',
   },
   uniformPillText: {
     color: Colors.locBatangas,
-    fontSize: 9,
-    fontWeight: '700',
-    letterSpacing: 0.5,
+    fontSize: FontSize.caption,
+    fontWeight: '600',
   },
   wearHistoryPill: {
     flexDirection: 'row',
@@ -797,7 +796,7 @@ const styles = StyleSheet.create({
   },
   wearHistoryText: {
     color: Colors.textTertiary,
-    fontSize: 11,
+    fontSize: FontSize.caption,
     fontWeight: '500',
   },
   section: {
@@ -820,7 +819,7 @@ const styles = StyleSheet.create({
   },
   wearAgainText: {
     color: STATUS_COLORS.worn,
-    fontSize: 13,
+    fontSize: FontSize.subhead,
     fontWeight: '700',
     letterSpacing: -0.1,
   },
@@ -832,13 +831,13 @@ const styles = StyleSheet.create({
   },
   sectionLabel: {
     color: Colors.textTertiary,
-    fontSize: 10,
+    fontSize: FontSize.caption,
     fontWeight: '700',
     letterSpacing: 1,
   },
   editNotesLink: {
     color: Colors.textSecondary,
-    fontSize: 12,
+    fontSize: FontSize.footnote,
     fontWeight: '600',
   },
   statusRow: {
@@ -864,7 +863,7 @@ const styles = StyleSheet.create({
   },
   statusBtnText: {
     color: Colors.textSecondary,
-    fontSize: 11,
+    fontSize: FontSize.caption,
     fontWeight: '500',
   },
   locationRow: {
@@ -891,7 +890,7 @@ const styles = StyleSheet.create({
   },
   locBtnText: {
     color: Colors.textSecondary,
-    fontSize: 11,
+    fontSize: FontSize.caption,
     fontWeight: '600',
     flexShrink: 1,
     textAlign: 'center',
@@ -907,7 +906,7 @@ const styles = StyleSheet.create({
   },
   notesText: {
     color: Colors.textPrimary,
-    fontSize: 13,
+    fontSize: FontSize.subhead,
     lineHeight: 18,
   },
   notesPlaceholder: {
@@ -924,8 +923,8 @@ const styles = StyleSheet.create({
   },
   notesInput: {
     color: Colors.textPrimary,
-    fontSize: 16, // smaller makes iPhones zoom in on focus
-    lineHeight: 18,
+    fontSize: FontSize.body, // smaller makes iPhones zoom in on focus
+    lineHeight: 20,
     minHeight: 60,
     textAlignVertical: 'top',
     padding: 6,
@@ -943,7 +942,7 @@ const styles = StyleSheet.create({
   },
   notesCancelText: {
     color: Colors.textSecondary,
-    fontSize: 12,
+    fontSize: FontSize.footnote,
     fontWeight: '600',
   },
   notesSaveBtn: {
@@ -954,7 +953,7 @@ const styles = StyleSheet.create({
   },
   notesSaveText: {
     color: '#FFFFFF',
-    fontSize: 12,
+    fontSize: FontSize.footnote,
     fontWeight: '700',
   },
   actionRow: {
@@ -979,7 +978,7 @@ const styles = StyleSheet.create({
   },
   actionBtnEditText: {
     color: Colors.textPrimary,
-    fontSize: 13,
+    fontSize: FontSize.subhead,
     fontWeight: '600',
   },
   actionBtnDuplicate: {
@@ -996,7 +995,7 @@ const styles = StyleSheet.create({
   },
   actionBtnDuplicateText: {
     color: Colors.textPrimary,
-    fontSize: 13,
+    fontSize: FontSize.subhead,
     fontWeight: '600',
   },
   actionBtnDelete: {
@@ -1013,7 +1012,7 @@ const styles = StyleSheet.create({
   },
   actionBtnDeleteText: {
     color: Colors.statusMisplaced,
-    fontSize: 13,
+    fontSize: FontSize.subhead,
     fontWeight: '600',
   },
   sectionTitleRow: {
@@ -1024,16 +1023,16 @@ const styles = StyleSheet.create({
   editedBadge: {
     backgroundColor: 'rgba(217, 119, 6, 0.12)',
     paddingHorizontal: 7,
-    paddingVertical: 2,
+    paddingVertical: 1,
     borderRadius: Radii.pill,
     borderWidth: 1,
     borderColor: 'rgba(217, 119, 6, 0.28)',
   },
   editedBadgeText: {
-    color: '#D97706',
-    fontSize: 9,
+    color: Colors.statusWorn,
+    fontSize: FontSize.caption,
     fontWeight: '700',
-    letterSpacing: 0.4,
+    letterSpacing: 0.2,
     textTransform: 'uppercase',
   },
   changeIndicatorDot: {
@@ -1081,7 +1080,7 @@ const styles = StyleSheet.create({
   },
   headerSaveBtnText: {
     color: '#FFFFFF',
-    fontSize: 12,
+    fontSize: FontSize.footnote,
     fontWeight: '700',
     letterSpacing: -0.2,
   },

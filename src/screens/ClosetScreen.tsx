@@ -34,7 +34,7 @@ import {
   CATEGORY_LABELS,
   isDirtyStatus,
 } from '../types/wardrobe';
-import { Colors, Radii, Spacing } from '../theme/theme';
+import { Colors, FontSize, Radii, Spacing } from '../theme/theme';
 import {
   Plus,
   Search,
@@ -810,7 +810,7 @@ const styles = StyleSheet.create({
   },
   allPlacesLink: {
     color: Colors.textTertiary,
-    fontSize: 12.5,
+    fontSize: FontSize.subhead,
     fontWeight: '500',
     letterSpacing: -0.1,
     flexShrink: 1,
@@ -842,7 +842,7 @@ const styles = StyleSheet.create({
   },
   zoneLabel: {
     color: Colors.textTertiary,
-    fontSize: 13,
+    fontSize: FontSize.subhead,
     fontWeight: '500',
     letterSpacing: -0.1,
   },
@@ -852,7 +852,7 @@ const styles = StyleSheet.create({
   },
   zoneCount: {
     color: Colors.textTertiary,
-    fontSize: 12,
+    fontSize: FontSize.footnote,
     fontWeight: '500',
     fontVariant: ['tabular-nums'],
   },
@@ -877,7 +877,7 @@ const styles = StyleSheet.create({
   },
   clearFiltersText: {
     color: Colors.textSecondary,
-    fontSize: 12,
+    fontSize: FontSize.footnote,
     fontWeight: '600',
     letterSpacing: -0.1,
   },
@@ -929,7 +929,7 @@ const styles = StyleSheet.create({
   },
   categoryChipText: {
     color: Colors.textSecondary,
-    fontSize: 12,
+    fontSize: FontSize.footnote,
     fontWeight: '600',
     letterSpacing: -0.1,
     flexShrink: 0,
@@ -958,7 +958,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
     height: '100%',
     color: Colors.textPrimary,
-    fontSize: 16, // smaller makes iPhones zoom in on focus
+    fontSize: FontSize.body, // smaller makes iPhones zoom in on focus
     letterSpacing: -0.1,
   },
   clearBtn: {
@@ -999,7 +999,7 @@ const styles = StyleSheet.create({
     opacity: 0.45,
   },
   actionBtnText: {
-    fontSize: 11.5,
+    fontSize: FontSize.footnote,
     fontWeight: '700',
     letterSpacing: -0.1,
     flexShrink: 1,
@@ -1020,13 +1020,13 @@ const styles = StyleSheet.create({
   },
   unpackBtnText: {
     color: '#FFFFFF',
-    fontSize: 13.5,
+    fontSize: FontSize.subhead,
     fontWeight: '700',
     letterSpacing: -0.2,
   },
   unpackBtnSub: {
     color: 'rgba(255,255,255,0.82)',
-    fontSize: 11,
+    fontSize: FontSize.caption,
   },
   list: {
     paddingHorizontal: Spacing.lg,
@@ -1042,13 +1042,13 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     color: Colors.textSecondary,
-    fontSize: 18,
+    fontSize: FontSize.headline,
     fontWeight: '600',
     marginBottom: 4,
   },
   emptyText: {
     color: Colors.textTertiary,
-    fontSize: 14,
+    fontSize: FontSize.callout,
     textAlign: 'center',
     paddingHorizontal: Spacing.xl,
   },
@@ -1065,7 +1065,7 @@ const styles = StyleSheet.create({
   },
   emptyBtnText: {
     color: '#FFFFFF',
-    fontSize: 13,
+    fontSize: FontSize.subhead,
     fontWeight: '600',
     letterSpacing: -0.1,
   },

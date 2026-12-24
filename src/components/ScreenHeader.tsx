@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Animated, Easing, Platform, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Colors, Radii, Spacing, Typography } from '../theme/theme';
+import { Colors, FontSize, Radii, Spacing } from '../theme/theme';
 import { Location } from '../types/wardrobe';
 import { LocationIcon } from './AppIcons';
 
@@ -168,14 +168,16 @@ const styles = StyleSheet.create({
   },
   title: {
     color: Colors.textPrimary,
-    ...Typography.title1,
+    fontSize: FontSize.largeTitle,
+    fontWeight: '700',
+    letterSpacing: -0.5,
   },
   titleNarrow: {
-    fontSize: 23,
+    fontSize: FontSize.title,
   },
   subtitle: {
     color: Colors.textTertiary,
-    fontSize: 13,
+    fontSize: FontSize.subhead,
     marginTop: 2,
     letterSpacing: -0.1,
   },
