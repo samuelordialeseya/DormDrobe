@@ -26,6 +26,8 @@ $env:LINK = 'your-address-here'
 node marketing/tools/render.mjs
 ```
 
+Link preview picture: run `node marketing/tools/render.mjs graphics/preview.html`, then copy `graphics/preview.png` to `../public/preview.png`.
+
 ## If the app's look changes
 
 Build the app, retake the screens, then render again. `assets/screens/add.png` and the video footage are captured separately (`tools/video-capture.mjs`, then `tools/video-render.mjs`).

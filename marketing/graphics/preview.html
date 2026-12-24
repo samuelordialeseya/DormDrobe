@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="size" content="1200x630">
+<title>DormDrobe link preview</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+  /* Shown when the app's link is shared. Copied to public/preview.png after rendering. */
+  body { width: 1200px; height: 630px; }
+  .logo, .line { position: absolute; }
+  .phone { left: 80px; top: 47px; width: 330px; height: 600px; border-width: 9px; border-radius: 48px 48px 0 0; }
+  /* The words stay between 285 and 915, the part left when an app crops to a square. */
+  .logo { left: 440px; top: 144px; width: 500px; }
+  .line { left: 445px; top: 286px; font-size: 60px; letter-spacing: -.03em; white-space: nowrap; }
+</style>
+</head>
+<body>
+  <div class="phone bleed"><img src="../assets/screens/closet-places.png" alt="My Closet in DormDrobe, with pieces tagged Batangas Dorm, Home and Transit Bag"></div>
+  <img class="logo" src="../../assets/logo-lockup.svg" alt="DormDrobe">
+  <p class="line">Know where<br>your clothes are<br>before you pack.</p>
+</body>
+</html>
