@@ -45,12 +45,6 @@ const CATEGORIES: Category[] = ['tops', 'bottoms', 'underwear', 'footwear', 'out
 const LOCATIONS: Location[] = ['batangas_dorm', 'calamba_home', 'in_transit_bag'];
 const STATUSES: Status[] = ['clean', 'worn', 'in_laundry'];
 
-const LOC_SHORT: Record<Location, string> = {
-  batangas_dorm: 'Batangas Dorm',
-  calamba_home: 'Calamba Home',
-  in_transit_bag: 'Transit Bag',
-};
-
 export default function AddItemScreen() {
   const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
@@ -619,6 +613,7 @@ export default function AddItemScreen() {
                       scaleTo={0.93}
                       onPress={() => setLocation(loc)}
                       accessibilityState={{ selected: active }}
+                      style={styles.placeChip}
                     >
                       <View style={[styles.chip, active && styles.chipActive]}>
                         <LocationIcon
@@ -1068,11 +1063,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.borderGlass,
   },
+  placeChip: {
+    maxWidth: '100%', // a long place name is cut short instead of leaving the screen
+  },
   chipActive: {
     backgroundColor: Colors.accent,
     borderColor: Colors.accent,
   },
   chipText: {
+    flexShrink: 1,
     color: Colors.textTertiary,
     fontSize: FontSize.footnote,
     fontWeight: '500',

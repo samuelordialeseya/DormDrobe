@@ -2,416 +2,123 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/logo-lockup-light.svg" />
     <source media="(prefers-color-scheme: light)" srcset="assets/logo-lockup.svg" />
-    <img src="assets/logo-lockup.svg" alt="DormDrobe Logo" height="56" />
+    <img src="assets/logo-lockup.svg" alt="DormDrobe" height="56" />
   </picture>
 </p>
 
-<h1 align="center">DormDrobe — Smart Split-Wardrobe & Commuter Luggage Assistant</h1>
+<p align="center">Know where your clothes are before you pack.</p>
 
-<p align="center">
-  <strong>BatStateU Commuter & Dormer Life — Personal Capsule Wardrobe</strong><br/>
-  A smart capsule wardrobe companion that eliminates split-closet confusion between dorm and home
-</p>
+DormDrobe is a free wardrobe app for students who split their week between a dorm and home. It keeps track of where each piece is, what's clean, and what's already in your bag.
 
-<p align="center">
-  <img src="https://img.shields.io/badge/React%20Native-0.88-61DAFB?logo=react&logoColor=white" alt="React Native" />
-  <img src="https://img.shields.io/badge/Expo-SDK%2058-000020?logo=expo&logoColor=white" alt="Expo" />
-  <img src="https://img.shields.io/badge/TypeScript-6.0-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
-  <img src="https://img.shields.io/badge/AsyncStorage-Offline%20First-446B54?logo=sqlite&logoColor=white" alt="Offline First" />
-  <img src="https://img.shields.io/badge/React%20Navigation-v7-6B46C1?logo=reactnavigation&logoColor=white" alt="React Navigation" />
-</p>
+**Status:** not published yet. There is no public web address, and it isn't on the App Store or Google Play. For now, you run it from this repository. [RELEASE.md](RELEASE.md) lists what has to happen before launch.
 
----
+## What it does
 
-## Web release
+- **Places:** every piece is at the dorm, at home or in your bag. You can rename all three.
+- **Laundry:** pieces go Clean → Worn → In Laundry → Clean. You can wear something again before washing it, and "Wash all" marks the laundry you're looking at as clean.
+- **Pack Bag:** tap what you're bringing, or let "3-Day Weekend" pick up to 3 tops, 2 bottoms, 3 underwear and 1 pair of shoes from the clean clothes where you are.
+- **Unpack:** when you arrive, move everything out of the bag at once. If some of it is worn, you choose whether to mark it clean, send it to laundry or leave it as is.
+- **Outfits:** roll a random mix of 2 to 6 pieces in Fit Gen, or choose step by step in Guided Fit. Save looks to the Lookbook, see whether each one is ready where you are, and look back at what you wore in the Wear Log.
+- **Add clothes:** take a photo or choose one from your gallery. The web version can also remove a plain background, right on your device. School uniform pieces can have their own tag.
 
-[Firebase build and release checks](RELEASE.md) · [Before and after gallery](comparison/index.html)
+Underwear and socks appear as drawn badges, never as photos.
 
-## About DormDrobe
+A new closet starts with 51 sample pieces so you can look around. Clear them in Settings when you're ready to add your own.
 
-DormDrobe is a smart split-location capsule wardrobe and commuter luggage assistant designed specifically for **Batangas State University (BatStateU)** dormers, commuters, and students who split their living spaces between **Batangas Dorm** and **Calamba Home**.
+## Run it
 
-**For dormers & commuters:** Instantly track where every piece in your wardrobe lives (`Batangas Dorm`, `Calamba Home`, or `In-Transit Bag`), pack for the weekend in seconds with automated packing formulas, and unpack with a single arrival tap.
-
-**For daily styling & capsule planners:** Spin the interactive multi-row Fit Studio mixer, record rotation history in the wear log, and bookmark curated looks with live availability badges (*"Ready at Dorm"* vs *"Piece in Laundry"*).
-
-**For laundry & hygiene triage:** Follow a 5-step botanical cleanliness lifecycle (`Clean → Worn → In Laundry → Drying → Clean`) with optimistic local updates and instant Sonner-style undo toasts.
-
-DormDrobe's core mechanism: the barrier to wardrobe tracking is effortless (1-tap condition cycle, zero-friction commuter luggage transfers) and the payoff is complete peace of mind—never forgetting a required uniform, favorite hoodie, or clean laundry behind again.
-
----
-
-## Why DormDrobe?
-
-- **Real-World Commuter Application:** Not a generic shopping or fashion app — purpose-built for the reality of dorm living, weekly university commutes, and split closets.
-- **Commuter Luggage & 1-Tap Unpack:** Dedicated "In-Transit Bag" buffer with 1-tap arrival unpacking that auto-transfers transit garments to the current dormitory or home closet.
-- **Tactile Botanical Lifecycle:** 5-state condition triage (`Clean`, `Worn`, `In Laundry`, `Drying`, `Misplaced`) with undoable batch actions.
-- **Interactive Fit Studio & Live Lookbook:** Kinetic slot-machine style dice generator, multi-row outfit sliders, wear frequency logs, and real-time location/status validation.
-- **Local wardrobe storage** — The PWA works offline after setup. Keep a private JSON backup before changing devices or clearing browser data.
-
----
-
-## Platforms Supported
-
-### Mobile (Primary Platform)
-
-- **Target:** Modern smartphones (iOS & Android via Expo Go and native EAS builds)
-- **UI:** Phone-first tactile interface with fluid springs, liquid-glass frosted navigation tabs, and safe area insets
-- **Camera:** Expo Image Picker for garment cataloging with client-side canvas background removal
-
-### Web & Desktop Preview
-
-- **Target:** Modern browsers (Chrome, Safari, Edge, Firefox)
-- **Frame:** Built-in Apple-style mobile device simulator with responsive centering
-- **Routes & Navigation Tabs:**
-  - `/home` — Location switch, transit-bag banner (1-tap unpack), tappable Clean / Laundry / Bag counters, quick actions
-  - `/closet` — Three zones (**Clean & Ready**, **Worn & Laundry**, **In Bag**), 1-tap Wear / To Laundry / Mark Clean on every card, and the **Pack Bag** checklist session
-  - `/fitgen` — Multi-row Fit Studio, Dice outfit generator, Lookbook bookmarks, and Wear Log history
-  - `/settings` — On-device privacy status, JSON backup & restore, custom campus locations, local storage reset
-  - `/add` — Garment capture with camera/picker, color swatches, uniform flags, and local/AI background removal
-
----
-
-## Core Features
-
-### Home & Wardrobe Barometer
-
-- **Real-Time Wardrobe Barometer:** Segmented breakdown of clean, worn, laundry, and drying garments
-- **Location Distribution:** Visual indicator showing item counts across Batangas Dorm, Calamba Home, and In-Transit Bag
-- **Luggage Unpack Banner:** Context-aware arrival card appearing whenever clothes are in transit, allowing 1-tap migration to the current location
-- **Quick Action Hub:** Instant shortcuts to Pack Weekend Bag, Do Laundry, and Roll Daily Outfit
-- **Recent Wear Feed:** Chronological rotation timeline tracking garment utilization and frequency
-
-### Closet & Interactive Garment Sheet
-
-- **Visual Wardrobe Catalog:** High-density responsive grid with category chips (Tops, Bottoms, Outerwear, Footwear, Underwear, Accessories)
-- **Smart Filter Drawer:** Multi-facet filtering by location, condition state, uniform tags, and search keywords
-- **Spring-Driven Bottom Sheet:** Tap any piece to inspect wear metrics, brand, and color swatches
-- **1-Tap Condition Cycling:** Fast inline status progression (`Clean → Worn → In Laundry → Drying`)
-- **1-Tap Location Switcher:** Reassign items between dorm and home with immediate feedback
-- **Uniform White-Tee Flagging:** Special tag for university-mandated uniforms and required laboratory attire
-
-### Commuter Luggage & Smart Packing Assistant
-
-- **Dual-Mode Batch Operations:** Toggle effortlessly between **Laundry Triage** and **Commuter Packing**
-- **Smart Packing Formulas:** 1-tap presets such as the **3-Day Weekend Formula** (3 Tops + 2 Bottoms + Underwear)
-- **Selective Pack Filters:** Filter items by Clean, Dirty (carry-home laundry), or All
-- **Transit Buffer Tracking:** Visual badge count on the In-Transit Bag prevents leaving garments behind
-- **1-Tap Unpack on Arrival:** Automatically moves all in-transit pieces into your active closet upon arrival
-
-### Fit Studio & Live Lookbook
-
-- **Multi-Row Outfit Mixer:** Configurable 2P, 3P, 4P, 5P, or 6P horizontal swiper (Tops, Bottoms, Footwear, Accessories, Socks, Undergarments)
-- **Discreet Intimates Apparel Mockup Badges:** Discreet, refined mockup badges with vector logo emblems (`SockIcon`, `UnderwearBriefsIcon`), prominent names, brands, and color swatches for socks and undergarments, replacing raw photos across Fit Generator swipers, Lookbook collages, Wear Log, and Closet cards
-- **Kinetic Dice Randomizer:** Roll the dice for instant randomized, color-coordinated outfit combinations
-- **Live Availability Badges:** Real-time validation badges (*"Ready at Dorm"* vs *"Piece in Laundry"* vs *"At Home"*)
-- **"Wear Today" Action:** 1-tap logs the outfit into Wear History, increments wear counters, and updates piece conditions to `worn`
-- **Curated Lookbook:** Save favorite outfit formulas with custom names, tags (*Campus*, *Uniform*, *Rainy Day*), and date badges
-- **Wear Log Timeline:** Detailed chronological ledger of past worn outfits by date and campus location
-
-### Botanical Laundry Triage Machine
-
-- **Optimistic State Machine:** Instant condition transitions without UI freeze
-- **Complete Hygiene Cycle:** `Worn → In Laundry → Drying → Clean`
-- **Sonner-Style Undo Toasts:** Floating interactive toast with instant "Undo" capability for accidental clicks
-- **Batch Washing:** Send all dirty dorm clothes to laundry in a single batch tap
-
-### Local-Only Architecture
-
-- **Works Offline:** The wardrobe is saved in the browser's IndexedDB (AsyncStorage in native builds)
-- **JSON Backup & Restore:** Export your whole wardrobe to a file and restore it on any device — no server involved
-- **Pre-Seeded Wardrobe:** 51 sample garments with real photos across Batangas and Calamba for instant testing
-
----
-
-## Wardrobe States & Commuter Taxonomy
-
-### Garment Lifecycle & Condition States
-
-| State | Color Tint | Status Meaning | Common Transition |
-|---|---|---|---|
-| **Clean** | `#16A34A` Laurel Green | Fresh, folded/hung, ready to wear | Mark as `worn` when wearing today |
-| **Worn** | `#D97706` Golden Ochre | Worn once; wearable again or ready for laundry | Move to `in_laundry` or re-wear |
-| **In Laundry** | `#EA580C` Persimmon Terracotta | In laundry hamper, washing machine, or laundry bag | Move to `drying` after washing |
-| **Drying** | `#2563EB` Cobalt Air | Hanging on the dorm drying rack or clothesline | Cycle back to `clean` when dry |
-| **Misplaced** | `#DC2626` Brick Crimson | Item temporarily unaccounted for | Recover to `clean` or mark found |
-
-### Multi-Location Anchors & Commuter Flow
-
-| Location | Brand Anchor | Primary Function | Workflow Trigger |
-|---|---|---|---|
-| **Batangas Dorm** | `#1D4ED8` Coastal Indigo | University residence closet & weekday study hub | Weekday class routine & dorm laundry |
-| **Calamba Home** | `#B45309` Warm Terracotta | Home wardrobe, seasonal jackets, weekend rest | Weekend laundry & wardrobe restocking |
-| **In-Transit Bag** | `#4D6B53` Commuter Sage | Duffel bag, backpack, or weekend commuter luggage | Commuting between Calamba and Batangas |
-
-### Commuter Packing Presets & Formulas
-
-| Formula | Target Days | Suggested Capsule Breakdown | Best For |
-|---|:---:|---|---|
-| **3-Day Weekend** | 3 Days (Fri–Sun) | 3 Tops + 2 Bottoms + 3 Underwear + 1 Footwear | Friday afternoon trip home to Calamba |
-| **Uniform Essentials** | 5 Days (Mon–Fri) | 3 White Uniform Tees + 2 Campus Slacks + Lab Coat | Sunday return commute back to Batangas Dorm |
-| **Laundry Run** | Any | All dirty/worn pieces moved to `in_transit_bag` | Bringing dorm laundry home for weekend wash |
-
----
-
-## Technical Architecture
-
-### Project Structure
-
-```
-dormdrobe/
-├── assets/                       # Brand icons, splash screens, and SVG logo
-│   ├── brand-dormdrobe.svg       # Official vector brand badge
-│   ├── icon.png                  # App launcher icon
-│   └── splash-icon.png           # Splash screen graphics
-├── src/
-│   ├── components/               # Tactile & architectural UI components
-│   │   ├── AppIcons.tsx          # Lucide-based high-performance SVG icon registry
-│   │   ├── ClothingCard.tsx      # Garment card with status ring and location indicator
-│   │   ├── GarmentDetailSheet.tsx# Spring-driven bottom sheet with 1-tap state cycle
-│   │   ├── LiquidGlassTabBar.tsx # Translucent frosted bottom navigation bar
-│   │   ├── LiquidGlassLocationSwitch.tsx # Segmented campus location switcher
-│   │   ├── Tap.tsx               # Shared tappable element: role, states and touch area
-│   │   ├── OutfitSwiperRow.tsx   # Kinetic horizontal outfit row slider
-│   │   ├── OutfitTierSeparator.tsx# Clean visual dividers for Fit Studio layers
-│   │   ├── PressableScale.tsx    # Haptic-like spring press interaction wrapper
-│   │   ├── Sheet.tsx             # The one bottom sheet: opens, drags and closes the same everywhere
-│   │   ├── SonnerToast.tsx       # Floating interactive undo notification toast
-│   │   ├── AppShell.tsx          # Full screen on phones and tablets, centered column on computers
-│   │   └── UnpackPromptModal.tsx # Smart Unpack sheet (+ shared useUnpackFlow hook)
-│   ├── context/
-│   │   └── WardrobeContext.tsx   # Unified wardrobe state machine & persistence engine
-│   ├── navigation/
-│   │   ├── RootNavigator.tsx     # The tabs, with Add Item and Pack Bag as sheets above them
-│   │   └── TabNavigator.tsx      # Bottom tab navigator with custom glass tab bar
-│   ├── screens/                  # Application screens
-│   │   ├── HomeScreen.tsx        # Location switch, bag banner, status counters, quick actions
-│   │   ├── ClosetScreen.tsx      # 3-zone closet, laundry actions & bag tab
-│   │   ├── PackBagScreen.tsx     # Pack Bag checklist sheet
-│   │   ├── FitGeneratorScreen.tsx# Fit Studio, dice mixer, Lookbook, and Wear Log
-│   │   ├── AddItemScreen.tsx     # Photo capture, swatch picker, and garment cataloging
-│   │   └── SettingsScreen.tsx    # Privacy status, backup/restore, location names
-│   ├── theme/
-│   │   └── theme.ts              # Warm Atelier Minimalist design tokens & typography
-│   ├── types/
-│   │   └── wardrobe.ts           # TypeScript interfaces, enums, and state models
-│   └── utils/
-│       ├── backgroundRemoval.ts  # Client-side canvas background removal utility
-│       ├── mockData.ts           # 51 sample garments
-│       ├── photoRecords.ts       # Keeps photos out of the clothing list when saving
-│       ├── records.ts            # Reads, repairs and checks saved data and backups
-│       └── storage.ts            # All-or-nothing saves (IndexedDB on web, AsyncStorage on native)
-├── App.tsx                       # Root component, providers, and safe-area wrapper
-├── app.json                      # Expo application manifest
-└── package.json                  # Dependencies and execution scripts
-```
-
-### Technology Stack
-
-| Layer | Technology |
-|---|---|
-| **Framework** | React Native 0.88, Expo SDK 58 |
-| **Language** | TypeScript 6.0 |
-| **State & Engine** | React Context + Custom Reducer State Machine |
-| **Local Storage** | IndexedDB on web, `@react-native-async-storage/async-storage` on native |
-| **Cloud Backend** | None — fully on-device by design |
-| **Navigation** | `@react-navigation/bottom-tabs` & `@react-navigation/native` v7 |
-| **Media & Photos** | `expo-image-picker`, Canvas-based Background Removal |
-| **Icons & Design** | `react-native-svg`, Custom SVG Icon Registry, Warm Atelier Tokens |
-
----
-
-## Installation & Setup
-
-### Prerequisites
-
-- **Node.js:** 18+ (20+ recommended)
-- **npm:** 9+
-- **Expo Go App:** Installed on your physical device ([iOS App Store](https://apps.apple.com/app/expo-go/id982107779) / [Google Play Store](https://play.google.com/store/apps/details?id=host.exp.exponent))
-- **Git:** For cloning the repository
-
-### Clone the Repository
+You need [Node.js](https://nodejs.org/) 24 (the version the automated checks use) and npm.
 
 ```bash
-git clone https://github.com/samuelordialeseya/DormDrobe.git
-cd DormDrobe
-npm install
+git clone https://github.com/samuelordialeseya/dormdrobe.git
+cd dormdrobe
+npm ci
 ```
 
-### No Configuration Needed
-
-DormDrobe keeps the web wardrobe in IndexedDB with a local storage fallback. No account or wardrobe server is required. Hosting processes requests for app files.
-
-### Pre-Seeded Student Wardrobe
-
-The application includes 51 sample garments (white tees, polos, jeans, sneakers, jackets, backpacks and more) with cut-out photos from Unsplash and Pexels, distributed between Batangas Dorm and Calamba Home for immediate out-of-the-box testing.
-
----
-
-## Running the App
-
-### Development
+**In a browser**
 
 ```bash
-# Start the Expo development server
-npm start
-```
-
-Once the terminal server displays the QR code:
-- **iOS:** Open the native **Camera** app and tap the Expo Go banner
-- **Android:** Open the **Expo Go** app and scan the terminal QR code
-- **Web Browser:** Press `w` in your terminal or run `npm run web`
-- **Android Emulator:** Press `a` in your terminal
-- **iOS Simulator:** Press `i` in your terminal
-
-### Production Build
-
-```bash
-# Build the web app, its policy pages and offline file list into dist/
-npm run build
-
-# Build, then run every browser check (needs Edge or Chrome)
-npm test
-
-# Build standalone APK/AAB or IPA with EAS
-npx eas build -p android --profile preview
-npx eas build -p ios --profile preview
-```
-
----
-
-## App Flow
-
-```mermaid
-flowchart TD
-    A[Morning Routine: Open Fit Studio] --> B{Check Live Availability}
-    B -->|All Clean & At Dorm| C[Tap Wear Today & Log Rotation]
-    B -->|Piece in Laundry / At Home| D[Spin Dice or Swap Row Piece]
-    D --> C
-    C --> E[Midweek: Mark Worn Clothes to Laundry]
-    E --> F[Botanical Triage: In Laundry → Drying → Clean]
-    E --> G[Friday Commute: Pack Weekend Bag]
-    G --> H[Items move to In-Transit Bag buffer]
-    H --> I[Commute: Batangas Dorm → Calamba Home]
-    I --> J[Arrival Banner: Tap Unpack Transit Bag]
-    J --> K[All pieces auto-assigned to Calamba Home Closet]
-    K --> L[Saved instantly to on-device storage]
-```
-
-1. **Morning Routine:** The student opens `/fitgen` (Fit Studio) to roll or customize their outfit for the day.
-2. **Availability Check:** Live badges confirm all pieces are physically present at the current location and in `clean` status.
-3. **Wear Today:** Tapping "Wear Today" logs the combination to Wear History and transitions items to `worn`.
-4. **Laundry:** In **Closet → Worn & Laundry**, tap **Worn → Laundry** and **Wash all → Clean** (or the 1-tap button on any card). The lifecycle is `Clean → Worn → In Laundry → Clean`, each step with an instant Undo toast.
-5. **Friday Commute:** Tap **Pack Bag** (Home or Closet) to open the checklist session, tick what you're bringing (or tap **3-Day Weekend**), then **Put N items in Transit Bag**.
-6. **Transit:** All packed garments reside safely in the `in_transit_bag` buffer, visible in **Closet → In Bag**.
-7. **Arrival & Unpack:** Switch to where you arrived and tap **Unpack**. If the bag holds worn / laundry pieces you choose **Mark all clean**, **Send dirty ones to laundry**, or **Keep as they are**; an all-clean bag unpacks in a single tap.
-8. **Saved On-Device:** Every change persists immediately to on-device storage. Nothing leaves the phone.
-
----
-
-## Feature Comparison
-
-| Capability | Batangas Dorm | Calamba Home | In-Transit Bag | Laundry Triage | Lookbook Studio |
-|---|:---:|:---:|:---:|:---:|:---:|
-| Location-based browsing | Yes | Yes | Yes | — | — |
-| Single-tap status cycling | Yes | Yes | — | Yes | — |
-| Commuter luggage packing | Yes | Yes | Target | — | — |
-| 1-Tap arrival unpack | Target | Target | Source | — | — |
-| Multi-row outfit mixing | Yes | Yes | — | — | Yes |
-| Kinetic dice randomizer | Yes | Yes | — | — | Yes |
-| Wear history logging | Yes | Yes | — | — | Yes |
-| Botanical laundry cycle | Yes | Yes | — | Yes | — |
-| Interactive undo toast | Yes | Yes | Yes | Yes | Yes |
-| Offline persistence | Yes | Yes | Yes | Yes | Yes |
-
----
-
-## Why This Project Stands Out
-
-### 1. Solves a Real Campus Commuter Problem
-
-- Built specifically for the dual-closet reality of college dormers and commuters.
-- Directly eliminates packing anxiety, redundant clothes purchases, and forgotten uniform dilemmas.
-- Bridges the logistical gap between campus living and home rest.
-
-### 2. Tactile, Kinetic Mobile Craft
-
-- "Warm Atelier Minimalist" visual identity tailored with linen paper canvas and obsidian ink.
-- Interactive multi-tier Fit Studio with physics-driven dice shaking and smooth horizontal snap swiping.
-- Spring-driven bottom sheets with instantaneous single-tap condition cycling and zero lag.
-
-### 3. Zero-Anxiety Luggage Lifecycle
-
-- Introduces the dedicated `in_transit_bag` abstraction that acts as a safe buffer between physical locations.
-- Commuter packing formulas remove decision fatigue on Friday afternoons.
-- Context-aware arrival banner provides effortless 1-tap unpacking.
-
-### 4. Production-Grade Offline-First Architecture
-
-- Operates with zero cloud dependency out of the box via robust AsyncStorage serialization.
-- No backend at all: privacy by architecture, with JSON export/restore for moving devices.
-- Optimistic updates backed by Sonner-style undo toasts ensure the interface never hangs.
-
----
-
-## Development
-
-### Build Commands
-
-```bash
-# Install dependencies
-npm install
-
-# Start Expo development server
-npm start
-
-# Run on Web (Browser)
 npm run web
-
-# Run on Android Emulator / Device
-npm run android
-
-# Run on iOS Simulator / Device
-npm run ios
-
-# Export static production bundle
-npx expo export
 ```
 
-### Key Components
+**On your phone with Expo Go**
 
-| Component | Purpose |
-|---|---|
-| `HomeScreen.tsx` | Location switch, transit-bag banner, Clean / Laundry / Bag counters, quick actions |
-| `ClosetScreen.tsx` | Three-zone closet, laundry batch actions, and bag tab |
-| `PackBagScreen.tsx` | Checklist sheet for moving clothes into the Transit Bag |
-| `FitGeneratorScreen.tsx` | Multi-row Fit Studio, kinetic dice mixer, Lookbook, and Wear Log |
-| `AddItemScreen.tsx` | Garment camera capture, swatch picker, and uniform categorization |
-| `GarmentDetailSheet.tsx` | Spring bottom sheet with 1-tap condition cycle and location transfers |
-| `LiquidGlassTabBar.tsx` | Frosted liquid-glass bottom navigation bar with tactile feedback |
-| `WardrobeContext.tsx` | Unified state machine, optimistic updates, and persistence engine |
+```bash
+npm start
+```
 
----
+Install a version of Expo Go that supports Expo SDK 58 and connect your phone to the same network as your computer. Then scan the QR code with the Camera app on iPhone, or from inside Expo Go on Android.
 
-## Team & Context
+Expo Go is handy for trying things out, but the web version is the main one. In Expo Go, background removal and restoring a backup aren't available, and the sample photos load from the internet.
 
-Developed for **BatStateU Dormer & Commuter Life** to streamline personal capsule wardrobe management.
+**Production build**
 
-| Role | Contributor | GitHub |
-|---|---|---|
-| Full-Stack Architecture & Mobile Engineering | Samuel Ordiales | [@samuelordialeseya](https://github.com/samuelordialeseya) |
+```bash
+npm run build
+```
 
-**Repository:** [github.com/samuelordialeseya/DormDrobe](https://github.com/samuelordialeseya/DormDrobe)
+This exports the web app to `dist/`, then adds the help and policy pages, license notices and the file list for offline use. Running `expo export` alone skips those. Follow [RELEASE.md](RELEASE.md) before putting a build online.
 
----
+## Test it
+
+```bash
+npm run typecheck
+npm test
+```
+
+`npm test` makes a production build, then runs the checks in a real browser. It uses Microsoft Edge; set `BROWSER_CHANNEL=chrome` to use Chrome. The type check and these tests also run on GitHub for pull requests and pushes to `main`.
+
+| Group | What it checks |
+| --- | --- |
+| `smoke` | First visit, backup, restore, deletion and offline pages |
+| `data` | Saving, damaged records, backups and several open tabs |
+| `photos` | Photo storage and upgrades from older versions |
+| `offline` | Opening without a connection, and app updates |
+| `back` | The Back button and questions about unsaved work |
+| `social` | Links opened inside Messenger, Facebook, Instagram and TikTok |
+| `sheets` | Sheets, tabs, messages and the keyboard |
+| `screens` | Accessibility and layout on every screen, at three sizes |
+
+After a build, you can run only the groups you need, for example `node tests/all.mjs data photos`. `npm run test:pwa` repeats the smoke check with the real hosting headers and needs the Firebase CLI.
+
+## Project layout
+
+| Path | What's there |
+| --- | --- |
+| `App.tsx`, `index.ts` | App start and the loading screen |
+| `src/screens/`, `src/navigation/` | Home, Closet, Outfits and Settings, plus Add Item and Pack Bag |
+| `src/components/` | Cards, sheets, the tab bar, badges and other shared parts |
+| `src/context/WardrobeContext.tsx` | Wardrobe data and everything that changes it |
+| `src/theme/theme.ts` | Colors, spacing and text sizes |
+| `src/types/`, `src/utils/` | Data types, storage, photos, backups and sample clothes |
+| `public/` | Welcome page, offline support, icons and sample photos |
+| `scripts/` | Policy and help pages, the site build and the smoke check |
+| `tests/` | Browser tests |
+| `marketing/` | Launch materials |
+
+Built with Expo 58, React Native 0.88, React Native Web, React Navigation 7 and TypeScript 6.
+
+## Privacy and offline use
+
+- No account, ads, analytics or wardrobe server.
+- Your closet is saved on your device, in the browser or app you use. It doesn't sync, so each browser, installed app and phone can have a separate closet.
+- The production web build works offline after the first online visit finishes. The development server doesn't.
+- Clearing browser data can erase your closet. Export a backup from Settings first, and before changing phones. Backups aren't encrypted and can include your photos, so keep them private.
+
+The full Privacy Policy and Terms are written in [scripts/pages.mjs](scripts/pages.mjs).
+
+## More
+
+- [CHANGELOG.md](CHANGELOG.md): what changed
+- [RELEASE.md](RELEASE.md): release checks and steps
+- [comparison/index.html](comparison/index.html): before and after screenshots from an earlier review (download the repository and open it in a browser)
+
+## Credits
+
+Made independently by [Samuel Ordiales](https://github.com/samuelordialeseya). DormDrobe is not affiliated with or endorsed by Batangas State University or any clothing brand.
+
+Photos of the sample clothes are from [Unsplash](https://unsplash.com/license) and [Pexels](https://www.pexels.com/license/). The web version uses copies with the backgrounds removed. Brands shown in them belong to their owners.
 
 ## License
 
-This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
-
----
-
-<p align="center">
-  <strong>DormDrobe</strong><br/>
-  Eliminating wardrobe anxiety and split-closet chaos for college commuters. 🧥
-</p>
+[MIT](LICENSE)

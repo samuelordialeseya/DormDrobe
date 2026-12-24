@@ -11,12 +11,12 @@ The audit asked for below is done. Read [AUDIT.md](AUDIT.md) for results and ope
 **Open this folder as the project root**
 
 ```text
-C:\Users\laptop ni sam\.paseo\worktrees\19cbxnme\jubilant-spider
+The jubilant-spider worktree
 ```
 
 Branch `add-app-store-compliance-pwa` at `6d00c3a` plus **uncommitted edits and new files**. The working directory contains the latest work. A fresh clone, Git archive of HEAD, branch switch or new worktree alone will omit those changes. Keep this folder intact until the work is safely preserved. Inspect status and diffs before editing. Never reset or clean away existing work.
 
-The main checkout at `C:\Users\laptop ni sam\.gemini\antigravity\scratch\dormdrobe` is on `fix/p2-p3-polish` at `e0569fe`, one commit behind this branch at handover. Use it only as a reference. For a ZIP transfer, open the extracted folder containing this file and package.json. It contains a source snapshot without Git history. Return changes as files or patches if the original worktree is unavailable.
+The main checkout (`dormdrobe`) is on `fix/p2-p3-polish` at `e0569fe`, one commit behind this branch at handover. Use it only as a reference. For a ZIP transfer, open the extracted folder containing this file and package.json. It contains a source snapshot without Git history. Return changes as files or patches if the original worktree is unavailable.
 
 ## Assignment for the next model
 

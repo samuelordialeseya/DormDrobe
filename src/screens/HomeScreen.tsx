@@ -428,7 +428,9 @@ export default function HomeScreen() {
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.packPromptTitle}>Heading out?</Text>
-                    <Text style={styles.packPromptSub}>Pack your Transit Bag in one checklist</Text>
+                    <Text style={styles.packPromptSub} numberOfLines={2}>
+                      Pack {getLocationLabel('in_transit_bag')} in one checklist
+                    </Text>
                   </View>
                   <ChevronRight size={18} color={Colors.textTertiary} />
                 </View>
@@ -1140,7 +1142,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
-    paddingHorizontal: 9,
+    paddingHorizontal: 5, // buttons share the spare width, so this only shows at 360 wide
     borderRadius: Radii.pill,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,

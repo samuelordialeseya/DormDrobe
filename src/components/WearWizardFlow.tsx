@@ -102,7 +102,7 @@ export default function WearWizardFlow({
 
   useTaskOpen(true);
   const place = getLocationLabel(currentLocation);
-  const { requestWear, rewearModal } = useRewearPrompt();
+  const { requestWear, rewearModal, unavailableReason } = useRewearPrompt();
 
   // Worn pieces the user already said "yes, wear it again" to during this session,
   // so the final "Wear Today" step doesn't ask twice about the same piece.
@@ -555,10 +555,22 @@ export default function WearWizardFlow({
       );
   }, [orderedSelectedSlots, selections, items]);
 
-  const alreadyWornPieces = useMemo(
-    () => recapEntries.filter((e) => e.item.status === 'worn').map((e) => e.item),
-    [recapEntries],
-  );
+  // Each piece counts once: a worn piece at another place is unavailable first.
+  const unavailableCount = recapEntries.filter((e) => unavailableReason(e.item)).length;
+  const rewornCount = recapEntries.filter(
+    (e) => e.item.status === 'worn' && !unavailableReason(e.item),
+  ).length;
+  const unavailableText = `${unavailableCount} ${unavailableCount === 1 ? "piece isn't" : "pieces aren't"} available`;
+
+  /** What to know before wearing these, or null when every piece is clean and here. */
+  const recapWarning =
+    recapEntries.length === 0
+      ? 'No pieces picked yet'
+      : unavailableCount > 0
+      ? `${unavailableText}${rewornCount > 0 ? `, ${rewornCount} re-worn` : ' right now'} (tap to swap)`
+      : rewornCount > 0
+      ? `Includes ${rewornCount} re-worn piece${rewornCount > 1 ? 's' : ''} (tap to swap)`
+      : null;
 
   const handleSwapPieceFromRecap = (slot: WizardSlot) => {
     const idx = orderedSelectedSlots.indexOf(slot);
@@ -1010,20 +1022,19 @@ export default function WearWizardFlow({
             ]}
             showsVerticalScrollIndicator={false}
           >
-            {/* Clean vs. Already Worn notice */}
-            {alreadyWornPieces.length > 0 ? (
+            {/* Clean & ready vs. worn or unavailable notice */}
+            {recapWarning ? (
               <View style={styles.recapNoticeWorn}>
                 <AlertTriangle size={16} color={Colors.statusWorn} />
-                <Text style={styles.recapNoticeWornText}>
-                  Includes {alreadyWornPieces.length} re-worn piece
-                  {alreadyWornPieces.length > 1 ? 's' : ''} (tap to swap)
-                </Text>
+                <Text style={styles.recapNoticeWornText}>{recapWarning}</Text>
               </View>
             ) : (
               <View style={styles.recapNoticeClean}>
                 <Check size={14} color={Colors.statusClean} strokeWidth={2.8} />
                 <Text style={styles.recapNoticeCleanText}>
-                  All {recapEntries.length} pieces are clean & ready
+                  {recapEntries.length === 1
+                    ? '1 piece is clean & ready'
+                    : `All ${recapEntries.length} pieces are clean & ready`}
                 </Text>
               </View>
             )}
@@ -1033,6 +1044,12 @@ export default function WearWizardFlow({
               {recapEntries.map(({ slot, meta, item }) => {
                 const isWorn = item.status === 'worn';
                 const isIntimate = isIntimatesItem(item);
+                const reason = unavailableReason(item);
+                const condition = isWorn
+                  ? `Worn · ${getWornCount(item)}x → ${getWornCount(item) + 1}x`
+                  : isReadyStatus(item.status)
+                  ? 'Clean'
+                  : null;
 
                 return (
                   <PressableScale
@@ -1066,10 +1083,7 @@ export default function WearWizardFlow({
                           {item.name}
                         </Text>
                         <Text style={styles.recapItemColor}>
-                          {item.color} ·{' '}
-                          {isWorn
-                            ? `Worn · ${getWornCount(item)}x → ${getWornCount(item) + 1}x`
-                            : 'Clean'}
+                          {[item.color, condition, reason].filter(Boolean).join(' · ')}
                         </Text>
                       </View>
 
@@ -1583,6 +1597,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   recapNoticeWornText: {
+    flexShrink: 1,
     fontSize: FontSize.footnote,
     fontWeight: '600',
     color: Colors.statusWorn,

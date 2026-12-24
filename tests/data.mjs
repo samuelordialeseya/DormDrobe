@@ -342,6 +342,29 @@ await run('data', {
     assert.deepEqual(places, {Shirt: 'batangas_dorm', 'At home': 'calamba_home', 'Back at the dorm': 'batangas_dorm', Picked: 'in_transit_bag'})
   },
 
+  async 'a renamed bag goes by its new name everywhere'({open}) {
+    const app = await (await open()).seed({
+      clothing: [item('1', 'Shirt')],
+      location_names: {batangas_dorm: 'Batangas Dorm', calamba_home: 'Calamba Home', in_transit_bag: 'Weekend Duffel'},
+    })
+    const {page} = app
+    const seen = text => page.getByText(text).filter({visible: true})
+    const noOldName = async where => assert.equal(await seen(/transit bag/i).count(), 0, where)
+    await seen('Pack Weekend Duffel in one checklist').waitFor()
+    await noOldName('Home')
+    await seen('Pack Weekend Duffel in one checklist').click()
+    await page.getByRole('dialog', {name: 'Pack Bag'}).getByText(/^Select all/).click()
+    await seen('Put 1 item in Weekend Duffel').waitFor()
+    await noOldName('Pack Bag')
+    await seen('Put 1 item in Weekend Duffel').click()
+    await seen('Packed 1 item in Weekend Duffel').waitFor()
+    await noOldName('the message')
+    await page.waitForTimeout(600)
+    await page.getByLabel('Add clothing').click()
+    await page.getByRole('dialog', {name: 'Add Item'}).getByRole('button', {name: 'Weekend Duffel'}).waitFor()
+    await noOldName('Add Item')
+  },
+
   async 'deleting all data removes every DormDrobe record and nothing else'({open}) {
     const app = await (await open()).seed({clothing: [item('1', 'Private')], 'clothing.unreadable': 'x'})
     await app.page.evaluate(() => localStorage.setItem('someone-else', 'keep'))

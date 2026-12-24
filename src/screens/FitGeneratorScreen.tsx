@@ -397,12 +397,17 @@ export default function FitGeneratorScreen() {
     );
   };
 
-  const handleOpenInWizard = (outfit: SavedOutfit) => {
+  const handleOpenInWizard = (outfit: SavedOutfit, hasPieces: boolean) => {
     setLoadedOutfit(outfit);
     setActiveTab('dress_me');
     setDressMeMode('guided');
     setIsWearWizardSession(true);
-    showToast({ message: `Loaded "${outfit.name}" into Guided Fit`, type: 'info' });
+    showToast({
+      message: hasPieces
+        ? `Loaded "${outfit.name}" into Guided Fit`
+        : `"${outfit.name}" has no pieces left, so pick new ones`,
+      type: 'info',
+    });
   };
 
   const handleClearInitialOutfit = useCallback(() => {
@@ -440,6 +445,9 @@ export default function FitGeneratorScreen() {
     }
     if (outfitItems.length < outfitItemIds.length) {
       return { status: 'missing', label: '1+ Piece Removed', color: Colors.statusMisplaced };
+    }
+    if (outfitItems.some((i) => i?.status === 'misplaced')) {
+      return { status: 'misplaced', label: 'Piece Misplaced', color: Colors.statusMisplaced };
     }
     const inLaundry = outfitItems.some((i) => i?.status === 'in_laundry' || i?.status === 'drying');
     if (inLaundry) {
@@ -950,6 +958,12 @@ export default function FitGeneratorScreen() {
                 const acc = items.find((i) => i.id === outfit.accessoriesId);
                 const sock = items.find((i) => i.id === outfit.socksId);
                 const und = items.find((i) => i.id === outfit.underwearId);
+                // Only pieces still in the closet: a saved outfit can outlive its clothes
+                const pieces = [top, outerwear, bottom, shoe, acc, sock, und].filter(
+                  (p, i, arr): p is ClothingItem =>
+                    !!p && arr.findIndex((q) => q?.id === p.id) === i,
+                );
+                const hasPieces = pieces.length > 0;
 
                 return (
                   <View key={outfit.id} style={styles.lookbookCard}>
@@ -981,13 +995,16 @@ export default function FitGeneratorScreen() {
                     </View>
 
                     <View style={styles.collageRow}>
-                      {[top, outerwear, bottom, shoe, acc, sock, und]
-                        .filter((p, i, arr) => !!p && arr.findIndex((q) => q?.id === p.id) === i)
-                        .map((piece, idx) => (
-                        <View key={piece?.id ?? idx} style={styles.collageThumb}>
-                          {piece && isIntimatesItem(piece) ? (
+                      {!hasPieces && (
+                        <Text style={styles.noPiecesText}>
+                          These clothes are no longer in your closet. Tap Review / Swap to pick new ones.
+                        </Text>
+                      )}
+                      {pieces.map((piece) => (
+                        <View key={piece.id} style={styles.collageThumb}>
+                          {isIntimatesItem(piece) ? (
                             <IntimatesMockupBadge item={piece} variant="thumb" size={56} />
-                          ) : piece?.imageUrl ? (
+                          ) : piece.imageUrl ? (
                             <Image
                               source={{ uri: piece.imageUrl }}
                               style={styles.collageImage}
@@ -995,7 +1012,7 @@ export default function FitGeneratorScreen() {
                             />
                           ) : (
                             <CategoryIcon
-                              category={piece ? (isSockItem(piece) ? 'socks' : piece.category) : 'tops'}
+                              category={isSockItem(piece) ? 'socks' : piece.category}
                               size={22}
                               color={Colors.textSecondary}
                             />
@@ -1023,7 +1040,7 @@ export default function FitGeneratorScreen() {
                       <View style={styles.lookbookActionGroup}>
                         <PressableScale
                           scaleTo={0.94}
-                          onPress={() => handleOpenInWizard(outfit)}
+                          onPress={() => handleOpenInWizard(outfit, hasPieces)}
                           style={styles.openInStudioBtn}
                         >
                           <Text style={styles.openInStudioText}>Review / Swap</Text>
@@ -1031,28 +1048,26 @@ export default function FitGeneratorScreen() {
 
                         <PressableScale
                           scaleTo={0.94}
+                          disabled={!hasPieces}
+                          accessibilityState={{ disabled: !hasPieces }}
                           onPress={() => {
-                            const ids = [
-                              outfit.topId,
-                              outfit.outerwearId,
-                              outfit.bottomId,
-                              outfit.shoesId,
-                              outfit.accessoriesId,
-                              outfit.socksId,
-                              outfit.underwearId,
-                            ].filter(Boolean) as string[];
-                            const pieces = ids
-                              .map((id) => items.find((i) => i.id === id))
-                              .filter(Boolean) as ClothingItem[];
+                            const ids = pieces.map((p) => p.id);
                             // Clean outfit → logs straight away. Worn pieces → asks first.
                             requestWear({
                               items: pieces,
                               onConfirm: () => logOutfitWorn(ids, outfit.name, outfit.id),
                             });
                           }}
-                          style={styles.wearLookbookBtn}
+                          style={[styles.wearLookbookBtn, !hasPieces && styles.wearLookbookBtnDisabled]}
                         >
-                          <Text style={styles.wearLookbookBtnText}>Wear This</Text>
+                          <Text
+                            style={[
+                              styles.wearLookbookBtnText,
+                              !hasPieces && styles.wearLookbookBtnTextDisabled,
+                            ]}
+                          >
+                            Wear This
+                          </Text>
                         </PressableScale>
                       </View>
                     </View>
@@ -1600,6 +1615,12 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 8,
   },
+  noPiecesText: {
+    flexShrink: 1,
+    fontSize: FontSize.subhead,
+    lineHeight: 18,
+    color: Colors.textSecondary,
+  },
   collageThumb: {
     width: 68,
     height: 68,
@@ -1668,10 +1689,16 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: Radii.pill,
   },
+  wearLookbookBtnDisabled: {
+    backgroundColor: Colors.bgSubtle,
+  },
   wearLookbookBtnText: {
     color: '#FFFFFF',
     fontSize: FontSize.footnote,
     fontWeight: '700',
+  },
+  wearLookbookBtnTextDisabled: {
+    color: Colors.textTertiary,
   },
 
   // ── Wear Log Styles ──

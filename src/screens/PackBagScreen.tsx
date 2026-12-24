@@ -28,6 +28,7 @@ export default function PackBagScreen() {
   const insets = useSafeAreaInsets();
   const { items, currentLocation, getLocationLabel, batchMoveItems, setClosetTab, showToast } = useWardrobe();
   const place = getLocationLabel(currentLocation);
+  const bagName = getLocationLabel('in_transit_bag');
 
   const [open, setOpen] = useState(true);
   const [confirmStop, setConfirmStop] = useState(false);
@@ -109,7 +110,7 @@ export default function PackBagScreen() {
     }
     batchMoveItems(ids, 'in_transit_bag');
     showToast({
-      message: `Packed ${ids.length} item${ids.length > 1 ? 's' : ''} in your Transit Bag`,
+      message: `Packed ${ids.length} item${ids.length > 1 ? 's' : ''} in ${bagName}`,
       type: 'success',
       to: toCloset('bag'),
       action: {
@@ -224,11 +225,13 @@ export default function PackBagScreen() {
       >
         <PressableScale onPress={handleConfirmPack} scaleTo={0.97}>
           <View style={[styles.floatingBtn, selectedCount === 0 && styles.floatingBtnIdle]}>
-            <Luggage size={18} color="#FFFFFF" strokeWidth={2.2} />
-            <Text style={styles.floatingBtnText}>
+            <View style={styles.floatingBtnIcon}>
+              <Luggage size={18} color="#FFFFFF" strokeWidth={2.2} />
+            </View>
+            <Text style={styles.floatingBtnText} numberOfLines={1}>
               {selectedCount === 0
                 ? 'Select clothes to pack'
-                : `Put ${selectedCount} item${selectedCount > 1 ? 's' : ''} in Transit Bag`}
+                : `Put ${selectedCount} item${selectedCount > 1 ? 's' : ''} in ${bagName}`}
             </Text>
           </View>
         </PressableScale>
@@ -340,6 +343,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.accent,
     borderRadius: Radii.xl,
     paddingVertical: 15,
+    paddingHorizontal: Spacing.lg,
     shadowColor: '#141413',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.16,
@@ -349,7 +353,11 @@ const styles = StyleSheet.create({
   floatingBtnIdle: {
     backgroundColor: Colors.textTertiary,
   },
+  floatingBtnIcon: {
+    flexShrink: 0,
+  },
   floatingBtnText: {
+    flexShrink: 1,
     color: '#FFFFFF',
     fontSize: FontSize.body,
     fontWeight: '700',
