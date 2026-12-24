@@ -3,10 +3,8 @@ import {
   View,
   Text,
   StyleSheet,
-  Modal,
   Image,
   ScrollView,
-  TouchableWithoutFeedback,
 } from 'react-native';
 import {
   ClothingItem,
@@ -17,8 +15,10 @@ import {
   isIntimatesItem,
   isSockItem,
 } from '../types/wardrobe';
-import { Colors, Radii, Spacing } from '../theme/theme';
+import { Colors, FontSize, Radii, Spacing } from '../theme/theme';
 import { useWardrobe } from '../context/WardrobeContext';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Sheet, { SheetScrollView } from './Sheet';
 import PressableScale from './PressableScale';
 import IntimatesMockupBadge from './IntimatesMockupBadge';
 import { CategoryIcon, AlertTriangle } from './AppIcons';
@@ -51,6 +51,7 @@ export function RewearPromptModal({
   onSendToLaundry,
   onCancel,
 }: PromptProps) {
+  const insets = useSafeAreaInsets();
   const isSingle = items.length === 1;
   const single = isSingle ? items[0] : null;
   const singleCount = single ? getWornCount(single) : 0;
@@ -81,19 +82,22 @@ export function RewearPromptModal({
   const laundryLabel = single ? 'Send to laundry instead' : 'Send worn pieces to laundry';
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel} aria-label={title}>
-      <View style={styles.overlay}>
-        <TouchableWithoutFeedback onPress={onCancel} focusable={false}>
-          <View style={styles.backdrop} />
-        </TouchableWithoutFeedback>
-
-        <View style={styles.card}>
+    <Sheet
+      visible={visible}
+      onClose={onCancel}
+      label={title}
+      header={
+        <View style={styles.header}>
           <View style={styles.iconWrap}>
             <AlertTriangle size={20} color={Colors.statusWorn} strokeWidth={2.4} />
           </View>
 
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.body}>{body}</Text>
+        </View>
+      }
+    >
+        <SheetScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.md }]}>
 
           <ScrollView
             style={styles.listScroll}
@@ -147,9 +151,8 @@ export function RewearPromptModal({
           <PressableScale onPress={onCancel} scaleTo={0.96} style={styles.cancelWrap}>
             <Text style={styles.cancelText}>Cancel</Text>
           </PressableScale>
-        </View>
-      </View>
-    </Modal>
+        </SheetScrollView>
+    </Sheet>
   );
 }
 
@@ -283,30 +286,13 @@ function uniqueById(list: ClothingItem[]): ClothingItem[] {
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
+  header: {
     alignItems: 'center',
-    justifyContent: 'center',
     paddingHorizontal: Spacing.xl,
   },
-  backdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(20, 20, 19, 0.5)',
-  },
-  card: {
-    width: '100%',
-    maxWidth: 360,
-    backgroundColor: Colors.bgBase,
-    borderRadius: Radii.xxl,
-    paddingHorizontal: Spacing.xl,
-    paddingTop: Spacing.xl,
-    paddingBottom: Spacing.md,
+  content: {
     alignItems: 'center',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.18,
-    shadowRadius: 24,
-    elevation: 12,
+    paddingHorizontal: Spacing.xl,
   },
   iconWrap: {
     width: 44,
@@ -319,14 +305,14 @@ const styles = StyleSheet.create({
   },
   title: {
     color: Colors.textPrimary,
-    fontSize: 19,
+    fontSize: FontSize.headline,
     fontWeight: '700',
     letterSpacing: -0.3,
     textAlign: 'center',
   },
   body: {
     color: Colors.textTertiary,
-    fontSize: 13.5,
+    fontSize: FontSize.subhead,
     lineHeight: 19,
     textAlign: 'center',
     marginTop: 6,
@@ -366,7 +352,7 @@ const styles = StyleSheet.create({
   rowName: {
     flex: 1,
     color: Colors.textPrimary,
-    fontSize: 13.5,
+    fontSize: FontSize.subhead,
     fontWeight: '600',
     letterSpacing: -0.2,
   },
@@ -378,7 +364,7 @@ const styles = StyleSheet.create({
   },
   countPillText: {
     color: Colors.statusWorn,
-    fontSize: 11,
+    fontSize: FontSize.caption,
     fontWeight: '700',
   },
   reasonPill: {
@@ -399,13 +385,13 @@ const styles = StyleSheet.create({
   },
   primaryText: {
     color: '#FFFFFF',
-    fontSize: 15,
+    fontSize: FontSize.body,
     fontWeight: '700',
     letterSpacing: -0.2,
   },
   primarySub: {
     color: 'rgba(255, 255, 255, 0.72)',
-    fontSize: 11.5,
+    fontSize: FontSize.footnote,
     fontWeight: '600',
     marginTop: 1,
   },
@@ -421,7 +407,7 @@ const styles = StyleSheet.create({
   },
   secondaryText: {
     color: Colors.statusLaundry,
-    fontSize: 14,
+    fontSize: FontSize.callout,
     fontWeight: '700',
     letterSpacing: -0.2,
   },
@@ -432,7 +418,7 @@ const styles = StyleSheet.create({
   },
   cancelText: {
     color: Colors.textSecondary,
-    fontSize: 14,
+    fontSize: FontSize.callout,
     fontWeight: '600',
   },
 });

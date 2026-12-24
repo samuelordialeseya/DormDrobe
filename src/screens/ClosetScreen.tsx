@@ -2,7 +2,6 @@ import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react'
 import {
   View,
   Text,
-  FlatList,
   TextInput,
   StyleSheet,
   ActivityIndicator,
@@ -20,12 +19,15 @@ import { prefersReducedMotion } from '../utils/useReducedMotion';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useFocusEffect, useRoute } from '@react-navigation/native';
 import { useWardrobe } from '../context/WardrobeContext';
+import { useScrollToTopOnTab } from '../utils/tabs';
+import type { ClosetReveal } from '../utils/destinations';
 import ClothingCard from '../components/ClothingCard';
 import FadeSlideIn from '../components/FadeSlideIn';
 import PressableScale from '../components/PressableScale';
 import LiquidGlassLocationSwitch from '../components/LiquidGlassLocationSwitch';
 import ScreenHeader from '../components/ScreenHeader';
 import GarmentDetailSheet from '../components/GarmentDetailSheet';
+import Sheet, { SheetCloseButton, SheetHeader, SheetScrollView } from '../components/Sheet';
 import { useUnpackFlow } from '../components/UnpackPromptModal';
 import {
   Category,
@@ -33,13 +35,12 @@ import {
   ClothingItem,
   CATEGORY_LABELS,
   isDirtyStatus,
-  isReadyStatus,
-  isSockItem,
 } from '../types/wardrobe';
-import { Colors, Radii, Spacing, Typography } from '../theme/theme';
+import { Colors, FontSize, Radii, Spacing } from '../theme/theme';
 import {
   Plus,
   Search,
+  SlidersHorizontal,
   X,
   Shirt,
   CategoryIcon,
@@ -69,42 +70,35 @@ const ZONES: { key: ClosetSubTab; label: string }[] = [
   { key: 'bag', label: 'In Bag' },
 ];
 
-/** Quiet 36px circular icon button (44px touch target). One may be `primary`. */
+/** Round icon button. One may be `primary`; `badge` marks filters that are on. */
 function IconButton({
   label,
   onPress,
   icon,
   primary = false,
   active = false,
+  badge = false,
 }: {
   label: string;
   onPress: () => void;
   icon: (color: string) => React.ReactNode;
   primary?: boolean;
   active?: boolean;
+  badge?: boolean;
 }) {
   const filled = primary || active;
   return (
     <Tap
       activeOpacity={0.7}
       onPress={onPress}
-      hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
       style={[styles.iconBtn, filled && styles.iconBtnFilled]}
-      accessibilityRole="button"
       accessibilityLabel={label}
     >
       {icon(filled ? '#FFFFFF' : Colors.textPrimary)}
+      {badge && <View style={styles.badge} />}
     </Tap>
   );
 }
-
-type PackFilter = 'clean' | 'dirty' | 'all';
-
-const PACK_FILTERS: { key: PackFilter; label: string }[] = [
-  { key: 'clean', label: 'Clean Clothes' },
-  { key: 'dirty', label: 'Worn / Laundry' },
-  { key: 'all', label: 'All' },
-];
 
 export default function ClosetScreen() {
   const navigation = useNavigation<any>();
@@ -116,33 +110,29 @@ export default function ClosetScreen() {
     setCurrentLocation,
     closetTab,
     setClosetTab,
-    isPackingSession,
-    setIsPackingSession,
     searchQuery,
     setSearchQuery,
     loading,
     getLocationLabel,
-    batchMoveItems,
     batchSetStatusByIds,
     showToast,
   } = useWardrobe();
   const { requestUnpack, unpackModal } = useUnpackFlow();
 
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  useScrollToTopOnTab(scrollRef);
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
   const [uniformOnly, setUniformOnly] = useState(false);
   const [showAllPlaces, setShowAllPlaces] = useState(false);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const searchInputRef = useRef<any>(null);
 
   const selectedItem = useMemo(
     () => items.find((it) => it.id === selectedItemId) ?? null,
     [items, selectedItemId]
   );
-
-  // Pack Bag checklist session
-  const [packFilter, setPackFilter] = useState<PackFilter>('clean');
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   const place = getLocationLabel(currentLocation);
 
@@ -160,46 +150,57 @@ export default function ClosetScreen() {
     }
   }, [route.params?.zone, route.params?.category]);
 
-  // Always land on "this closet" when coming back to the tab (e.g. from a Home shortcut)
-  useFocusEffect(
-    useCallback(() => {
-      setShowAllPlaces(false);
-    }, []),
-  );
-
-  // A checklist from another location is meaningless — start fresh when the location changes
+  // A tapped message leads to a piece, or to the tab its pieces are in
+  const reveal: ClosetReveal | undefined = route.params?.reveal;
   useEffect(() => {
-    setSelectedIds(new Set());
-  }, [currentLocation]);
+    if (!reveal) return;
+    if (reveal.itemId) {
+      if (items.some((it) => it.id === reveal.itemId)) setSelectedItemId(reveal.itemId);
+    } else {
+      // Nothing may hide the pieces: not a search, a filter, or being at the other place
+      setClosetTab(reveal.zone ?? 'all');
+      setSearchQuery('');
+      setIsSearchOpen(false);
+      setSelectedCategory(null);
+      setUniformOnly(false);
+      setShowAllPlaces(
+        items.some(
+          (it) =>
+            reveal.ids?.includes(it.id) &&
+            it.location !== currentLocation &&
+            it.location !== 'in_transit_bag',
+        ),
+      );
+      scrollRef.current?.scrollTo({ y: 0, animated: false });
+    }
+    navigation.setParams({ reveal: undefined });
+  }, [reveal]);
+
+  // Leaving the tab ends "all places", so coming back (e.g. from a Home shortcut) lands on "this closet"
+  useFocusEffect(useCallback(() => () => setShowAllPlaces(false), []));
 
   // ── Smooth Sliding Tab Indicator Physics (Zero Latency) ─────────
   const { width: windowWidth } = useWindowDimensions();
   const screenWidth = Math.min(windowWidth, 390);
   const [rowWidth, setRowWidth] = useState(screenWidth);
 
-  // Available inner width for the 4 tabs inside zoneRow (paddingHorizontal: 16 on each side)
   const innerWidth = Math.max(120, rowWidth - Spacing.lg * 2);
   const tabWidth = innerWidth / ZONES.length;
-  const indicatorWidth = Math.round(Math.max(28, tabWidth - 26));
 
   const getIndicatorX = useCallback(
     (idx: number) => {
       const safeIdx = Math.max(0, Math.min(idx, ZONES.length - 1));
-      return Spacing.lg + safeIdx * tabWidth + (tabWidth - indicatorWidth) / 2;
+      return Spacing.lg + safeIdx * tabWidth;
     },
-    [tabWidth, indicatorWidth],
+    [tabWidth],
   );
 
   const activeZoneIndex = Math.max(0, ZONES.findIndex((z) => z.key === closetTab));
   const indicatorAnim = useRef(new Animated.Value(getIndicatorX(activeZoneIndex))).current;
-  const stretchAnim = useRef(new Animated.Value(0)).current;
-  const prevZoneRef = useRef(closetTab);
 
   useEffect(() => {
     const targetIdx = Math.max(0, ZONES.findIndex((z) => z.key === closetTab));
     const targetX = getIndicatorX(targetIdx);
-    const changed = prevZoneRef.current !== closetTab;
-    prevZoneRef.current = closetTab;
     if (prefersReducedMotion()) {
       indicatorAnim.setValue(targetX);
       return;
@@ -211,23 +212,6 @@ export default function ClosetScreen() {
       friction: 28,
       useNativeDriver: true,
     }).start();
-
-    if (changed) {
-      stretchAnim.setValue(0);
-      Animated.sequence([
-        Animated.timing(stretchAnim, {
-          toValue: 1,
-          duration: 90,
-          useNativeDriver: true,
-        }),
-        Animated.spring(stretchAnim, {
-          toValue: 0,
-          tension: 300,
-          friction: 22,
-          useNativeDriver: true,
-        }),
-      ]).start();
-    }
   }, [closetTab, getIndicatorX]);
 
   // ── Zones ────────────────────────────────────────────────────────
@@ -312,95 +296,6 @@ export default function ClosetScreen() {
   const wornDisplayed = displayed.filter((it) => it.status === 'worn');
   const bagDirtyCount = zoneItems.bag.filter((it) => isDirtyStatus(it.status)).length;
 
-  // ── Pack Bag session ─────────────────────────────────────────────
-  const packSource = useMemo(
-    () => items.filter((it) => it.location === currentLocation),
-    [items, currentLocation],
-  );
-  const packable = useMemo(
-    () =>
-      packSource.filter((it) =>
-        packFilter === 'clean'
-          ? !isDirtyStatus(it.status)
-          : packFilter === 'dirty'
-          ? isDirtyStatus(it.status)
-          : true,
-      ),
-    [packSource, packFilter],
-  );
-  const selectedCount = packSource.filter((it) => selectedIds.has(it.id)).length;
-
-  const startPackingSession = (filter: PackFilter = 'clean') => {
-    setPackFilter(filter);
-    setSelectedIds(new Set());
-    setIsPackingSession(true);
-  };
-
-  const endPackingSession = () => {
-    setIsPackingSession(false);
-    setSelectedIds(new Set());
-    setPackFilter('clean');
-  };
-
-  const toggleSelect = (id: string) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-
-  const handleSelectAll = () => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      packable.forEach((it) => next.add(it.id));
-      return next;
-    });
-  };
-
-  // 3-Day Weekend formula: 3 tops + 2 bottoms + 3 underwear + 1 footwear (clean ones here)
-  const handleWeekendPreset = () => {
-    const cleanHere = packSource.filter((it) => isReadyStatus(it.status));
-    const pick = (cat: Category, n: number) =>
-      cleanHere
-        // Socks share the underwear category but aren't a day's underwear
-        .filter((it) => it.category === cat && (cat !== 'underwear' || !isSockItem(it)))
-        .slice(0, n);
-    const picked = [
-      ...pick('tops', 3),
-      ...pick('bottoms', 2),
-      ...pick('underwear', 3),
-      ...pick('footwear', 1),
-    ];
-    setSelectedIds(new Set(picked.map((it) => it.id)));
-    showToast({
-      message: `Selected 3-Day Weekend Formula (${picked.length} items)`,
-      type: 'info',
-    });
-  };
-
-  const handleConfirmPack = () => {
-    // Only pieces actually at this location can be packed
-    const ids = packSource.filter((it) => selectedIds.has(it.id)).map((it) => it.id);
-    if (ids.length === 0) {
-      showToast({ message: 'Tap clothes to add them to your bag', type: 'warning' });
-      return;
-    }
-    const sourceLoc = currentLocation;
-    batchMoveItems(ids, 'in_transit_bag');
-    showToast({
-      message: `Packed ${ids.length} item${ids.length > 1 ? 's' : ''} in your Transit Bag`,
-      type: 'success',
-      action: {
-        label: 'Undo',
-        onPress: () => batchMoveItems(ids, sourceLoc),
-      },
-    });
-    endPackingSession();
-    setClosetTab('bag');
-  };
-
   // ── Laundry batch actions (apply to what's currently listed) ─────
   const handleWornToLaundry = () => {
     if (wornDisplayed.length === 0) {
@@ -441,6 +336,13 @@ export default function ClosetScreen() {
     setUniformOnly(false);
   };
 
+  // What is narrowing the list right now, each with its own way out
+  const activeFilters = [
+    selectedCategory && { label: CATEGORY_LABELS[selectedCategory], clear: () => setSelectedCategory(null) },
+    uniformOnly && { label: 'School uniform', clear: () => setUniformOnly(false) },
+    showAllPlaces && closetTab !== 'bag' && { label: 'All places', clear: () => setShowAllPlaces(false) },
+  ].filter((f) => !!f);
+
   const toggleSearch = () => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     if (isSearchOpen || searchQuery.length > 0) {
@@ -461,111 +363,6 @@ export default function ClosetScreen() {
     );
   }
 
-  // ── Pack Bag checklist session ───────────────────────────────────
-  if (isPackingSession) {
-    return (
-      <View style={styles.container}>
-        <SafeAreaView style={styles.safe} edges={['top']}>
-          <FadeSlideIn delay={0} fromY={-10}>
-            <View style={styles.header}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.title}>Pack Bag</Text>
-                <Text style={styles.subtitle}>Tap what you're bringing from {place}</Text>
-              </View>
-              <PressableScale onPress={endPackingSession} scaleTo={0.92}>
-                <View style={styles.cancelBtn}>
-                  <X size={13} color={Colors.textSecondary} strokeWidth={2.4} />
-                  <Text style={styles.cancelBtnText}>Cancel</Text>
-                </View>
-              </PressableScale>
-            </View>
-          </FadeSlideIn>
-
-          <FadeSlideIn delay={30} fromY={8}>
-            <View style={styles.packFilterRow}>
-              {PACK_FILTERS.map((f) => {
-                const active = f.key === packFilter;
-                return (
-                  <Tap
-                    key={f.key}
-                    activeOpacity={0.7}
-                    onPress={() => setPackFilter(f.key)}
-                    accessibilityState={{ selected: active }}
-                    style={[styles.pill, active && styles.pillActive]}
-                  >
-                    <Text style={[styles.pillText, active && styles.pillTextActive]}>
-                      {f.label}
-                    </Text>
-                  </Tap>
-                );
-              })}
-            </View>
-
-            <View style={styles.quickSelectRow}>
-              <Tap onPress={handleSelectAll} activeOpacity={0.7}>
-                <Text style={styles.quickSelectText}>Select all ({packable.length})</Text>
-              </Tap>
-              {selectedCount > 0 && (
-                <Tap onPress={() => setSelectedIds(new Set())} activeOpacity={0.7}>
-                  <Text style={[styles.quickSelectText, { color: Colors.textTertiary }]}>
-                    Clear
-                  </Text>
-                </Tap>
-              )}
-              <Tap
-                onPress={handleWeekendPreset}
-                activeOpacity={0.7}
-                style={styles.presetPill}
-              >
-                <Text style={styles.presetPillText}>3-Day Weekend</Text>
-              </Tap>
-            </View>
-          </FadeSlideIn>
-
-          <FlatList
-            data={packable}
-            extraData={selectedIds}
-            keyExtractor={(it) => it.id}
-            renderItem={({ item, index }) => (
-              <ClothingCard
-                item={item}
-                selectable
-                selected={selectedIds.has(item.id)}
-                onToggleSelect={() => toggleSelect(item.id)}
-                delay={0}
-                hideLocation
-              />
-            )}
-            contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 190 }]}
-            showsVerticalScrollIndicator={false}
-            ListEmptyComponent={
-              <Text style={styles.sessionEmpty}>
-                No {packFilter === 'dirty' ? 'worn or laundry' : packFilter === 'clean' ? 'clean' : ''}{' '}
-                clothes at {place}
-              </Text>
-            }
-          />
-
-          <View
-            pointerEvents="box-none"
-            style={[styles.floatingWrap, { bottom: insets.bottom + 86 }]}
-          >
-            <PressableScale onPress={handleConfirmPack} scaleTo={0.97}>
-              <View style={[styles.floatingBtn, selectedCount === 0 && styles.floatingBtnIdle]}>
-                <Luggage size={18} color="#FFFFFF" strokeWidth={2.2} />
-                <Text style={styles.floatingBtnText}>
-                  {selectedCount === 0
-                    ? 'Select clothes to pack'
-                    : `Put ${selectedCount} item${selectedCount > 1 ? 's' : ''} in Transit Bag`}
-                </Text>
-              </View>
-            </PressableScale>
-          </View>
-        </SafeAreaView>
-      </View>
-    );
-  }
-
   // ── Normal closet ────────────────────────────────────────────────
   const hideLocationBadge = closetTab === 'bag' || (!showAllPlaces && closetTab !== 'all');
   const showSearchBar = isSearchOpen || searchQuery.length > 0;
@@ -574,6 +371,7 @@ export default function ClosetScreen() {
     <View style={styles.container}>
       <SafeAreaView style={styles.safe} edges={['top']}>
         <ScrollView
+          ref={scrollRef}
           stickyHeaderIndices={[1]}
           onScroll={showMoreCards}
           scrollEventThrottle={64}
@@ -581,13 +379,12 @@ export default function ClosetScreen() {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingBottom: Math.max(insets.bottom + 90, 130) }}
         >
-          {/* Child [0]: Collapsible top area (title row + location row + zone actions) */}
+          {/* Child [0]: Collapsible top area (title, then place, search and filter) */}
           <View style={styles.topScrollableHeader}>
-            {/* Row 1: Title + count, global actions as quiet icon buttons */}
             <ScreenHeader
               title="My Closet"
               place={currentLocation}
-              hidePlaceTile
+              inset={Spacing.lg}
               subtitle={
                 showAllPlaces
                   ? `${items.length} pieces across all places`
@@ -597,62 +394,45 @@ export default function ClosetScreen() {
               }
               trailing={
                 <>
+                  <IconButton
+                    label="Pack bag"
+                    onPress={() => navigation.navigate('Pack')}
+                    icon={(color) => <Luggage size={19} color={color} weight="regular" />}
+                  />
+                  <IconButton
+                    label="Add clothing"
+                    primary
+                    onPress={() => navigation.navigate('Add')}
+                    icon={(color) => <Plus size={18} color={color} weight="bold" />}
+                  />
+                </>
+              }
+            >
+              <View style={styles.toolRow}>
+                <LiquidGlassLocationSwitch
+                  currentLocation={currentLocation}
+                  onChange={setCurrentLocation}
+                  style={styles.placeSwitch}
+                />
                 <IconButton
                   label={showSearchBar ? 'Close search' : 'Search closet'}
                   active={showSearchBar}
                   onPress={toggleSearch}
-                  icon={(color) => <Search size={16} color={color} strokeWidth={2.2} />}
+                  icon={(color) => <Search size={18} color={color} weight="regular" />}
                 />
                 <IconButton
-                  label="Pack bag"
-                  onPress={() => startPackingSession('clean')}
-                  icon={(color) => <Luggage size={16} color={color} strokeWidth={2.2} />}
+                  label={activeFilters.length ? `Filter, ${activeFilters.length} on` : 'Filter'}
+                  badge={activeFilters.length > 0}
+                  onPress={() => setFiltersOpen(true)}
+                  icon={(color) => <SlidersHorizontal size={19} color={color} weight="regular" />}
                 />
-                <IconButton
-                  label="Add clothing"
-                  primary
-                  onPress={() => navigation.navigate('Add', { editItem: undefined })}
-                  icon={(color) => <Plus size={16} color={color} strokeWidth={2.4} />}
-                />
-                </>
-              }
-            />
-
-            {/* Row 2: Where am I + quiet "show all places" toggle */}
-            <View style={styles.locationRow}>
-              <LiquidGlassLocationSwitch
-                currentLocation={currentLocation}
-                onChange={setCurrentLocation}
-              />
-              {closetTab !== 'bag' && (
-                <Tap
-                  activeOpacity={0.6}
-                  hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
-                  onPress={() => {
-                    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-                    setShowAllPlaces((v) => !v);
-                  }}
-                  style={styles.allPlacesLinkWrap}
-                  accessibilityRole="switch"
-                  accessibilityState={{ checked: showAllPlaces }}
-                >
-                  <Text
-                    style={[styles.allPlacesLink, showAllPlaces && styles.allPlacesLinkActive]}
-                    numberOfLines={1}
-                  >
-                    {showAllPlaces ? 'Showing all places' : 'Show all places'}
-                  </Text>
-                  {showAllPlaces && <X size={12} color={Colors.textPrimary} strokeWidth={2.4} />}
-                </Tap>
-              )}
-            </View>
-
-
+              </View>
+            </ScreenHeader>
           </View>
 
-          {/* Child [1]: Sticky filter bar (zone tabs + category chips + optional search) */}
+          {/* Child [1]: Sticky filter bar (zone tabs, then search and active filters while in use) */}
           <View style={styles.stickyBar}>
-            {/* Zone tabs: flat text tab bar with smooth sliding underline */}
+            {/* Zone tabs: plain words, with a pill that slides to the current one */}
             <View
               style={styles.zoneRow}
               accessibilityRole="tablist"
@@ -663,6 +443,10 @@ export default function ClosetScreen() {
                 }
               }}
             >
+              <Animated.View
+                style={[styles.zonePill, { width: tabWidth, transform: [{ translateX: indicatorAnim }] }]}
+                pointerEvents="none"
+              />
               {ZONES.map((z) => {
                 const active = z.key === closetTab;
                 const count = zoneItems[z.key].length;
@@ -683,89 +467,14 @@ export default function ClosetScreen() {
                       {z.label}
                       {count > 0 ? (
                         <Text style={[styles.zoneCount, active && styles.zoneCountActive]}>
-                          {`  ${count}`}
+                          {` ${count}`}
                         </Text>
                       ) : null}
                     </Text>
                   </Tap>
                 );
               })}
-              <Animated.View
-                style={[
-                  styles.slidingUnderline,
-                  {
-                    width: indicatorWidth,
-                    transform: [{ translateX: indicatorAnim }],
-                  },
-                ]}
-                pointerEvents="none"
-              />
             </View>
-
-            {/* Category chips (tap the active chip again to clear it) */}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.categoryRow}
-              style={styles.categoryScroll}
-              keyboardShouldPersistTaps="handled"
-            >
-              {hasActiveFilters && (
-                <Tap
-                  activeOpacity={0.6}
-                  onPress={resetFilters}
-                  hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
-                  style={styles.clearFiltersBtn}
-                  accessibilityLabel="Clear all filters"
-                >
-                  <X size={12} color={Colors.textSecondary} strokeWidth={2.4} />
-                  <Text style={styles.clearFiltersText}>Clear</Text>
-                </Tap>
-              )}
-
-              {CATEGORY_OPTIONS.map((cat) => {
-                const active = cat === selectedCategory;
-                return (
-                  <Tap
-                    key={cat}
-                    activeOpacity={0.75}
-                    onPress={() => setSelectedCategory((prev) => (prev === cat ? null : cat))}
-                    style={[styles.categoryChip, active && styles.categoryChipActive]}
-                    accessibilityState={{ selected: active }}
-                  >
-                    <CategoryIcon
-                      category={cat}
-                      size={13}
-                      color={active ? '#FFFFFF' : Colors.textSecondary}
-                      weight={active ? 'bold' : 'regular'}
-                    />
-                    <Text style={[styles.categoryChipText, active && styles.categoryChipTextActive]}>
-                      {CATEGORY_LABELS[cat]}
-                    </Text>
-                  </Tap>
-                );
-              })}
-              <Tap
-                activeOpacity={0.75}
-                onPress={() => setUniformOnly((v) => !v)}
-                style={[styles.categoryChip, uniformOnly && styles.uniformChipActive]}
-                accessibilityState={{ selected: uniformOnly }}
-              >
-                <Shirt
-                  size={13}
-                  color={uniformOnly ? Colors.locBatangas : Colors.textSecondary}
-                  weight={uniformOnly ? 'bold' : 'regular'}
-                />
-                <Text
-                  style={[
-                    styles.categoryChipText,
-                    uniformOnly && { color: Colors.locBatangas },
-                  ]}
-                >
-                  Uniform
-                </Text>
-              </Tap>
-            </ScrollView>
 
             {/* Search input: only while open or a query is active */}
             {showSearchBar && (
@@ -802,6 +511,23 @@ export default function ClosetScreen() {
                     <X size={14} color={Colors.textTertiary} strokeWidth={2.2} />
                   </Tap>
                 </View>
+              </View>
+            )}
+
+            {activeFilters.length > 0 && (
+              <View style={styles.activeRow}>
+                {activeFilters.map((f) => (
+                  <Tap
+                    key={f.label}
+                    onPress={f.clear}
+                    activeOpacity={0.7}
+                    style={styles.activeChip}
+                    accessibilityLabel={`Remove filter ${f.label}`}
+                  >
+                    <Text style={styles.activeChipText}>{f.label}</Text>
+                    <X size={12} color={Colors.textSecondary} weight="bold" />
+                  </Tap>
+                ))}
               </View>
             )}
           </View>
@@ -894,7 +620,7 @@ export default function ClosetScreen() {
                         Start cataloging your clothes to build outfits and pack smart between locations.
                       </Text>
                       <PressableScale
-                        onPress={() => navigation.navigate('Add', { editItem: undefined })}
+                        onPress={() => navigation.navigate('Add')}
                         scaleTo={0.94}
                         style={[styles.emptyBtn, { backgroundColor: Colors.accent }]}
                       >
@@ -916,7 +642,7 @@ export default function ClosetScreen() {
                       <Text style={styles.emptyTitle}>Your bag is empty</Text>
                       <Text style={styles.emptyText}>Pack what you're bringing for the trip</Text>
                       <PressableScale
-                        onPress={() => startPackingSession('clean')}
+                        onPress={() => navigation.navigate('Pack')}
                         scaleTo={0.94}
                         style={styles.emptyBtn}
                       >
@@ -975,6 +701,79 @@ export default function ClosetScreen() {
           }}
         />
 
+        <Sheet
+          visible={filtersOpen}
+          onClose={() => setFiltersOpen(false)}
+          label="Filter"
+          header={
+            <SheetHeader title="Filter">
+              <SheetCloseButton onPress={() => setFiltersOpen(false)} />
+            </SheetHeader>
+          }
+        >
+          <SheetScrollView contentContainerStyle={[styles.filterBody, { paddingBottom: insets.bottom + Spacing.xl }]}>
+            <View style={styles.typeGrid}>
+              {CATEGORY_OPTIONS.map((cat) => {
+                const active = cat === selectedCategory;
+                return (
+                  <Tap
+                    key={cat}
+                    activeOpacity={0.75}
+                    onPress={() => setSelectedCategory(active ? null : cat)}
+                    style={[styles.typeTile, active && styles.typeTileActive]}
+                    accessibilityState={{ selected: active }}
+                  >
+                    <CategoryIcon category={cat} size={22} color={active ? '#FFFFFF' : Colors.textPrimary} weight="regular" />
+                    <Text style={[styles.typeText, active && styles.typeTextActive]} numberOfLines={1}>
+                      {CATEGORY_LABELS[cat]}
+                    </Text>
+                  </Tap>
+                );
+              })}
+            </View>
+            <View style={styles.switchGroup}>
+              {[
+                { label: 'School uniform only', on: uniformOnly, set: setUniformOnly },
+                { label: 'Show all places', on: showAllPlaces, set: setShowAllPlaces },
+              ].map(({ label, on, set }, i) => (
+                <Tap
+                  key={label}
+                  activeOpacity={0.7}
+                  onPress={() => set(!on)}
+                  accessibilityRole="switch"
+                  accessibilityState={{ checked: on }}
+                  accessibilityLabel={label}
+                  style={[styles.switchRow, i > 0 && styles.switchRowNext]}
+                >
+                  <Text style={styles.switchText}>{label}</Text>
+                  <View style={[styles.track, on && styles.trackOn]}>
+                    <View style={[styles.knob, on && styles.knobOn]} />
+                  </View>
+                </Tap>
+              ))}
+            </View>
+            <View style={styles.filterFooter}>
+              {activeFilters.length > 0 && (
+                <PressableScale
+                  onPress={() => {
+                    setSelectedCategory(null);
+                    setUniformOnly(false);
+                    setShowAllPlaces(false);
+                  }}
+                  style={styles.filterClear}
+                >
+                  <Text style={styles.filterClearText}>Clear</Text>
+                </PressableScale>
+              )}
+              <PressableScale onPress={() => setFiltersOpen(false)} style={styles.filterDone}>
+                <Text style={styles.filterDoneText}>
+                  Show {displayed.length} piece{displayed.length === 1 ? '' : 's'}
+                </Text>
+              </PressableScale>
+            </View>
+          </SheetScrollView>
+        </Sheet>
+
         {unpackModal}
       </SafeAreaView>
     </View>
@@ -990,81 +789,41 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   topScrollableHeader: {
-    paddingBottom: 2,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 24,
-    paddingTop: 16,
-    paddingBottom: Spacing.sm,
+    marginBottom: -2,
   },
   iconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: 'rgba(255, 255, 255, 0.78)',
     borderWidth: 1,
-    borderColor: Colors.borderGlassBright,
+    borderColor: 'rgba(20, 20, 19, 0.08)',
   },
   iconBtnFilled: {
     backgroundColor: Colors.accent,
     borderColor: Colors.accent,
   },
-  title: {
-    color: Colors.textPrimary,
-    ...Typography.title1,
+  badge: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    width: 9,
+    height: 9,
+    borderRadius: 4.5,
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+    backgroundColor: Colors.locBatangas,
   },
-  subtitle: {
-    color: Colors.textTertiary,
-    fontSize: 13,
-    marginTop: 2,
-    letterSpacing: -0.1,
-  },
-  cancelBtn: {
+  toolRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    backgroundColor: '#FFFFFF',
-    borderRadius: Radii.pill,
-    borderWidth: 1,
-    borderColor: Colors.borderGlassBright,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    gap: Spacing.sm,
   },
-  cancelBtnText: {
-    color: Colors.textSecondary,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  locationRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 24,
-    paddingTop: 2,
-    paddingBottom: 8,
-    gap: 12,
-  },
-  allPlacesLinkWrap: {
-    flexShrink: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  allPlacesLink: {
-    color: Colors.textTertiary,
-    fontSize: 12.5,
-    fontWeight: '500',
-    letterSpacing: -0.1,
-    flexShrink: 1,
-  },
-  allPlacesLinkActive: {
-    color: Colors.textPrimary,
-    fontWeight: '700',
+  placeSwitch: {
+    flex: 1,
+    minWidth: 0,
   },
   stickyBar: {
     backgroundColor: Colors.bgBase,
@@ -1077,117 +836,168 @@ const styles = StyleSheet.create({
   zoneRow: {
     flexDirection: 'row',
     paddingHorizontal: Spacing.lg,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.borderGlass,
-    position: 'relative',
   },
   zoneTab: {
     flex: 1,
-    height: 38,
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  zonePill: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    height: 36,
+    borderRadius: Radii.pill,
+    backgroundColor: Colors.accent,
+  },
   zoneLabel: {
-    color: Colors.textTertiary,
-    fontSize: 13,
-    fontWeight: '500',
+    color: Colors.textSecondary,
+    fontSize: FontSize.subhead,
+    fontWeight: '600',
     letterSpacing: -0.1,
   },
   zoneLabelActive: {
-    color: Colors.textPrimary,
-    fontWeight: '700',
+    color: '#FFFFFF',
   },
   zoneCount: {
     color: Colors.textTertiary,
-    fontSize: 12,
+    fontSize: FontSize.footnote,
     fontWeight: '500',
     fontVariant: ['tabular-nums'],
   },
   zoneCountActive: {
-    color: Colors.textPrimary,
-    fontWeight: '700',
+    color: 'rgba(255, 255, 255, 0.75)',
   },
-  slidingUnderline: {
-    position: 'absolute',
-    left: 0,
-    bottom: -1,
-    height: 2.5,
-    borderRadius: 2,
-    backgroundColor: Colors.accent,
-  },
-  clearFiltersBtn: {
+  activeRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    height: 32,
-    paddingHorizontal: 6,
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
+    marginTop: Spacing.sm,
   },
-  clearFiltersText: {
-    color: Colors.textSecondary,
-    fontSize: 12,
-    fontWeight: '600',
-    letterSpacing: -0.1,
-  },
-  categoryScroll: {
-    flexGrow: 0,
-    flexShrink: 0,
-    marginTop: 8,
-  },
-  categoryRow: {
+  activeChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: Spacing.lg,
-  },
-  categoryChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-    height: 32,
+    height: 30,
     paddingHorizontal: 12,
     borderRadius: Radii.pill,
+    backgroundColor: Colors.bgSubtle,
+  },
+  activeChipText: {
+    color: Colors.textPrimary,
+    fontSize: FontSize.footnote,
+    fontWeight: '600',
+  },
+  filterBody: {
+    paddingHorizontal: Spacing.xl,
+    paddingTop: Spacing.xs,
+    gap: Spacing.lg,
+  },
+  typeGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+  },
+  typeTile: {
+    flexGrow: 1,
+    flexBasis: '30%',
+    height: 76,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderRadius: Radii.md,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: Colors.borderGlass,
-    shadowColor: '#141413',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 2,
-    elevation: 1,
   },
-  categoryChipActive: {
+  typeTileActive: {
     backgroundColor: Colors.accent,
     borderColor: Colors.accent,
-    shadowColor: '#141413',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.14,
-    shadowRadius: 4,
-    elevation: 2,
   },
-  uniformChipActive: {
-    backgroundColor: Colors.locBatangasBg,
-    borderColor: Colors.locBatangas,
-    shadowColor: Colors.locBatangas,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.12,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  categoryChipText: {
-    color: Colors.textSecondary,
-    fontSize: 12,
+  typeText: {
+    color: Colors.textPrimary,
+    fontSize: FontSize.footnote,
     fontWeight: '600',
-    letterSpacing: -0.1,
-    flexShrink: 0,
   },
-  categoryChipTextActive: {
+  typeTextActive: {
     color: '#FFFFFF',
+  },
+  switchGroup: {
+    borderRadius: Radii.md,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: Colors.borderGlass,
+    paddingHorizontal: Spacing.lg,
+  },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 54,
+  },
+  switchRowNext: {
+    borderTopWidth: 1,
+    borderTopColor: Colors.borderGlass,
+  },
+  switchText: {
+    flexShrink: 1,
+    color: Colors.textPrimary,
+    fontSize: FontSize.body,
+  },
+  track: {
+    width: 46,
+    height: 28,
+    borderRadius: 14,
+    padding: 3,
+    backgroundColor: Colors.textInactive,
+  },
+  trackOn: {
+    backgroundColor: Colors.statusClean,
+  },
+  knob: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#FFFFFF',
+  },
+  knobOn: {
+    marginLeft: 18,
+  },
+  filterFooter: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+  },
+  filterClear: {
+    height: 50,
+    paddingHorizontal: Spacing.xl,
+    borderRadius: Radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.bgSubtle,
+  },
+  filterClearText: {
+    color: Colors.textPrimary,
+    fontSize: FontSize.body,
     fontWeight: '600',
+  },
+  filterDone: {
+    flex: 1,
+    height: 50,
+    borderRadius: Radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.accent,
+  },
+  filterDoneText: {
+    color: '#FFFFFF',
+    fontSize: FontSize.body,
+    fontWeight: '700',
   },
   searchRow: {
     paddingHorizontal: Spacing.lg,
-    marginTop: 6,
+    marginTop: Spacing.sm,
   },
   searchWrap: {
     flexDirection: 'row',
@@ -1205,7 +1015,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
     height: '100%',
     color: Colors.textPrimary,
-    fontSize: 16, // smaller makes iPhones zoom in on focus
+    fontSize: FontSize.body, // smaller makes iPhones zoom in on focus
     letterSpacing: -0.1,
   },
   clearBtn: {
@@ -1246,7 +1056,7 @@ const styles = StyleSheet.create({
     opacity: 0.45,
   },
   actionBtnText: {
-    fontSize: 11.5,
+    fontSize: FontSize.footnote,
     fontWeight: '700',
     letterSpacing: -0.1,
     flexShrink: 1,
@@ -1267,13 +1077,13 @@ const styles = StyleSheet.create({
   },
   unpackBtnText: {
     color: '#FFFFFF',
-    fontSize: 13.5,
+    fontSize: FontSize.subhead,
     fontWeight: '700',
     letterSpacing: -0.2,
   },
   unpackBtnSub: {
     color: 'rgba(255,255,255,0.82)',
-    fontSize: 11,
+    fontSize: FontSize.caption,
   },
   list: {
     paddingHorizontal: Spacing.lg,
@@ -1289,13 +1099,13 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     color: Colors.textSecondary,
-    fontSize: 18,
+    fontSize: FontSize.headline,
     fontWeight: '600',
     marginBottom: 4,
   },
   emptyText: {
     color: Colors.textTertiary,
-    fontSize: 14,
+    fontSize: FontSize.callout,
     textAlign: 'center',
     paddingHorizontal: Spacing.xl,
   },
@@ -1312,107 +1122,10 @@ const styles = StyleSheet.create({
   },
   emptyBtnText: {
     color: '#FFFFFF',
-    fontSize: 13,
+    fontSize: FontSize.subhead,
     fontWeight: '600',
     letterSpacing: -0.1,
   },
 
   // Pack Bag session
-  packFilterRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 24,
-    paddingTop: Spacing.xs,
-    paddingBottom: Spacing.xs,
-  },
-  pill: {
-    height: 34,
-    paddingHorizontal: 14,
-    borderRadius: Radii.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: Colors.borderGlass,
-  },
-  pillActive: {
-    backgroundColor: Colors.accent,
-    borderColor: Colors.accent,
-    shadowColor: '#141413',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.12,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  pillText: {
-    color: Colors.textSecondary,
-    fontSize: 12.5,
-    fontWeight: '600',
-    letterSpacing: -0.1,
-  },
-  pillTextActive: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
-  quickSelectRow: {
-    minHeight: 40,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    paddingHorizontal: Spacing.xl,
-  },
-  quickSelectText: {
-    color: Colors.textSecondary,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  presetPill: {
-    marginLeft: 'auto',
-    backgroundColor: Colors.locBatangasBg,
-    paddingHorizontal: 11,
-    paddingVertical: 5,
-    borderRadius: Radii.pill,
-    borderWidth: 1,
-    borderColor: 'rgba(29, 78, 216, 0.22)',
-  },
-  presetPillText: {
-    color: Colors.locBatangas,
-    fontSize: 11.5,
-    fontWeight: '700',
-  },
-  sessionEmpty: {
-    color: Colors.textTertiary,
-    textAlign: 'center',
-    marginTop: 40,
-    fontSize: 13,
-  },
-  floatingWrap: {
-    position: 'absolute',
-    left: Spacing.xl,
-    right: Spacing.xl,
-  },
-  floatingBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 9,
-    backgroundColor: Colors.accent,
-    borderRadius: Radii.xl,
-    paddingVertical: 15,
-    shadowColor: '#141413',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.16,
-    shadowRadius: 12,
-    elevation: 4,
-  },
-  floatingBtnIdle: {
-    backgroundColor: Colors.textTertiary,
-  },
-  floatingBtnText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '700',
-    letterSpacing: -0.2,
-  },
 });

@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Colors, Radii, Spacing, Typography } from '../theme/theme';
+import { Colors, FontSize, Radii, Spacing } from '../theme/theme';
 import { CategoryIcon, PushPin } from './AppIcons';
 import { Category, ClothingItem, STATUS_COLORS } from '../types/wardrobe';
 
@@ -29,11 +29,12 @@ export default function OutfitTierSeparator({
         <CategoryIcon
           category={category}
           size={12}
+          style={{ flexShrink: 0 }}
           color={isLocked ? '#7C3AED' : Colors.textSecondary}
           weight={isLocked ? 'bold' : 'regular'}
         />
 
-        <Text style={[styles.labelText, isLocked && styles.labelTextLocked]}>
+        <Text style={[styles.labelText, isLocked && styles.labelTextLocked]} numberOfLines={1}>
           {label}
         </Text>
 
@@ -103,17 +104,19 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.04,
     shadowRadius: 3,
     elevation: 1,
-    maxWidth: '85%',
+    flexShrink: 1,
+    minWidth: 0,
   },
   pillLocked: {
     backgroundColor: '#FAF5FF',
     borderColor: 'rgba(124, 58, 237, 0.28)',
   },
   labelText: {
-    fontSize: 9.5,
+    fontSize: FontSize.caption,
     fontWeight: '700',
     color: Colors.textSecondary,
-    letterSpacing: 0.7,
+    letterSpacing: 0.4,
+    flexShrink: 0,
   },
   labelTextLocked: {
     color: '#7C3AED',
@@ -125,10 +128,11 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(20, 20, 19, 0.22)',
   },
   itemName: {
-    fontSize: 10.5,
+    fontSize: FontSize.caption,
     fontWeight: '500',
     color: Colors.textPrimary,
-    maxWidth: 120,
+    flexShrink: 1, // the name gives way, not the label
+    minWidth: 0,
     letterSpacing: -0.1,
   },
   lockedBadge: {
@@ -141,13 +145,13 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   lockedText: {
-    fontSize: 8.5,
+    fontSize: FontSize.caption,
     fontWeight: '800',
     color: '#7C3AED',
-    letterSpacing: 0.4,
+    letterSpacing: 0.2,
   },
   counterText: {
-    fontSize: 9.5,
+    fontSize: FontSize.caption,
     fontWeight: '500',
     color: Colors.textTertiary,
     marginLeft: 1,

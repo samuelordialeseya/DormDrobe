@@ -1,8 +1,10 @@
 import React, { useEffect, useRef } from 'react';
-import { Platform, View, Text, StyleSheet, TouchableWithoutFeedback } from 'react-native';
-import { Colors, Radii, Spacing } from '../theme/theme';
+import { Modal, Platform, ScrollView, View, Text, StyleSheet, TouchableWithoutFeedback } from 'react-native';
+import { Colors, FontSize, Radii, Spacing } from '../theme/theme';
 import PressableScale from './PressableScale';
 import haptics from '../utils/haptics';
+import { BackLevel, useBackLayer } from '../utils/backLayers';
+import useSettled from '../utils/useSettled';
 
 export interface ConfirmDialogAction {
   label: string;
@@ -18,19 +20,27 @@ interface Props {
   actions: ConfirmDialogAction[];
   /** Called when the backdrop is tapped (treated like "cancel"). */
   onDismiss: () => void;
+  /** The chosen action is running, so nothing can be pressed or dismissed. */
+  busy?: boolean;
 }
 
 /**
  * In-app confirmation dialog that works the same on iOS, Android and web.
  * (React Native's `Alert.alert` is a silent no-op on react-native-web.)
  *
- * Render it inside the screen/sheet it belongs to; it covers its parent with
- * an absolutely positioned overlay rather than opening a separate Modal.
+ * Render it inside the sheet it belongs to; it covers its parent with an
+ * absolutely positioned overlay. For a dialog over a screen, use ScreenDialog.
  */
-export default function ConfirmDialog({ visible, title, message, actions, onDismiss }: Props) {
+export default function ConfirmDialog({ visible, title, message, actions, onDismiss, busy = false }: Props) {
   const overlayRef = useRef<React.ComponentRef<typeof View>>(null);
-  const dismiss = useRef(onDismiss);
-  dismiss.current = onDismiss;
+  const settled = useSettled(visible);
+  const requestDismiss = () => {
+    if (busy) return false;
+    onDismiss();
+  };
+  const dismiss = useRef(requestDismiss);
+  dismiss.current = requestDismiss;
+  useBackLayer(visible, BackLevel.dialog, requestDismiss);
 
   // On the web this isn't a <Modal>, so it handles the keyboard itself:
   // focus moves in, Tab stays inside, Escape cancels, focus goes back after.
@@ -64,13 +74,16 @@ export default function ConfirmDialog({ visible, title, message, actions, onDism
 
   return (
     <View ref={overlayRef} style={styles.overlay} role="alertdialog" aria-modal aria-label={title} accessibilityViewIsModal>
-      <TouchableWithoutFeedback onPress={onDismiss} focusable={false}>
+      <TouchableWithoutFeedback onPress={() => void (settled() && requestDismiss())} focusable={false}>
         <View style={styles.backdrop} />
       </TouchableWithoutFeedback>
 
       <View style={styles.card}>
-        <Text style={styles.title}>{title}</Text>
-        {message ? <Text style={styles.message}>{message}</Text> : null}
+        {/* Scrolls when the screen is too short, so the buttons always stay in reach */}
+        <ScrollView style={styles.words}>
+          <Text style={styles.title}>{title}</Text>
+          {message ? <Text style={styles.message}>{message}</Text> : null}
+        </ScrollView>
 
         <View style={styles.actions}>
           {actions.map((a) => (
@@ -78,13 +91,15 @@ export default function ConfirmDialog({ visible, title, message, actions, onDism
               key={a.label}
               scaleTo={0.97}
               onPress={() => {
+                if (!settled()) return;
                 if (a.variant === 'destructive') haptics.warning();
                 else haptics.light();
                 a.onPress();
               }}
+              disabled={busy}
               accessibilityRole="button"
               accessibilityLabel={a.label}
-              style={[styles.btn, a.variant === 'primary' && styles.btnPrimary]}
+              style={[styles.btn, a.variant === 'primary' && styles.btnPrimary, busy && styles.btnBusy]}
             >
               <Text
                 style={[
@@ -100,6 +115,27 @@ export default function ConfirmDialog({ visible, title, message, actions, onDism
         </View>
       </View>
     </View>
+  );
+}
+
+/** The same dialog over a whole screen, tab bar included. */
+export function ScreenDialog(props: Props) {
+  // Mounted only while open, so <Modal> gives focus back to what was focused before
+  if (!props.visible) return null;
+  return (
+    <Modal
+      visible
+      transparent
+      animationType="none"
+      onRequestClose={() => {
+        if (!props.busy) props.onDismiss();
+      }}
+      aria-label={props.title}
+    >
+      <View style={{ flex: 1 }}>
+        <ConfirmDialog {...props} />
+      </View>
+    </Modal>
   );
 }
 
@@ -126,6 +162,7 @@ const styles = StyleSheet.create({
   card: {
     width: '86%',
     maxWidth: 340,
+    maxHeight: '94%',
     backgroundColor: Colors.bgLayer,
     borderRadius: Radii.xl,
     padding: Spacing.xl,
@@ -134,15 +171,19 @@ const styles = StyleSheet.create({
     shadowRadius: 24,
     shadowOffset: { width: 0, height: 10 },
   },
+  words: {
+    flexGrow: 0,
+    flexShrink: 1,
+  },
   title: {
-    fontSize: 17,
+    fontSize: FontSize.headline,
     fontWeight: '700',
     color: Colors.textPrimary,
     letterSpacing: -0.2,
   },
   message: {
     marginTop: Spacing.sm,
-    fontSize: 14,
+    fontSize: FontSize.callout,
     lineHeight: 20,
     color: Colors.textSecondary,
   },
@@ -161,8 +202,11 @@ const styles = StyleSheet.create({
   btnPrimary: {
     backgroundColor: Colors.accent,
   },
+  btnBusy: {
+    opacity: 0.5,
+  },
   btnText: {
-    fontSize: 15,
+    fontSize: FontSize.body,
     fontWeight: '600',
     color: Colors.textPrimary,
   },

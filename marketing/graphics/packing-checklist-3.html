@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="fil">
+<head>
+<meta charset="utf-8">
+<meta name="size" content="1080x1350">
+<title>Dorm packing checklist, 3 of 5</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+  body { width: 1080px; height: 1350px; }
+  .head { position: absolute; left: 64px; top: 42px; font-size: 160px; white-space: nowrap; margin-left: -5px; }
+  .q { margin-left: -.05em; }
+  .side { position: absolute; left: 64px; top: 412px; width: 282px; font-size: 44px; line-height: 1.14; }
+  .side p + p { margin-top: 26px; }
+  .count { position: absolute; left: 64px; bottom: 56px; font-size: 40px; line-height: 1.2; font-weight: 700; }
+  .logo { display: block; width: 304px; margin-left: -4px; }
+  .cut { position: absolute; }
+  ul { position: absolute; left: 64px; top: 412px; width: 610px; list-style: none; }
+  li { position: relative; padding-left: 74px; font-size: 48px; font-weight: 600; letter-spacing: -.02em; line-height: 1.1; text-wrap: balance; }
+  li + li { margin-top: 30px; }
+  li::before { content: ""; position: absolute; left: 0; top: 4px; width: 46px; height: 46px; border: 4px solid var(--ink); border-radius: 12px; background: var(--card); }
+  li.sec { padding: 0; font-weight: 700; margin-bottom: -4px; }
+  li.sec::before { display: none; }
+  li + li.sec { margin-top: 52px; }
+</style>
+</head>
+<body>
+  <h1 class="head">Pambahay<br>at panlaba.</h1>
+  <ul>
+    <li class="sec">For your room</li>
+    <li>Shirts and shorts for sleeping</li>
+    <li>Underwear for each day, plus two extra</li>
+    <li>Towel and slippers</li>
+    <li class="sec">For laundry</li>
+    <li>Laundry bag</li>
+    <li>Detergent for the week</li>
+    <li>Hangers and clips</li>
+  </ul>
+  <img class="cut" src="../../public/samples/1b.webp" alt="White tee" style="left:625px;top:395px;width:420px;transform:rotate(-6deg)">
+  <img class="cut" src="../../public/samples/3e.webp" alt="Light wash jeans" style="left:600px;top:800px;width:480px;transform:rotate(6deg)">
+  <p class="count">3/5</p>
+</body>
+</html>

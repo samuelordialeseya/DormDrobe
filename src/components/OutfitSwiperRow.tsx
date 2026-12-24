@@ -19,7 +19,7 @@ import {
   isSockItem,
   isIntimatesItem,
 } from '../types/wardrobe';
-import { Colors, Radii } from '../theme/theme';
+import { Colors, FontSize, Radii } from '../theme/theme';
 import { CategoryIcon, PushPin } from './AppIcons';
 import PressableScale from './PressableScale';
 import IntimatesMockupBadge from './IntimatesMockupBadge';
@@ -232,7 +232,7 @@ export default function OutfitSwiperRow({
                 />
               ) : (
                 <View style={styles.fallbackIconWrap}>
-                  <CategoryIcon category={isSockItem(item) ? 'socks' : item.category} size={44} color="#C7C7CC" />
+                  <CategoryIcon category={isSockItem(item) ? 'socks' : item.category} size={44} color={Colors.textInactive} />
                 </View>
               )}
             </PressableScale>
@@ -268,7 +268,7 @@ export default function OutfitSwiperRow({
                 },
               ]}
             />
-            <Text style={styles.metaLocText}>
+            <Text style={styles.metaLocText} numberOfLines={1}>
               {compactLoc}
             </Text>
             {activeItem.status !== 'clean' && (
@@ -296,7 +296,7 @@ export default function OutfitSwiperRow({
           >
             <PushPin
               size={15}
-              color={isLocked ? '#7C3AED' : '#8E8E93'}
+              color={isLocked ? '#7C3AED' : Colors.textTertiary}
               weight={isLocked ? 'bold' : 'regular'}
             />
           </PressableScale>
@@ -361,7 +361,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   emptyCategoryText: {
-    fontSize: 11.5,
+    fontSize: FontSize.footnote,
     fontWeight: '600',
     color: Colors.textTertiary,
   },
@@ -377,7 +377,7 @@ const styles = StyleSheet.create({
     width: '70%',
     height: '70%',
     borderRadius: 16,
-    backgroundColor: '#F2F2F7',
+    backgroundColor: Colors.bgSubtle,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -393,9 +393,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 6,
     width: '100%',
   },
   garmentMetaPill: {
+    flexShrink: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
@@ -412,12 +414,13 @@ const styles = StyleSheet.create({
     borderRadius: 2.5,
   },
   metaLocText: {
-    fontSize: 9.5,
+    flexShrink: 1,
+    fontSize: FontSize.caption,
     fontWeight: '700',
     color: Colors.textPrimary,
   },
   metaStatusText: {
-    fontSize: 9.5,
+    fontSize: FontSize.caption,
     fontWeight: '600',
   },
   pinButton: {

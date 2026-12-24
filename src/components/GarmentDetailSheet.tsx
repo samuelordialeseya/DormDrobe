@@ -1,19 +1,11 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  Modal,
   Animated,
-  TouchableWithoutFeedback,
   Image,
   TextInput,
-  ScrollView,
-  KeyboardAvoidingView,
-  Platform,
-  Easing,
-  PanResponder,
-  useWindowDimensions,
 } from 'react-native';
 import Tap from './Tap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -32,17 +24,18 @@ import {
   calendarDaysAgo,
 } from '../types/wardrobe';
 import IntimatesMockupBadge from './IntimatesMockupBadge';
-import { Colors, Radii, Spacing, Typography } from '../theme/theme';
+import { Colors, FontSize, Radii, Spacing } from '../theme/theme';
 import { useWardrobe } from '../context/WardrobeContext';
 import PressableScale from './PressableScale';
 import StatusBadge from './StatusBadge';
 import { useRewearPrompt } from './RewearPromptModal';
 import ConfirmDialog from './ConfirmDialog';
+import Sheet, { SheetCloseButton, SheetScrollView } from './Sheet';
 import haptics from '../utils/haptics';
+import { toCloset, toPiece } from '../utils/destinations';
 import {
   CategoryIcon,
   LocationIcon,
-  X,
   Trash2,
   Edit3,
   Clock,
@@ -90,24 +83,14 @@ function formatRelativeTime(isoString: string | null): string {
 
 export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: Props) {
   const insets = useSafeAreaInsets();
-  const { height: windowHeight } = useWindowDimensions();
   const { updateItem, deleteItem, duplicateItem, showToast, getLocationLabel, wearItemAgain } =
     useWardrobe();
   const { requestWear, rewearModal } = useRewearPrompt();
 
-  // Start just below the viewport fold (~540-620px), avoiding wasted off-screen travel
-  const SHEET_OFFSCREEN = Math.min(Math.max(windowHeight * 0.8, 500), 620);
-  const sheetOffscreenRef = useRef(SHEET_OFFSCREEN);
-  sheetOffscreenRef.current = SHEET_OFFSCREEN;
-
-  // Bottom sheet animations - start off-screen
-  const translateY = useRef(new Animated.Value(SHEET_OFFSCREEN)).current;
-  const backdropOpacity = useRef(new Animated.Value(0)).current;
-
-  // Retain active item and modal state so exit animations can complete smoothly
+  // Retain the item so the sheet keeps showing it while it slides away
   const [displayedItem, setDisplayedItem] = useState<ClothingItem | null>(item);
-  const [modalVisible, setModalVisible] = useState(visible && !!item);
-  const isClosing = useRef(false);
+  const [open, setOpen] = useState(false);
+  const afterClose = useRef<(() => void) | undefined>(undefined);
 
   // Active item reference (persists during exit animation even if parent resets prop)
   const activeItem = item ?? displayedItem;
@@ -133,43 +116,15 @@ export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: P
   const changeCount =
     (hasStatusChanged ? 1 : 0) + (hasLocationChanged ? 1 : 0) + (hasNotesChanged ? 1 : 0);
 
-  // Fast, crisp exit animation sliding down out of the viewport
-  const animateClose = useCallback(
-    (callback?: () => void) => {
-      if (isClosing.current) return;
-      isClosing.current = true;
+  /** Slides the sheet away, then runs the callback. */
+  const animateClose = (callback?: () => void) => {
+    afterClose.current = callback;
+    setOpen(false);
+  };
 
-      Animated.parallel([
-        Animated.timing(backdropOpacity, {
-          toValue: 0,
-          duration: 140,
-          easing: Easing.out(Easing.ease),
-          useNativeDriver: true,
-        }),
-        Animated.timing(translateY, {
-          toValue: sheetOffscreenRef.current,
-          duration: 170,
-          easing: Easing.bezier(0.32, 0.72, 0, 1), // snappy drawer sweep down
-          useNativeDriver: true,
-        }),
-      ]).start(() => {
-        isClosing.current = false;
-        setModalVisible(false);
-        if (callback) {
-          callback();
-        }
-        onClose();
-      });
-    },
-    [onClose],
-  );
-
-  // Fast, smooth entrance animation coming from the bottom
   useEffect(() => {
     if (visible && item) {
-      isClosing.current = false;
       setDisplayedItem(item);
-      setModalVisible(true);
       setDraftStatus(item.status);
       setDraftLocation(item.location);
       setNotesText(item.notes || '');
@@ -178,32 +133,12 @@ export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: P
       setShowSaveBtn(false);
       setConfirmKind(null);
       savePopAnim.setValue(0);
-
-      // Reset to off-screen bottom before gliding up
-      translateY.stopAnimation();
-      backdropOpacity.stopAnimation();
-      translateY.setValue(sheetOffscreenRef.current);
-      backdropOpacity.setValue(0);
-
-      Animated.parallel([
-        Animated.timing(backdropOpacity, {
-          toValue: 1,
-          duration: 170,
-          easing: Easing.out(Easing.ease),
-          useNativeDriver: true,
-        }),
-        Animated.timing(translateY, {
-          toValue: 0,
-          duration: 200,
-          easing: Easing.bezier(0.23, 1, 0.32, 1), // high-momentum strong ease-out
-          useNativeDriver: true,
-        }),
-      ]).start();
-    } else if (!visible && modalVisible && !isClosing.current) {
-      // Parent changed visible to false externally
-      animateClose();
+      afterClose.current = undefined;
+      setOpen(true);
+    } else if (!visible) {
+      setOpen(false);
     }
-  }, [visible, item?.id, animateClose, modalVisible]);
+  }, [visible, item?.id]);
 
   // Spring animation for auto-popping the save button beside the close button
   useEffect(() => {
@@ -292,6 +227,7 @@ export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: P
     showToast({
       message: toastMessage,
       type: 'success',
+      to: toPiece(activeItem.id),
       action: {
         label: 'Undo',
         onPress: () => updateItem(activeItem.id, prevSnapshot),
@@ -306,38 +242,15 @@ export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: P
     return patch;
   };
 
-  // Slide the sheet back up after an aborted swipe-down
-  const snapSheetBack = () => {
-    Animated.parallel([
-      Animated.timing(translateY, {
-        toValue: 0,
-        duration: 150,
-        easing: Easing.bezier(0.23, 1, 0.32, 1),
-        useNativeDriver: true,
-      }),
-      Animated.timing(backdropOpacity, {
-        toValue: 1,
-        duration: 130,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  };
-
+  /** Returns false when the sheet stays open to ask about unsaved changes. */
   const handleAttemptClose = () => {
-    if (isClosing.current) return;
     if (hasChanges) {
-      snapSheetBack();
       setConfirmKind('close');
-    } else {
-      animateClose();
+      return false;
     }
+    animateClose();
+    return true;
   };
-
-  // The PanResponder below is created once, so it must call the *latest*
-  // handleAttemptClose (otherwise it sees hasChanges from the first render and
-  // swipe-down would silently discard edits).
-  const attemptCloseRef = useRef(handleAttemptClose);
-  attemptCloseRef.current = handleAttemptClose;
 
   const handleEditFull = () => {
     if (!activeItem || !onEdit) return;
@@ -393,84 +306,26 @@ export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: P
       showToast({
         message: `Removed ${name}`,
         type: 'info',
+        to: toCloset(),
         action: { label: 'Undo', onPress: undo },
       });
     });
   };
 
-  // Swipe-down pan responder for natural, physical dismissal
-  const panResponder = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: (_, gestureState) => {
-        return gestureState.dy > 5;
-      },
-      onPanResponderMove: (_, gestureState) => {
-        if (gestureState.dy > 0) {
-          translateY.setValue(gestureState.dy);
-          const progress = Math.min(gestureState.dy / 350, 1);
-          backdropOpacity.setValue(Math.max(0, 1 - progress * 0.7));
-        }
-      },
-      onPanResponderRelease: (_, gestureState) => {
-        if (gestureState.dy > 90 || gestureState.vy > 0.5) {
-          haptics.medium();
-          attemptCloseRef.current();
-        } else {
-          Animated.parallel([
-            Animated.timing(translateY, {
-              toValue: 0,
-              duration: 150,
-              easing: Easing.bezier(0.23, 1, 0.32, 1),
-              useNativeDriver: true,
-            }),
-            Animated.timing(backdropOpacity, {
-              toValue: 1,
-              duration: 130,
-              useNativeDriver: true,
-            }),
-          ]).start();
-        }
-      },
-    }),
-  ).current;
-
-  if (!modalVisible && !activeItem) return null;
   if (!activeItem) return null;
 
   const swatchColor = COLOR_MAP[activeItem.color.toLowerCase()] ?? '#636366';
 
   return (
-    <Modal
-      visible={modalVisible}
-      transparent
-      animationType="none"
-      onRequestClose={handleAttemptClose}
-      aria-label={activeItem.name}
-    >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.modalOverlay}
-      >
-        <TouchableWithoutFeedback onPress={handleAttemptClose} focusable={false}>
-          <Animated.View style={[styles.backdrop, { opacity: backdropOpacity }]} />
-        </TouchableWithoutFeedback>
-
-        <Animated.View
-          style={[
-            styles.sheetContainer,
-            {
-              paddingBottom: Math.max(insets.bottom + 16, 32),
-              transform: [{ translateY }],
-            },
-          ]}
-        >
-          {/* Top handle grabber with drag-to-dismiss gesture */}
-          <View style={styles.handleWrap} {...panResponder.panHandlers}>
-            <View style={styles.handleBar} />
-          </View>
-
-          {/* Header */}
+    <Sheet
+      visible={open}
+      onClose={handleAttemptClose}
+      onClosed={() => {
+        afterClose.current?.();
+        onClose();
+      }}
+      label={activeItem.name}
+      header={
           <View style={styles.header}>
             <View style={styles.headerTitleWrap}>
               <Text style={styles.garmentName} numberOfLines={2}>
@@ -521,15 +376,30 @@ export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: P
                 </Animated.View>
               )}
 
-              <PressableScale onPress={handleAttemptClose} accessibilityLabel="Close" style={styles.closeBtn}>
-                <X size={18} color={Colors.textTertiary} />
-              </PressableScale>
+              <SheetCloseButton onPress={handleAttemptClose} />
             </View>
           </View>
-
-          <ScrollView
+      }
+      dialogs={
+        <>
+          {rewearModal}
+          <ConfirmDialog
+            visible={confirmKind !== null}
+            title="Unsaved changes"
+            message={
+              confirmKind === 'editFull'
+                ? 'Save your edits to this piece before opening the full editor?'
+                : `You changed ${changeCount === 1 ? 'one thing' : `${changeCount} things`} on ${activeItem.name}. Save before closing?`
+            }
+            actions={confirmActions}
+            onDismiss={() => setConfirmKind(null)}
+          />
+        </>
+      }
+    >
+          <SheetScrollView
             showsVerticalScrollIndicator={false}
-            contentContainerStyle={styles.scrollContent}
+            contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(insets.bottom + 16, 32) }]}
             keyboardShouldPersistTaps="handled"
           >
             {/* Garment Hero Row: Image + Tags */}
@@ -578,7 +448,7 @@ export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: P
 
                 {activeItem.isUniformWhiteTee && (
                   <View style={styles.uniformPill}>
-                    <Text style={styles.uniformPillText}>SCHOOL UNIFORM</Text>
+                    <Text style={styles.uniformPillText}>School uniform</Text>
                   </View>
                 )}
 
@@ -822,63 +692,12 @@ export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: P
                 <Text style={styles.actionBtnDeleteText}>Delete</Text>
               </PressableScale>
             </View>
-          </ScrollView>
-        </Animated.View>
-        {rewearModal}
-        <ConfirmDialog
-          visible={confirmKind !== null}
-          title="Unsaved changes"
-          message={
-            confirmKind === 'editFull'
-              ? 'Save your edits to this piece before opening the full editor?'
-              : `You changed ${changeCount === 1 ? 'one thing' : `${changeCount} things`} on ${activeItem.name}. Save before closing?`
-          }
-          actions={confirmActions}
-          onDismiss={() => setConfirmKind(null)}
-        />
-      </KeyboardAvoidingView>
-    </Modal>
+          </SheetScrollView>
+    </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  modalOverlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(20, 20, 19, 0.45)',
-  },
-  sheetContainer: {
-    width: '100%',
-    maxWidth: 640,
-    alignSelf: 'center',
-    backgroundColor: Colors.bgBase,
-    borderTopLeftRadius: Radii.xxl,
-    borderTopRightRadius: Radii.xxl,
-    paddingTop: 8,
-    paddingBottom: 36,
-    maxHeight: '85%',
-    shadowColor: '#141413',
-    shadowOffset: { width: 0, height: -6 },
-    shadowOpacity: 0.12,
-    shadowRadius: 20,
-    elevation: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.6)',
-  },
-  handleWrap: {
-    alignItems: 'center',
-    paddingVertical: 10,
-    width: '100%',
-  },
-  handleBar: {
-    width: 42,
-    height: 5,
-    borderRadius: 2.5,
-    backgroundColor: 'rgba(20, 20, 19, 0.22)',
-  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -894,25 +713,15 @@ const styles = StyleSheet.create({
   },
   garmentName: {
     color: Colors.textPrimary,
-    fontSize: 18,
+    fontSize: FontSize.headline,
     fontWeight: '700',
     letterSpacing: -0.3,
   },
   garmentBrand: {
     color: Colors.textTertiary,
-    fontSize: 13,
+    fontSize: FontSize.subhead,
     fontWeight: '500',
     marginTop: 1,
-  },
-  closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: Colors.borderGlass,
   },
   scrollContent: {
     paddingHorizontal: Spacing.xl,
@@ -964,23 +773,22 @@ const styles = StyleSheet.create({
   },
   tagText: {
     color: Colors.textSecondary,
-    fontSize: 12,
+    fontSize: FontSize.footnote,
     fontWeight: '600',
   },
   uniformPill: {
     backgroundColor: Colors.locBatangasBg,
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 6,
+    borderRadius: Radii.pill,
     alignSelf: 'flex-start',
     borderWidth: 1,
     borderColor: 'rgba(29, 78, 216, 0.22)',
   },
   uniformPillText: {
     color: Colors.locBatangas,
-    fontSize: 9,
-    fontWeight: '700',
-    letterSpacing: 0.5,
+    fontSize: FontSize.caption,
+    fontWeight: '600',
   },
   wearHistoryPill: {
     flexDirection: 'row',
@@ -990,7 +798,7 @@ const styles = StyleSheet.create({
   },
   wearHistoryText: {
     color: Colors.textTertiary,
-    fontSize: 11,
+    fontSize: FontSize.caption,
     fontWeight: '500',
   },
   section: {
@@ -1013,7 +821,7 @@ const styles = StyleSheet.create({
   },
   wearAgainText: {
     color: STATUS_COLORS.worn,
-    fontSize: 13,
+    fontSize: FontSize.subhead,
     fontWeight: '700',
     letterSpacing: -0.1,
   },
@@ -1025,13 +833,13 @@ const styles = StyleSheet.create({
   },
   sectionLabel: {
     color: Colors.textTertiary,
-    fontSize: 10,
+    fontSize: FontSize.caption,
     fontWeight: '700',
     letterSpacing: 1,
   },
   editNotesLink: {
     color: Colors.textSecondary,
-    fontSize: 12,
+    fontSize: FontSize.footnote,
     fontWeight: '600',
   },
   statusRow: {
@@ -1057,7 +865,7 @@ const styles = StyleSheet.create({
   },
   statusBtnText: {
     color: Colors.textSecondary,
-    fontSize: 11,
+    fontSize: FontSize.caption,
     fontWeight: '500',
   },
   locationRow: {
@@ -1084,7 +892,7 @@ const styles = StyleSheet.create({
   },
   locBtnText: {
     color: Colors.textSecondary,
-    fontSize: 11,
+    fontSize: FontSize.caption,
     fontWeight: '600',
     flexShrink: 1,
     textAlign: 'center',
@@ -1100,7 +908,7 @@ const styles = StyleSheet.create({
   },
   notesText: {
     color: Colors.textPrimary,
-    fontSize: 13,
+    fontSize: FontSize.subhead,
     lineHeight: 18,
   },
   notesPlaceholder: {
@@ -1117,8 +925,8 @@ const styles = StyleSheet.create({
   },
   notesInput: {
     color: Colors.textPrimary,
-    fontSize: 16, // smaller makes iPhones zoom in on focus
-    lineHeight: 18,
+    fontSize: FontSize.body, // smaller makes iPhones zoom in on focus
+    lineHeight: 20,
     minHeight: 60,
     textAlignVertical: 'top',
     padding: 6,
@@ -1136,7 +944,7 @@ const styles = StyleSheet.create({
   },
   notesCancelText: {
     color: Colors.textSecondary,
-    fontSize: 12,
+    fontSize: FontSize.footnote,
     fontWeight: '600',
   },
   notesSaveBtn: {
@@ -1147,7 +955,7 @@ const styles = StyleSheet.create({
   },
   notesSaveText: {
     color: '#FFFFFF',
-    fontSize: 12,
+    fontSize: FontSize.footnote,
     fontWeight: '700',
   },
   actionRow: {
@@ -1172,7 +980,7 @@ const styles = StyleSheet.create({
   },
   actionBtnEditText: {
     color: Colors.textPrimary,
-    fontSize: 13,
+    fontSize: FontSize.subhead,
     fontWeight: '600',
   },
   actionBtnDuplicate: {
@@ -1189,7 +997,7 @@ const styles = StyleSheet.create({
   },
   actionBtnDuplicateText: {
     color: Colors.textPrimary,
-    fontSize: 13,
+    fontSize: FontSize.subhead,
     fontWeight: '600',
   },
   actionBtnDelete: {
@@ -1206,7 +1014,7 @@ const styles = StyleSheet.create({
   },
   actionBtnDeleteText: {
     color: Colors.statusMisplaced,
-    fontSize: 13,
+    fontSize: FontSize.subhead,
     fontWeight: '600',
   },
   sectionTitleRow: {
@@ -1217,16 +1025,16 @@ const styles = StyleSheet.create({
   editedBadge: {
     backgroundColor: 'rgba(217, 119, 6, 0.12)',
     paddingHorizontal: 7,
-    paddingVertical: 2,
+    paddingVertical: 1,
     borderRadius: Radii.pill,
     borderWidth: 1,
     borderColor: 'rgba(217, 119, 6, 0.28)',
   },
   editedBadgeText: {
-    color: '#D97706',
-    fontSize: 9,
+    color: Colors.statusWorn,
+    fontSize: FontSize.caption,
     fontWeight: '700',
-    letterSpacing: 0.4,
+    letterSpacing: 0.2,
     textTransform: 'uppercase',
   },
   changeIndicatorDot: {
@@ -1274,7 +1082,7 @@ const styles = StyleSheet.create({
   },
   headerSaveBtnText: {
     color: '#FFFFFF',
-    fontSize: 12,
+    fontSize: FontSize.footnote,
     fontWeight: '700',
     letterSpacing: -0.2,
   },

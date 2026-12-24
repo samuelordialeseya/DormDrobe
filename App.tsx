@@ -4,9 +4,9 @@ import { StatusBar } from 'expo-status-bar';
 import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { WardrobeProvider, useWardrobe } from './src/context/WardrobeContext';
-import TabNavigator from './src/navigation/TabNavigator';
-import DeviceFrame from './src/components/DeviceFrame';
-import { Colors } from './src/theme/theme';
+import RootNavigator from './src/navigation/RootNavigator';
+import AppShell from './src/components/AppShell';
+import { Colors, FontSize } from './src/theme/theme';
 import { requestPersistentStorage } from './src/utils/storage';
 
 // Override nav theme background to match our Apple Frost light design
@@ -109,18 +109,18 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <DeviceFrame>
+      <AppShell>
         <WardrobeProvider>
           <View style={styles.root}>
             <StatusBar style="dark" />
             <LoadingGate>
               <NavigationContainer theme={AppTheme}>
-                <TabNavigator />
+                <RootNavigator />
               </NavigationContainer>
             </LoadingGate>
           </View>
         </WardrobeProvider>
-      </DeviceFrame>
+      </AppShell>
     </SafeAreaProvider>
   );
 }
@@ -139,7 +139,7 @@ const styles = StyleSheet.create({
   loadingText: {
     paddingHorizontal: 32,
     textAlign: 'center',
-    fontSize: 14,
+    fontSize: FontSize.callout,
     color: Colors.textSecondary,
   },
 });

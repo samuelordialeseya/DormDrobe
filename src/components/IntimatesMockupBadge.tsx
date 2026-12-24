@@ -40,6 +40,8 @@ function resolveGarmentColor(c?: string): string {
  * Renders a stylized boutique apparel mockup badge for socks and undergarments.
  * Avoids realistic photographic imagery while prominently displaying the piece's
  * name, brand, and color for instantaneous identification.
+ *
+ * Its labels are part of the drawing: the only text outside the theme's FontSize scale.
  */
 export default function IntimatesMockupBadge({
   item,
@@ -64,6 +66,7 @@ export default function IntimatesMockupBadge({
 
     return (
       <View
+        testID="garment-badge"
         style={[
           styles.thumbContainer,
           {
@@ -104,7 +107,7 @@ export default function IntimatesMockupBadge({
   // ─── HERO VARIANT (GarmentDetailSheet preview) ──────────────────────────
   if (variant === 'hero') {
     return (
-      <View style={[styles.heroContainer, { width, height }, style]}>
+      <View testID="garment-badge" style={[styles.heroContainer, { width, height }, style]}>
         <View style={styles.heroEmblem}>
           {isSock ? (
             <SockIcon size={56} color={Colors.textPrimary} weight="light" />
@@ -137,6 +140,7 @@ export default function IntimatesMockupBadge({
   // ─── CARD VARIANT (Default, for OutfitSwiperRow 5P / 6P stage) ──────────
   return (
     <View
+      testID="garment-badge"
       style={[
         styles.cardContainer,
         width !== undefined ? { width } : null,

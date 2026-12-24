@@ -55,10 +55,21 @@ export const db = {
   },
 }
 
+/**
+ * Reloads once browser history is still. Closing a question or sheet gives back its history
+ * entry a moment later, and a move that lands during a reload cancels it.
+ */
+export async function reload(page) {
+  await page.evaluate(() => new Promise(done => {
+    let timer = setTimeout(done, 200)
+    addEventListener('popstate', () => { clearTimeout(timer); timer = setTimeout(done, 200) })
+  }))
+  await page.reload()
+}
+
 /** Wraps a page with the handful of things every test does. */
 export function drive(page, origin) {
   page.setDefaultTimeout(8000)
-  page.on('dialog', d => d.accept())
   const app = {
     page,
     text: label => page.getByText(label, {exact: true}).last(),
@@ -70,15 +81,29 @@ export function drive(page, origin) {
       await page.getByRole('tab', {name: 'Home'}).waitFor()
       return app
     },
-    async reload() { await page.reload(); await page.getByRole('tab', {name: 'Home'}).waitFor() },
+    async reload() { await reload(page); await page.getByRole('tab', {name: 'Home'}).waitFor() },
     /** Starts the app with exactly these records stored. */
     async seed(records) { await app.start(); await db.put(page, records); await app.reload(); return app },
-    async restore(data) {
+    /** Answers a question, which ignores taps for its first moment. */
+    async answer(label) {
+      const question = page.getByRole('alertdialog')
+      await question.waitFor(); await page.waitForTimeout(600)
+      await question.getByText(label, {exact: true}).click()
+    },
+    /** Picks a backup file in Settings, which asks before replacing anything. */
+    async pickBackup(data) {
       await app.tab('Settings')
-      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), app.text('Restore').click()])
+      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), app.text('Restore from Backup').click()])
       const text = typeof data === 'string' ? data : JSON.stringify(data)
       await chooser.setFiles({name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(text)})
-      const message = page.getByText(/^(Restored .* garments|Restore failed)/).last()
+      await page.getByRole('alertdialog').waitFor()
+    },
+    async restore(data) {
+      await app.pickBackup(data)
+      await app.answer('Restore')
+      // It closes as the result is shown. Until then, an earlier result may still be up.
+      await page.getByRole('alertdialog').waitFor({state: 'detached'})
+      const message = page.getByText(/^(Restored \d+ garments?|Restore failed)/).last()
       await message.waitFor()
       return message.innerText()
     },

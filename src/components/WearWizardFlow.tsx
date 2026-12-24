@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import {
   View,
+  useWindowDimensions,
   Text,
   StyleSheet,
   ScrollView,
@@ -32,7 +33,10 @@ import {
 import IntimatesMockupBadge from './IntimatesMockupBadge';
 import PressableScale from './PressableScale';
 import { useRewearPrompt } from './RewearPromptModal';
-import { Colors, Radii, Spacing, Typography } from '../theme/theme';
+import DiscardDialog from './DiscardDialog';
+import { BackLevel, useBackLayer } from '../utils/backLayers';
+import { useTaskOpen } from '../utils/tabs';
+import { Colors, FontSize, Radii, Spacing } from '../theme/theme';
 import {
   CategoryIcon,
   Check,
@@ -85,6 +89,7 @@ export default function WearWizardFlow({
   onAddClothes,
 }: WearWizardFlowProps) {
   const insets = useSafeAreaInsets();
+  const narrow = useWindowDimensions().width < 360;
   const {
     items,
     currentLocation,
@@ -95,6 +100,7 @@ export default function WearWizardFlow({
     getLocationLabel,
   } = useWardrobe();
 
+  useTaskOpen(true);
   const place = getLocationLabel(currentLocation);
   const { requestWear, rewearModal } = useRewearPrompt();
 
@@ -140,6 +146,10 @@ export default function WearWizardFlow({
   const [selectedTags, setSelectedTags] = useState<string[]>(['Campus']);
   const [loadedOutfitId, setLoadedOutfitId] = useState<string | undefined>(undefined);
 
+  // Set once the user picks or types something. Pieces the wizard pre-picks don't count.
+  const touched = useRef(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+
   // Kinetic dice animation
   const diceAnim = useRef(new Animated.Value(0)).current;
   const diceSpin = diceAnim.interpolate({
@@ -152,24 +162,49 @@ export default function WearWizardFlow({
     return WIZARD_SLOTS.map((m) => m.slot).filter((s) => selectedSlots.includes(s));
   }, [selectedSlots]);
 
-  // ── Two-Beat iOS Reveal Animation Engine ──────────────────────────────
-  // Beat 1: Slow fade-in of centered question text
-  // Beat 2: Smooth upward glide of text as content & bottom continue button fade in
+  // ── Step motion ───────────────────────────────────────────────────────
+  // Opening the wizard: the question fades in centered, then glides up as the options appear.
+  // Every later step slides in from the side it comes from, fast enough not to wait for.
   const stepKey = `${phase}-${activeSlotIdx}-${returnToRecap}`;
   const textOpacity = useRef(new Animated.Value(0)).current;
   const textTranslateY = useRef(new Animated.Value(72)).current;
   const contentOpacity = useRef(new Animated.Value(0)).current;
   const contentTranslateY = useRef(new Animated.Value(20)).current;
   const navOpacity = useRef(new Animated.Value(0)).current;
+  const stepX = useRef(new Animated.Value(0)).current;
+  const lastDepth = useRef<number | null>(null);
 
   useEffect(() => {
+    const cameFrom = lastDepth.current;
+    lastDepth.current = stepsDeep;
+
     if (prefersReducedMotion()) {
       [textOpacity, contentOpacity, navOpacity].forEach((v) => v.setValue(1));
-      [textTranslateY, contentTranslateY].forEach((v) => v.setValue(0));
+      [textTranslateY, contentTranslateY, stepX].forEach((v) => v.setValue(0));
       return;
     }
 
-    // Reset values for initial pure white slate
+    if (cameFrom !== null) {
+      navOpacity.setValue(1);
+      [textTranslateY, contentTranslateY].forEach((v) => v.setValue(0));
+      [textOpacity, contentOpacity].forEach((v) => v.setValue(0));
+      stepX.setValue(stepsDeep < cameFrom ? -28 : 28);
+      const slide = Animated.parallel([
+        ...[textOpacity, contentOpacity].map((v) =>
+          Animated.timing(v, { toValue: 1, duration: 200, useNativeDriver: true }),
+        ),
+        Animated.timing(stepX, {
+          toValue: 0,
+          duration: 240,
+          easing: Easing.bezier(0.23, 1, 0.32, 1),
+          useNativeDriver: true,
+        }),
+      ]);
+      slide.start();
+      return () => slide.stop();
+    }
+
+    // Start from an empty screen
     textOpacity.setValue(0);
     textTranslateY.setValue(68);
     contentOpacity.setValue(0);
@@ -244,6 +279,7 @@ export default function WearWizardFlow({
     tryAssign('accessories', initialOutfit.accessoriesId);
 
     if (nextSlots.length > 0) {
+      touched.current = false;
       setSelectedSlots(nextSlots);
       setSelections(nextSelections);
       setOutfitName(initialOutfit.name);
@@ -355,6 +391,7 @@ export default function WearWizardFlow({
   }, [selections, currentSlot, items]);
 
   const finishSelectingItem = (item: ClothingItem) => {
+    touched.current = true;
     setSelections((prev) => ({ ...prev, [currentSlot]: item.id }));
     if (returnToRecap) {
       setReturnToRecap(false);
@@ -420,6 +457,7 @@ export default function WearWizardFlow({
     if (candidates.length === 0) candidates = pool;
     const randomPick = candidates[Math.floor(Math.random() * candidates.length)];
     if (randomPick) {
+      touched.current = true;
       setSelections((prev) => ({ ...prev, [currentSlot]: randomPick.id }));
     }
   };
@@ -439,6 +477,7 @@ export default function WearWizardFlow({
   };
 
   const handleSkipCurrentSlot = () => {
+    touched.current = true;
     setSelections((prev) => {
       const next = { ...prev };
       delete next[currentSlot];
@@ -458,6 +497,17 @@ export default function WearWizardFlow({
     }
   };
 
+  /** Returns false when Guided Fit stays open to ask about unsaved picks. */
+  const handleClose = () => {
+    if (touched.current) {
+      setConfirmDiscard(true);
+      return false;
+    }
+    onExit();
+    return true;
+  };
+
+  /** One step back; leaves from the first step. */
   const handleBack = () => {
     if (phase === 'recap') {
       setActiveSlotIdx(Math.max(0, orderedSelectedSlots.length - 1));
@@ -477,8 +527,19 @@ export default function WearWizardFlow({
       }
       return;
     }
-    onExit();
+    return handleClose();
   };
+
+  // How many presses of Back it takes to leave from here
+  const stepsDeep =
+    phase === 'categories'
+      ? 1
+      : phase === 'recap'
+      ? orderedSelectedSlots.length + 2
+      : returnToRecap
+      ? orderedSelectedSlots.length + 3
+      : activeSlotIdx + 2;
+  useBackLayer(stepsDeep, BackLevel.task, handleBack);
 
   // Recap Helpers
   const recapEntries = useMemo(() => {
@@ -513,6 +574,7 @@ export default function WearWizardFlow({
   };
 
   const handleRemovePieceFromRecap = (slot: WizardSlot) => {
+    touched.current = true;
     setSelections((prev) => {
       const next = { ...prev };
       delete next[slot];
@@ -521,6 +583,7 @@ export default function WearWizardFlow({
   };
 
   const toggleTag = (tag: string) => {
+    touched.current = true;
     setSelectedTags((prev) =>
       prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag],
     );
@@ -616,7 +679,7 @@ export default function WearWizardFlow({
   const bottomSafePad = Math.max(insets.bottom, 20);
 
   return (
-    <View style={styles.whiteScreenContainer}>
+    <View style={styles.container}>
       {/* ─── PURE IPHONE SETUP QUIET TOP CONTROLS ─── */}
       <Animated.View
         style={[
@@ -638,13 +701,13 @@ export default function WearWizardFlow({
         </Tap>
 
         <Tap
-          onPress={onExit}
+          onPress={handleClose}
           accessibilityLabel="Close"
           activeOpacity={0.65}
           style={styles.quietTopIconBtn}
           hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
         >
-          <X size={18} color="rgba(20, 20, 19, 0.45)" strokeWidth={2.4} />
+          <X size={18} color={Colors.textTertiary} strokeWidth={2.4} />
         </Tap>
       </Animated.View>
 
@@ -654,11 +717,11 @@ export default function WearWizardFlow({
           styles.animatedTitleHeader,
           {
             opacity: textOpacity,
-            transform: [{ translateY: textTranslateY }],
+            transform: [{ translateY: textTranslateY }, { translateX: stepX }],
           },
         ]}
       >
-        <Text style={styles.appleLargeTitle}>{stepTitle}</Text>
+        <Text style={[styles.appleLargeTitle, narrow && { fontSize: FontSize.title }]}>{stepTitle}</Text>
         <Text style={styles.appleSubTitle}>{stepSubtitle}</Text>
       </Animated.View>
 
@@ -668,7 +731,7 @@ export default function WearWizardFlow({
           styles.animatedContentBody,
           {
             opacity: contentOpacity,
-            transform: [{ translateY: contentTranslateY }],
+            transform: [{ translateY: contentTranslateY }, { translateX: stepX }],
           },
         ]}
       >
@@ -745,10 +808,10 @@ export default function WearWizardFlow({
                             styles.stockDot,
                             {
                               backgroundColor: hasClean
-                                ? '#16A34A'
+                                ? Colors.statusClean
                                 : stats.worn > 0
-                                ? '#D97706'
-                                : '#D1D5DB',
+                                ? Colors.statusWorn
+                                : Colors.textInactive,
                             },
                           ]}
                         />
@@ -789,7 +852,7 @@ export default function WearWizardFlow({
                 <View
                   style={[
                     styles.stockDot,
-                    { backgroundColor: cleanOnly ? '#16A34A' : '#D97706' },
+                    { backgroundColor: cleanOnly ? Colors.statusClean : Colors.statusWorn },
                   ]}
                 />
                 <Text style={styles.minimalFilterChipText}>
@@ -804,30 +867,31 @@ export default function WearWizardFlow({
                   activeOpacity={0.8}
                   style={[styles.minimalFilterChip, uniformOnly && styles.minimalFilterChipActive]}
                 >
-                  <Shirt size={12} color={uniformOnly ? '#141413' : '#6B7280'} />
+                  <Shirt size={12} color={uniformOnly ? '#141413' : Colors.textTertiary} />
                   <Text style={styles.minimalFilterChipText}>Uniform</Text>
                 </Tap>
               )}
 
               <PressableScale
                 onPress={handleSurpriseMe}
+                accessibilityLabel="Surprise Me"
                 scaleTo={0.93}
                 style={styles.appleSurpriseBtn}
               >
                 <Animated.View style={{ transform: [{ rotate: diceSpin }] }}>
                   <Dice size={15} color="#141413" weight="bold" />
                 </Animated.View>
-                <Text style={styles.appleSurpriseBtnText}>Surprise Me</Text>
+                {!narrow && <Text style={styles.appleSurpriseBtnText}>Surprise Me</Text>}
               </PressableScale>
             </View>
 
-            {/* Garments 2-Column Grid on Pure White */}
+            {/* Garments 2-Column Grid */}
             {slotFilteredItems.length === 0 ? (
               <View style={styles.emptySlotCard}>
                 <CategoryIcon
                   category={currentSlotMeta.iconCategory}
                   size={38}
-                  color="#9CA3AF"
+                  color={Colors.textTertiary}
                 />
                 <Text style={styles.emptySlotTitle}>
                   No {cleanOnly ? 'clean ' : ''}
@@ -877,7 +941,7 @@ export default function WearWizardFlow({
                             <Text
                               style={[
                                 styles.statusTinyText,
-                                { color: isWorn ? '#92400E' : '#166534' },
+                                { color: isWorn ? Colors.statusWorn : Colors.statusClean },
                               ]}
                             >
                               {isWorn ? formatStatusLabel('worn', item.wearCount) : 'Clean'}
@@ -907,7 +971,7 @@ export default function WearWizardFlow({
                             <CategoryIcon
                               category={currentSlotMeta.iconCategory}
                               size={34}
-                              color="#6B7280"
+                              color={Colors.textTertiary}
                             />
                           )}
                         </View>
@@ -949,7 +1013,7 @@ export default function WearWizardFlow({
             {/* Clean vs. Already Worn notice */}
             {alreadyWornPieces.length > 0 ? (
               <View style={styles.recapNoticeWorn}>
-                <AlertTriangle size={16} color="#D97706" />
+                <AlertTriangle size={16} color={Colors.statusWorn} />
                 <Text style={styles.recapNoticeWornText}>
                   Includes {alreadyWornPieces.length} re-worn piece
                   {alreadyWornPieces.length > 1 ? 's' : ''} (tap to swap)
@@ -957,7 +1021,7 @@ export default function WearWizardFlow({
               </View>
             ) : (
               <View style={styles.recapNoticeClean}>
-                <Check size={14} color="#16A34A" strokeWidth={2.8} />
+                <Check size={14} color={Colors.statusClean} strokeWidth={2.8} />
                 <Text style={styles.recapNoticeCleanText}>
                   All {recapEntries.length} pieces are clean & ready
                 </Text>
@@ -1024,14 +1088,20 @@ export default function WearWizardFlow({
               <TextInput
                 style={styles.recapInput}
                 value={outfitName}
-                onChangeText={setOutfitName}
+                onChangeText={(text) => {
+                  touched.current = true;
+                  setOutfitName(text);
+                }}
                 accessibilityLabel="Outfit name"
                 placeholder="Name your outfit (optional)"
-                placeholderTextColor="#9CA3AF"
+                placeholderTextColor={Colors.textTertiary}
               />
 
               <Tap
-                onPress={() => setSaveToLookbook(!saveToLookbook)}
+                onPress={() => {
+                  touched.current = true;
+                  setSaveToLookbook(!saveToLookbook);
+                }}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: saveToLookbook }}
                 activeOpacity={0.8}
@@ -1081,7 +1151,7 @@ export default function WearWizardFlow({
           styles.appleBottomBar,
           {
             paddingBottom: bottomSafePad,
-            opacity: contentOpacity,
+            opacity: navOpacity,
           },
         ]}
       >
@@ -1143,14 +1213,25 @@ export default function WearWizardFlow({
         )}
       </Animated.View>
       {rewearModal}
+      <DiscardDialog
+        visible={confirmDiscard}
+        title="Discard this outfit?"
+        message="Your picks haven't been logged or saved."
+        keepLabel="Keep Picking"
+        onKeep={() => setConfirmDiscard(false)}
+        onDiscard={() => {
+          setConfirmDiscard(false);
+          onExit();
+        }}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  whiteScreenContainer: {
+  container: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.bgBase,
   },
   quietTopBar: {
     flexDirection: 'row',
@@ -1166,29 +1247,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  quietBackText: {
-    fontSize: 22,
-    color: '#141413',
-    fontWeight: '300',
-  },
 
   // Two-Beat animated title header
   animatedTitleHeader: {
-    paddingHorizontal: 28,
+    paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 14,
     alignItems: 'center',
   },
   appleLargeTitle: {
-    fontSize: 27,
+    fontSize: FontSize.largeTitle,
     fontWeight: '700',
     color: '#141413',
     letterSpacing: -0.6,
     textAlign: 'center',
   },
   appleSubTitle: {
-    fontSize: 14,
-    color: '#6B7280',
+    fontSize: FontSize.callout,
+    color: Colors.textTertiary,
     textAlign: 'center',
     marginTop: 6,
     lineHeight: 20,
@@ -1215,16 +1291,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 5,
   },
   catMinimalCard: {
-    backgroundColor: '#FAFAFA',
+    backgroundColor: '#FFFFFF',
     borderRadius: 20,
     padding: 14,
     borderWidth: 1.5,
-    borderColor: '#F3F4F6',
+    borderColor: Colors.borderGlass,
     minHeight: 120,
     justifyContent: 'space-between',
   },
   catMinimalCardSelected: {
-    backgroundColor: '#FFFFFF',
     borderColor: '#141413',
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 3 },
@@ -1245,11 +1320,11 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.bgSubtle,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: Colors.borderGlass,
   },
   catMinimalIconBoxSelected: {
     backgroundColor: '#141413',
@@ -1260,7 +1335,7 @@ const styles = StyleSheet.create({
     height: 20,
     borderRadius: 10,
     borderWidth: 1.5,
-    borderColor: '#E5E7EB',
+    borderColor: Colors.borderGlassBright,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1270,17 +1345,17 @@ const styles = StyleSheet.create({
   },
   catOrderPillText: {
     color: '#FFFFFF',
-    fontSize: 10,
+    fontSize: FontSize.caption,
     fontWeight: '700',
   },
   catTitle: {
-    fontSize: 14.5,
+    fontSize: FontSize.callout,
     fontWeight: '700',
     color: '#141413',
   },
   catDesc: {
-    fontSize: 11,
-    color: '#6B7280',
+    fontSize: FontSize.caption,
+    color: Colors.textTertiary,
     marginTop: 1,
   },
   catStockIndicator: {
@@ -1290,7 +1365,7 @@ const styles = StyleSheet.create({
     marginTop: 6,
     paddingTop: 6,
     borderTopWidth: 1,
-    borderTopColor: '#F3F4F6',
+    borderTopColor: Colors.borderGlass,
   },
   stockDot: {
     width: 6,
@@ -1298,17 +1373,18 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   stockLabel: {
-    fontSize: 10.5,
-    color: '#6B7280',
+    fontSize: FontSize.caption,
+    color: Colors.textTertiary,
   },
 
   // Step 2..N Minimal Toolbar
   pickerMinimalBar: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
-    justifyContent: 'space-between',
     marginBottom: 12,
-    gap: 8,
+    columnGap: 8,
+    rowGap: 14, // keeps the 44px tap areas of two rows apart
   },
   minimalFilterChip: {
     flexDirection: 'row',
@@ -1317,16 +1393,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 11,
     paddingVertical: 6,
     borderRadius: Radii.pill,
-    backgroundColor: '#F9FAFB',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: Colors.borderGlassBright,
   },
   minimalFilterChipActive: {
     borderColor: '#141413',
-    backgroundColor: '#FFFFFF',
   },
   minimalFilterChipText: {
-    fontSize: 11.5,
+    fontSize: FontSize.footnote,
     fontWeight: '600',
     color: '#141413',
   },
@@ -1337,11 +1412,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: Radii.pill,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: Colors.bgSubtle,
     marginLeft: 'auto',
   },
   appleSurpriseBtnText: {
-    fontSize: 11.5,
+    fontSize: FontSize.footnote,
     fontWeight: '700',
     color: '#141413',
   },
@@ -1358,14 +1433,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 5,
   },
   garmentMinimalCard: {
-    backgroundColor: '#FAFAFA',
+    backgroundColor: '#FFFFFF',
     borderRadius: 20,
     padding: 10,
     borderWidth: 1.5,
-    borderColor: '#F3F4F6',
+    borderColor: Colors.borderGlass,
   },
   garmentMinimalCardSelected: {
-    backgroundColor: '#FFFFFF',
     borderColor: '#141413',
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 3 },
@@ -1391,7 +1465,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(217, 119, 6, 0.1)',
   },
   statusTinyText: {
-    fontSize: 9.5,
+    fontSize: FontSize.caption,
     fontWeight: '700',
   },
   radioCheck: {
@@ -1399,7 +1473,7 @@ const styles = StyleSheet.create({
     height: 18,
     borderRadius: 9,
     borderWidth: 1.5,
-    borderColor: '#D1D5DB',
+    borderColor: Colors.borderGlassBright,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#FFFFFF',
@@ -1422,11 +1496,11 @@ const styles = StyleSheet.create({
     height: '90%',
   },
   garmentName: {
-    fontSize: 12.5,
+    fontSize: FontSize.subhead,
     fontWeight: '700',
     color: '#141413',
-    lineHeight: 16,
-    minHeight: 32,
+    lineHeight: 17,
+    minHeight: 34,
   },
   garmentMeta: {
     flexDirection: 'row',
@@ -1441,28 +1515,30 @@ const styles = StyleSheet.create({
   },
   whiteDotBorder: {
     borderWidth: 1,
-    borderColor: '#D1D5DB',
+    borderColor: Colors.borderGlassBright,
   },
   garmentMetaText: {
-    fontSize: 10.5,
-    color: '#6B7280',
+    fontSize: FontSize.caption,
+    color: Colors.textTertiary,
   },
   emptySlotCard: {
-    backgroundColor: '#FAFAFA',
+    backgroundColor: '#FFFFFF',
     borderRadius: 20,
+    borderWidth: 1,
+    borderColor: Colors.borderGlass,
     padding: 24,
     alignItems: 'center',
     gap: 6,
     marginTop: 16,
   },
   emptySlotTitle: {
-    fontSize: 15,
+    fontSize: FontSize.body,
     fontWeight: '700',
     color: '#141413',
   },
   emptySlotSub: {
-    fontSize: 12.5,
-    color: '#6B7280',
+    fontSize: FontSize.subhead,
+    color: Colors.textTertiary,
     textAlign: 'center',
   },
   whiteOutlineBtn: {
@@ -1471,11 +1547,11 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     borderRadius: Radii.pill,
     borderWidth: 1,
-    borderColor: '#D1D5DB',
+    borderColor: Colors.borderGlassBright,
     backgroundColor: '#FFFFFF',
   },
   whiteOutlineBtnText: {
-    fontSize: 12,
+    fontSize: FontSize.footnote,
     fontWeight: '600',
     color: '#141413',
   },
@@ -1492,9 +1568,9 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   recapNoticeCleanText: {
-    fontSize: 12,
+    fontSize: FontSize.footnote,
     fontWeight: '600',
-    color: '#166534',
+    color: Colors.statusClean,
   },
   recapNoticeWorn: {
     flexDirection: 'row',
@@ -1507,9 +1583,9 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   recapNoticeWornText: {
-    fontSize: 12,
+    fontSize: FontSize.footnote,
     fontWeight: '600',
-    color: '#92400E',
+    color: Colors.statusWorn,
   },
   recapCardsContainer: {
     gap: 8,
@@ -1518,36 +1594,36 @@ const styles = StyleSheet.create({
   recapRowCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FAFAFA',
+    backgroundColor: '#FFFFFF',
     borderRadius: 18,
     padding: 10,
     borderWidth: 1,
-    borderColor: '#F3F4F6',
+    borderColor: Colors.borderGlass,
     gap: 10,
   },
   recapThumb: {
     width: 54,
     height: 54,
     borderRadius: 12,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.bgSubtle,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
   recapSlotLabel: {
-    fontSize: 9.5,
+    fontSize: FontSize.caption,
     fontWeight: '700',
     letterSpacing: 0.6,
-    color: '#6B7280',
+    color: Colors.textTertiary,
   },
   recapItemName: {
-    fontSize: 14,
+    fontSize: FontSize.callout,
     fontWeight: '700',
     color: '#141413',
   },
   recapItemColor: {
-    fontSize: 11,
-    color: '#6B7280',
+    fontSize: FontSize.caption,
+    color: Colors.textTertiary,
   },
   recapSwapPill: {
     flexDirection: 'row',
@@ -1558,28 +1634,30 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: Radii.pill,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: Colors.borderGlassBright,
   },
   recapSwapText: {
-    fontSize: 11,
+    fontSize: FontSize.caption,
     fontWeight: '600',
     color: '#141413',
   },
   recapOptionsBox: {
-    backgroundColor: '#FAFAFA',
+    backgroundColor: '#FFFFFF',
     borderRadius: 18,
+    borderWidth: 1,
+    borderColor: Colors.borderGlass,
     padding: 14,
     gap: 10,
   },
   recapInput: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
+    backgroundColor: Colors.bgSubtle,
+    borderRadius: Radii.md,
     paddingHorizontal: 12,
     paddingVertical: 9,
-    fontSize: 16, // smaller makes iPhones zoom in on focus
+    fontSize: FontSize.body,
     color: '#141413',
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: Colors.borderGlass,
   },
   lookbookCheckRow: {
     flexDirection: 'row',
@@ -1591,7 +1669,7 @@ const styles = StyleSheet.create({
     height: 18,
     borderRadius: 5,
     borderWidth: 1.5,
-    borderColor: '#D1D5DB',
+    borderColor: Colors.borderGlassBright,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#FFFFFF',
@@ -1601,7 +1679,7 @@ const styles = StyleSheet.create({
     borderColor: '#141413',
   },
   lookbookCheckText: {
-    fontSize: 12.5,
+    fontSize: FontSize.subhead,
     fontWeight: '600',
     color: '#141413',
   },
@@ -1618,15 +1696,15 @@ const styles = StyleSheet.create({
     borderRadius: Radii.pill,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: Colors.borderGlassBright,
   },
   tagPillActive: {
     backgroundColor: '#141413',
     borderColor: '#141413',
   },
   tagPillText: {
-    fontSize: 10.5,
-    color: '#6B7280',
+    fontSize: FontSize.caption,
+    color: Colors.textTertiary,
     fontWeight: '500',
   },
   tagPillTextActive: {
@@ -1642,7 +1720,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     paddingHorizontal: 24,
     paddingTop: 12,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.bgBase,
   },
   appleContinuePill: {
     backgroundColor: '#141413',
@@ -1661,7 +1739,7 @@ const styles = StyleSheet.create({
   },
   appleContinuePillText: {
     color: '#FFFFFF',
-    fontSize: 15,
+    fontSize: FontSize.body,
     fontWeight: '700',
     letterSpacing: -0.2,
   },
@@ -1675,21 +1753,8 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
   },
   appleSkipBtnText: {
-    fontSize: 14,
-    color: '#6B7280',
+    fontSize: FontSize.callout,
+    color: Colors.textTertiary,
     fontWeight: '600',
-  },
-  appleContinuePillFlex: {
-    flex: 1,
-    backgroundColor: '#141413',
-    paddingVertical: 15,
-    borderRadius: Radii.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 10,
-    elevation: 4,
   },
 });

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {chromium} from 'playwright-core'
 import axe from 'axe-core'
+import {reload} from '../tests/helpers.mjs'
 
 const base = process.env.TEST_ORIGIN || 'http://127.0.0.1:5000'
 const browser = await chromium.launch({channel:process.env.BROWSER_CHANNEL || 'msedge'})
@@ -14,9 +15,13 @@ try {
     if (/^https?:/.test(r.url()) && new URL(r.url()).origin !== base) errors.push(r.url())
   })
   page.on('pageerror',e => errors.push(e.message))
-  page.on('dialog',d=>d.accept())
   const text = label => page.getByText(label,{exact:true}).last()
   const click = label => text(label).click()
+  // Questions ignore taps for their first moment
+  const answer = async label => {
+    await page.getByRole('alertdialog').waitFor(); await page.waitForTimeout(600)
+    await page.getByRole('alertdialog').getByText(label,{exact:true}).click()
+  }
   const audit = async () => {
     await page.waitForTimeout(700)
     await page.evaluate(axe.source)
@@ -28,9 +33,12 @@ try {
     return JSON.parse(await readFile(await file.path(),'utf8'))
   }
   const restore = async (data, success) => {
-    const [chooser] = await Promise.all([page.waitForEvent('filechooser'),click('Restore')])
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'),click('Restore from Backup')])
     await chooser.setFiles({name:'test.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))})
-    await page.getByText(success?/Restored .* garments/:/Restore failed/).last().waitFor()
+    await answer('Restore')
+    // It closes as the result is shown. Until then, an earlier result may still be up.
+    await page.getByRole('alertdialog').waitFor({state:'detached'})
+    await page.getByText(success?/Restored \d+ garments?/:/Restore failed/).last().waitFor()
   }
   const response = await page.goto(base)
   assert.ok(response.headers()['content-security-policy'])
@@ -48,7 +56,7 @@ try {
   data.items[1].imageUrl='https://pngimg.com/uploads/tshirt/tshirt_PNG5438.png'
   data.locationNames.calamba_home='Test place'
   await restore(data,true)
-  await page.reload()
+  await reload(page)
   await click('Settings')
   const saved = await backup()
   assert.equal(saved.items[0].imageUrl,data.items[0].imageUrl)
@@ -72,19 +80,19 @@ try {
   await restore({...saved,items:[]},false)
   await page.locator('#notice').waitFor()
   await click('Dismiss')
-  await page.reload()
+  await reload(page)
   await click('Settings')
   assert.deepEqual((await backup()).items,saved.items)
   console.log('PASS transaction abort preserved previous wardrobe')
   console.log('PASS export, restore, photo preservation, legacy sample migration and invalid import')
   await click('Clear Wardrobe')
-  await click('Yes, Clear All')
+  await answer('Yes, Clear All')
   const cleared = await backup()
   assert.deepEqual(cleared.items,[])
   assert.equal(cleared.locationNames.calamba_home,'Test place')
   await restore(saved,true)
   await click('Delete All Local Data')
-  await click('Delete All')
+  await answer('Delete All')
   await text('Get Started').waitFor()
   assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('@dormdrobe/'))),[])
   await click('Get Started')

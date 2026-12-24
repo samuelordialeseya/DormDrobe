@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Animated, Easing, Platform, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Colors, Radii, Spacing, Typography } from '../theme/theme';
+import { Colors, FontSize, Radii, Spacing } from '../theme/theme';
 import { Location } from '../types/wardrobe';
 import { LocationIcon } from './AppIcons';
 
@@ -25,10 +25,8 @@ interface ScreenHeaderProps {
   scrolled?: boolean;
   /** Fades just the title block, so it can cross-dissolve in step with the content below. */
   textOpacity?: Animated.Value;
-  /** Current place. Tints the header with a place wash (and shows the icon tile unless hidden). */
+  /** Current place. Tints the header with a place wash and shows the icon tile. */
   place?: Location;
-  /** Hide the place icon tile and keep only the wash (for headers that need the width). */
-  hidePlaceTile?: boolean;
   /** Rows below the title (e.g. the location switch). */
   children?: React.ReactNode;
 }
@@ -46,7 +44,6 @@ export default function ScreenHeader({
   scrolled = false,
   textOpacity,
   place,
-  hidePlaceTile = false,
   children,
 }: ScreenHeaderProps) {
   const narrow = useWindowDimensions().width < 360;
@@ -76,7 +73,6 @@ export default function ScreenHeader({
   });
 
   const showWash = !!place && place !== 'in_transit_bag';
-  const showTile = showWash && !hidePlaceTile;
 
   return (
     <View
@@ -98,7 +94,7 @@ export default function ScreenHeader({
       ) : null}
 
       <View style={styles.row}>
-        {showTile && place ? (
+        {showWash && place ? (
           <Animated.View style={[styles.tile, { backgroundColor: tileColor }]}>
             <LocationIcon location={place} size={22} color="#FFFFFF" weight="regular" />
           </Animated.View>
@@ -168,14 +164,16 @@ const styles = StyleSheet.create({
   },
   title: {
     color: Colors.textPrimary,
-    ...Typography.title1,
+    fontSize: FontSize.largeTitle,
+    fontWeight: '700',
+    letterSpacing: -0.5,
   },
   titleNarrow: {
-    fontSize: 23,
+    fontSize: FontSize.title,
   },
   subtitle: {
     color: Colors.textTertiary,
-    fontSize: 13,
+    fontSize: FontSize.subhead,
     marginTop: 2,
     letterSpacing: -0.1,
   },

@@ -120,7 +120,7 @@ DormDrobe's core mechanism: the barrier to wardrobe tracking is effortless (1-ta
 
 - **Works Offline:** The wardrobe is saved in the browser's IndexedDB (AsyncStorage in native builds)
 - **JSON Backup & Restore:** Export your whole wardrobe to a file and restore it on any device — no server involved
-- **Pre-Seeded Wardrobe:** 51 illustrated sample garments across Batangas and Calamba for instant testing
+- **Pre-Seeded Wardrobe:** 51 sample garments with real photos across Batangas and Calamba for instant testing
 
 ---
 
@@ -175,16 +175,19 @@ dormdrobe/
 │   │   ├── OutfitSwiperRow.tsx   # Kinetic horizontal outfit row slider
 │   │   ├── OutfitTierSeparator.tsx# Clean visual dividers for Fit Studio layers
 │   │   ├── PressableScale.tsx    # Haptic-like spring press interaction wrapper
+│   │   ├── Sheet.tsx             # The one bottom sheet: opens, drags and closes the same everywhere
 │   │   ├── SonnerToast.tsx       # Floating interactive undo notification toast
-│   │   ├── DeviceFrame.tsx       # Responsive mobile frame for web browser preview
+│   │   ├── AppShell.tsx          # Full screen on phones and tablets, centered column on computers
 │   │   └── UnpackPromptModal.tsx # Smart Unpack sheet (+ shared useUnpackFlow hook)
 │   ├── context/
 │   │   └── WardrobeContext.tsx   # Unified wardrobe state machine & persistence engine
 │   ├── navigation/
+│   │   ├── RootNavigator.tsx     # The tabs, with Add Item and Pack Bag as sheets above them
 │   │   └── TabNavigator.tsx      # Bottom tab navigator with custom glass tab bar
 │   ├── screens/                  # Application screens
 │   │   ├── HomeScreen.tsx        # Location switch, bag banner, status counters, quick actions
-│   │   ├── ClosetScreen.tsx      # 3-zone closet, laundry actions, bag tab & Pack Bag session
+│   │   ├── ClosetScreen.tsx      # 3-zone closet, laundry actions & bag tab
+│   │   ├── PackBagScreen.tsx     # Pack Bag checklist sheet
 │   │   ├── FitGeneratorScreen.tsx# Fit Studio, dice mixer, Lookbook, and Wear Log
 │   │   ├── AddItemScreen.tsx     # Photo capture, swatch picker, and garment cataloging
 │   │   └── SettingsScreen.tsx    # Privacy status, backup/restore, location names
@@ -241,7 +244,7 @@ DormDrobe keeps the web wardrobe in IndexedDB with a local storage fallback. No 
 
 ### Pre-Seeded Student Wardrobe
 
-The application includes 51 illustrated sample garments (Uniform White Tees, Denim Jeans, Oversized Hoodies, Sneakers, Canvas Backpacks) distributed between Batangas Dorm and Calamba Home for immediate out-of-the-box testing.
+The application includes 51 sample garments (white tees, polos, jeans, sneakers, jackets, backpacks and more) with cut-out photos from Unsplash and Pexels, distributed between Batangas Dorm and Calamba Home for immediate out-of-the-box testing.
 
 ---
 
@@ -380,7 +383,8 @@ npx expo export
 | Component | Purpose |
 |---|---|
 | `HomeScreen.tsx` | Location switch, transit-bag banner, Clean / Laundry / Bag counters, quick actions |
-| `ClosetScreen.tsx` | Three-zone closet, laundry batch actions, bag tab, and Pack Bag checklist session |
+| `ClosetScreen.tsx` | Three-zone closet, laundry batch actions, and bag tab |
+| `PackBagScreen.tsx` | Checklist sheet for moving clothes into the Transit Bag |
 | `FitGeneratorScreen.tsx` | Multi-row Fit Studio, kinetic dice mixer, Lookbook, and Wear Log |
 | `AddItemScreen.tsx` | Garment camera capture, swatch picker, and uniform categorization |
 | `GarmentDetailSheet.tsx` | Spring bottom sheet with 1-tap condition cycle and location transfers |

@@ -1,17 +1,16 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   View,
   Text,
   TextInput,
   ScrollView,
   StyleSheet,
-  KeyboardAvoidingView,
   Platform,
   Image,
   ActivityIndicator,
 } from 'react-native';
 import Tap from '../components/Tap';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import {
@@ -24,19 +23,22 @@ import {
   STATUS_COLORS,
   COLOR_SWATCHES,
 } from '../types/wardrobe';
-import { Colors, Radii, Spacing, Typography } from '../theme/theme';
+import { Colors, FontSize, Radii, Spacing } from '../theme/theme';
 import { useWardrobe } from '../context/WardrobeContext';
 import FadeSlideIn from '../components/FadeSlideIn';
 import PressableScale from '../components/PressableScale';
+import DiscardDialog from '../components/DiscardDialog';
+import Sheet, { SheetCloseButton, SheetHeader, SheetScrollView } from '../components/Sheet';
 import { removeImageBackground } from '../utils/backgroundRemoval';
 import { persistPhoto } from '../utils/photoStorage';
+import { toPiece } from '../utils/destinations';
 import {
   CategoryIcon,
   LocationIcon,
   Camera,
+  ImageIcon,
   RotateCcw,
   Sparkles,
-  X,
 } from '../components/AppIcons';
 
 const CATEGORIES: Category[] = ['tops', 'bottoms', 'underwear', 'footwear', 'outerwear', 'accessories'];
@@ -51,6 +53,7 @@ const LOC_SHORT: Record<Location, string> = {
 
 export default function AddItemScreen() {
   const navigation = useNavigation<any>();
+  const insets = useSafeAreaInsets();
   const route = useRoute<any>();
   const editItem = route.params?.editItem as ClothingItem | undefined;
 
@@ -73,39 +76,15 @@ export default function AddItemScreen() {
   const [isProcessingBg, setIsProcessingBg] = useState(false);
   const [bgTolerance, setBgTolerance] = useState(28);
 
-  const resetForm = () => {
-    setName('');
-    setCategory('tops');
-    setColor('White');
-    setBrand('');
-    setLocation(currentLocation);
-    setStatus('clean');
-    setIsUniform(false);
-    setNotes('');
-    setOriginalUri(null);
-    setCutoutUri(null);
-    setIsCutoutActive(false);
-    setQuantity(1);
+  // What the form held when it opened, to tell whether anything was entered since
+  const form = {
+    name, category, color, brand, location, status, isUniform, notes, quantity,
+    photo: originalUri, isCutoutActive,
   };
-
-  useEffect(() => {
-    if (editItem) {
-      setName(editItem.name);
-      setCategory(editItem.category);
-      setColor(editItem.color);
-      setBrand(editItem.brand ?? '');
-      setLocation(editItem.location);
-      setStatus(editItem.status);
-      setIsUniform(editItem.isUniformWhiteTee);
-      setNotes(editItem.notes);
-      setOriginalUri(editItem.imageUrl);
-      setCutoutUri(null);
-      setIsCutoutActive(false);
-      setQuantity(1);
-    } else {
-      resetForm();
-    }
-  }, [editItem]);
+  const opened = useRef(form);
+  const hasEntries = () =>
+    (Object.keys(form) as (keyof typeof form)[]).some((key) => form[key] !== opened.current[key]);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
 
   const usePhoto = async (picked: string) => {
     try {
@@ -166,24 +145,24 @@ export default function AddItemScreen() {
     }
   };
 
-  const navigateBack = () => {
-    const returnTarget = route.params?.returnTo;
-    navigation.setParams({ editItem: undefined, returnTo: undefined });
-    resetForm();
-    if (navigation.canGoBack()) {
-      navigation.goBack();
-    } else if (returnTarget) {
-      navigation.navigate(returnTarget);
-    } else {
-      navigation.navigate('Closet');
+  const [open, setOpen] = useState(true);
+  /** Returns false when the sheet stays open to ask about unsaved entries. */
+  const handleClose = () => {
+    if (hasEntries()) {
+      setConfirmDiscard(true);
+      return false;
     }
+    setOpen(false);
+    return true;
   };
 
-  const handleClose = () => {
-    navigateBack();
-  };
+  // The keyboard's Next key moves through these
+  const colorField = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const brandField = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const notesField = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   const handleSave = () => {
+    if (!open) return; // already saved, sliding away
     if (!name.trim()) {
       showToast({ message: 'Give your clothing item a name', type: 'warning' });
       return;
@@ -220,7 +199,7 @@ export default function AddItemScreen() {
         isUniformWhiteTee: isUniform,
         notes: notes.trim(),
       });
-      showToast({ message: `Updated ${name.trim()}`, type: 'success' });
+      showToast({ message: `Updated ${name.trim()}`, type: 'success', to: toPiece(editItem.id) });
     } else if (quantity > 1) {
       const baseName = name.trim();
       const createdItems: ClothingItem[] = [];
@@ -254,8 +233,9 @@ export default function AddItemScreen() {
 
       addItems(createdItems);
     } else {
+      const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
       addItem({
-        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        id,
         name: name.trim(),
         category,
         color: color.trim(),
@@ -269,42 +249,52 @@ export default function AddItemScreen() {
         notes: notes.trim(),
         createdAt: new Date().toISOString(),
       });
-      showToast({ message: `Added ${name.trim()} to wardrobe`, type: 'success' });
+      showToast({ message: `Added ${name.trim()} to wardrobe`, type: 'success', to: toPiece(id) });
     }
 
-    navigateBack();
+    setOpen(false);
   };
 
   const activeImagePreview = isCutoutActive && cutoutUri ? cutoutUri : originalUri;
 
   return (
-    <View style={styles.container}>
-      <SafeAreaView style={styles.safe} edges={['top']}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={{ flex: 1 }}
+    <Sheet
+      page
+      visible={open}
+      onClose={handleClose}
+      onClosed={() => navigation.goBack()}
+      label={editItem ? 'Edit Piece' : 'Add Item'}
+      header={
+        <SheetHeader
+          title={editItem ? 'Edit Piece' : 'Add Item'}
+          subtitle={editItem ? 'Update garment details' : 'Capture a new clothing item'}
         >
-          <ScrollView
-            contentContainerStyle={styles.scroll}
+          <SheetCloseButton onPress={handleClose} />
+        </SheetHeader>
+      }
+      dialogs={
+        <DiscardDialog
+          visible={confirmDiscard}
+          title={editItem ? 'Discard your changes?' : 'Discard this item?'}
+          message={
+            editItem
+              ? `Your changes to ${editItem.name} haven't been saved.`
+              : "What you entered hasn't been saved."
+          }
+          keepLabel="Keep Editing"
+          onKeep={() => setConfirmDiscard(false)}
+          onDiscard={() => {
+            setConfirmDiscard(false);
+            setOpen(false);
+          }}
+        />
+      }
+    >
+          <SheetScrollView
+            contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 32 }]}
             showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
           >
-            {/* Header */}
-            <FadeSlideIn delay={0} fromY={-10}>
-              <View style={styles.header}>
-                <View>
-                  <Text style={styles.title}>
-                    {editItem ? 'Edit Piece' : 'Add Item'}
-                  </Text>
-                  <Text style={styles.subtitle}>
-                    {editItem ? 'Update garment details' : 'Capture a new clothing item'}
-                  </Text>
-                </View>
-                <PressableScale onPress={handleClose} accessibilityLabel="Close" style={styles.closeBtn}>
-                  <X size={18} color={Colors.textTertiary} />
-                </PressableScale>
-              </View>
-            </FadeSlideIn>
-
             {/* Photo Picker & Non-AI Background Cutout Card */}
             <FadeSlideIn delay={40} fromY={12}>
               <View style={styles.photoCard}>
@@ -454,7 +444,7 @@ export default function AddItemScreen() {
                         onPress={pickFromGallery}
                         style={styles.photoChoiceBtn}
                       >
-                        <Sparkles size={20} color={Colors.textPrimary} />
+                        <ImageIcon size={20} color={Colors.textPrimary} />
                         <Text style={styles.photoChoiceText}>Choose Gallery</Text>
                       </PressableScale>
                     </View>
@@ -472,6 +462,9 @@ export default function AddItemScreen() {
                   value={name}
                   onChangeText={setName}
                   accessibilityLabel="Item name"
+                  returnKeyType="next"
+                  blurOnSubmit={false}
+                  onSubmitEditing={() => colorField.current?.focus()}
                   placeholder='e.g. "White Uniqlo Airism Tee"'
                   placeholderTextColor={Colors.textTertiary}
                 />
@@ -519,7 +512,11 @@ export default function AddItemScreen() {
                   style={styles.input}
                   value={color}
                   onChangeText={setColor}
+                  ref={colorField}
                   accessibilityLabel="Color"
+                  returnKeyType="next"
+                  blurOnSubmit={false}
+                  onSubmitEditing={() => brandField.current?.focus()}
                   placeholder="Or enter custom color name..."
                   placeholderTextColor={Colors.textTertiary}
                 />
@@ -532,7 +529,11 @@ export default function AddItemScreen() {
                   style={styles.input}
                   value={brand}
                   onChangeText={setBrand}
+                  ref={brandField}
                   accessibilityLabel="Brand"
+                  returnKeyType="next"
+                  blurOnSubmit={false}
+                  onSubmitEditing={() => notesField.current?.focus()}
                   placeholder='e.g. "Uniqlo", "Zara", "Nike"'
                   placeholderTextColor={Colors.textTertiary}
                 />
@@ -722,6 +723,7 @@ export default function AddItemScreen() {
                   style={[styles.input, styles.textArea]}
                   value={notes}
                   onChangeText={setNotes}
+                  ref={notesField}
                   accessibilityLabel="Notes"
                   placeholder="e.g. Wash cold, loose fit, keeps me cool in Batangas heat"
                   placeholderTextColor={Colors.textTertiary}
@@ -741,46 +743,15 @@ export default function AddItemScreen() {
                 </View>
               </PressableScale>
             </FadeSlideIn>
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
-    </View>
+          </SheetScrollView>
+    </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.bgBase },
-  safe: { flex: 1 },
   scroll: {
     paddingHorizontal: 24,
-    paddingBottom: 130,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 16,
-    marginBottom: Spacing.md,
-  },
-  title: {
-    color: Colors.textPrimary,
-    ...Typography.title1,
-    fontSize: 24,
-    marginBottom: 2,
-  },
-  subtitle: {
-    color: Colors.textTertiary,
-    fontSize: 13,
-  },
-  closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: Colors.borderGlass,
+    paddingTop: Spacing.xs,
   },
   photoCard: {
     backgroundColor: '#FFFFFF',
@@ -817,13 +788,13 @@ const styles = StyleSheet.create({
   },
   photoLabel: {
     color: Colors.textPrimary,
-    fontSize: 15,
+    fontSize: FontSize.body,
     fontWeight: '700',
   },
   photoSubLabel: {
     textAlign: 'center',
     color: Colors.textTertiary,
-    fontSize: 11.5,
+    fontSize: FontSize.footnote,
     marginBottom: 8,
   },
   photoChoiceRow: {
@@ -838,7 +809,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     backgroundColor: '#FFFFFF',
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     paddingVertical: 9,
     borderRadius: Radii.pill,
     borderWidth: 1,
@@ -850,7 +821,7 @@ const styles = StyleSheet.create({
   },
   photoChoiceText: {
     color: Colors.textPrimary,
-    fontSize: 12.5,
+    fontSize: FontSize.subhead,
     fontWeight: '600',
   },
   previewContainer: {
@@ -894,7 +865,7 @@ const styles = StyleSheet.create({
   },
   removeBgText: {
     color: '#FFFFFF',
-    fontSize: 12,
+    fontSize: FontSize.footnote,
     fontWeight: '700',
   },
   changePhotoBtn: {
@@ -909,7 +880,7 @@ const styles = StyleSheet.create({
   },
   changePhotoText: {
     color: Colors.textSecondary,
-    fontSize: 12,
+    fontSize: FontSize.footnote,
     fontWeight: '600',
   },
   cutoutControls: {
@@ -941,7 +912,7 @@ const styles = StyleSheet.create({
   },
   viewToggleText: {
     color: Colors.textTertiary,
-    fontSize: 11,
+    fontSize: FontSize.caption,
     fontWeight: '600',
   },
   viewToggleTextActive: {
@@ -950,15 +921,15 @@ const styles = StyleSheet.create({
   toleranceRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 4,
   },
   toleranceLabel: {
     color: Colors.textTertiary,
-    fontSize: 10,
+    fontSize: FontSize.caption,
     fontWeight: '600',
   },
   tolBtn: {
-    paddingHorizontal: 8,
+    paddingHorizontal: 6,
     paddingVertical: 3,
     borderRadius: Radii.pill,
     backgroundColor: '#FFFFFF',
@@ -971,7 +942,7 @@ const styles = StyleSheet.create({
   },
   tolText: {
     color: Colors.textTertiary,
-    fontSize: 10,
+    fontSize: FontSize.caption,
     fontWeight: '600',
   },
   tolTextActive: {
@@ -979,7 +950,7 @@ const styles = StyleSheet.create({
   },
   fieldLabel: {
     color: Colors.textTertiary,
-    fontSize: 10,
+    fontSize: FontSize.caption,
     fontWeight: '700',
     marginBottom: 6,
     marginTop: 14,
@@ -993,7 +964,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   quantitySub: {
-    fontSize: 11,
+    fontSize: FontSize.caption,
     color: Colors.textTertiary,
     fontStyle: 'italic',
   },
@@ -1016,7 +987,7 @@ const styles = StyleSheet.create({
   },
   qtyChipText: {
     color: Colors.textTertiary,
-    fontSize: 13,
+    fontSize: FontSize.subhead,
     fontWeight: '600',
   },
   qtyChipTextActive: {
@@ -1050,7 +1021,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   colorSwatchName: {
-    fontSize: 11.5,
+    fontSize: FontSize.footnote,
     color: Colors.textSecondary,
     fontWeight: '500',
   },
@@ -1073,7 +1044,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingVertical: 11,
     color: Colors.textPrimary,
-    fontSize: 16, // smaller makes iPhones zoom in on focus
+    fontSize: FontSize.body, // smaller makes iPhones zoom in on focus
   },
   textAreaWrap: {
     minHeight: 80,
@@ -1103,7 +1074,7 @@ const styles = StyleSheet.create({
   },
   chipText: {
     color: Colors.textTertiary,
-    fontSize: 12,
+    fontSize: FontSize.footnote,
     fontWeight: '500',
   },
   chipTextActive: {
@@ -1133,13 +1104,13 @@ const styles = StyleSheet.create({
   toggleLeft: { flex: 1 },
   toggleTitle: {
     color: Colors.textPrimary,
-    fontSize: 14,
+    fontSize: FontSize.callout,
     fontWeight: '600',
     marginBottom: 2,
   },
   toggleSub: {
     color: Colors.textTertiary,
-    fontSize: 11,
+    fontSize: FontSize.caption,
     lineHeight: 15,
   },
   toggleIndicator: {
@@ -1179,7 +1150,7 @@ const styles = StyleSheet.create({
   },
   saveBtnText: {
     color: '#FFFFFF',
-    fontSize: 15,
+    fontSize: FontSize.body,
     fontWeight: '700',
   },
 });

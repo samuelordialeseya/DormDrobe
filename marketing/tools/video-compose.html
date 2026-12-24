@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="fil">
+<head>
+<meta charset="utf-8">
+<title>DormDrobe launch video frame</title>
+<link rel="stylesheet" href="../graphics/kit.css">
+<style>
+  /* Words and taps stay between y 220 and 1520 and left of x 960, clear of the TikTok and Reels buttons. */
+  body { width: 1080px; height: 1920px; }
+  i { font-style: normal; }
+  .hook, .caption, .end { position: absolute; left: 64px; }
+  .hook { top: 226px; white-space: nowrap; }
+  .caption { top: 226px; font-size: 78px; line-height: 1; letter-spacing: -.04em; white-space: nowrap; }
+  .q { margin-left: -.05em; }
+  .phone { right: 120px; box-sizing: content-box; }
+  .phone img { height: 100%; }
+  .tap { position: absolute; width: 92px; height: 92px; margin: -46px 0 0 -46px; border-radius: 50%; border: 6px solid #fff; background: rgba(20,20,19,.24); box-shadow: 0 0 0 3px rgba(20,20,19,.55), 0 8px 24px rgba(20,20,19,.25); }
+  .end { top: 520px; width: 896px; }
+  .end img { display: block; width: 600px; margin-left: -6px; }
+  .end .head { margin-top: 96px; font-size: 158px; }
+  .end .link { margin-top: 84px; padding-top: 40px; font-size: 84px; letter-spacing: -.02em; white-space: nowrap; }
+  .end .open { margin-top: 20px; font-size: 44px; color: var(--soft); }
+</style>
+</head>
+<body>
+<div class="phone"><img alt=""></div>
+<div class="tap"></div>
+<h1 class="hook head"></h1>
+<p class="caption head"></p>
+<div class="end">
+  <img src="../../assets/logo-lockup.svg" alt="DormDrobe">
+  <p class="head">Free.<br>No account.</p>
+  <div class="foot"><p class="link">[LINK]</p><p class="open line">Open in Safari or Chrome.</p></div>
+</div>
+<script>
+const $ = s => document.querySelector(s), out = p => 1 - (1 - p) ** 4, soft = p => p < .5 ? 4 * p ** 3 : 1 - (2 - 2 * p) ** 3 / 2
+const part = (t, from, length) => Math.min(1, Math.max(0, (t - from) / length))
+const mix = (a, b, p) => a + (b - a) * p
+const put = (el, opacity, x, y, scale = 1) => { el.style.opacity = opacity; el.style.transform = `translate(${x}px,${y}px) scale(${scale})` }
+let v, scale, low
+const TOP = 414, SCREEN = 1116, EDGE = 11, GO = 2.2
+
+async function setup(video, link) {
+  v = video
+  scale = SCREEN / v.view.height
+  Object.assign($('.phone').style, {top: TOP + 'px', width: v.view.width * scale + 'px', height: SCREEN + 'px'})
+  $('.hook').innerHTML = v.hook.join('<br>')
+  if (link) $('.link').textContent = link
+  await document.fonts.ready
+  await Promise.all([...document.images].filter(i => i.src).map(i => i.decode()))
+  for (const [el, most, wide] of [[$('.hook'), 186, 896], [$('.link'), 84, 890]]) {
+    el.style.fontSize = '100px'; el.style.width = 'max-content'
+    el.style.fontSize = Math.min(most, Math.floor(100 * wide / el.offsetWidth)) + 'px'; el.style.width = ''
+  }
+  low = 226 + $('.hook').offsetHeight + 76 - TOP
+  const wide = v.captions.filter(c => { $('.caption').innerHTML = c[1]; return $('.caption').offsetWidth > 896 }).map(c => c[1])
+  return {hook: $('.hook').style.fontSize, link: $('.link').style.fontSize, tooWide: wide}
+}
+
+async function seek(t, cover) {
+  const app = cover ?? Math.min(t, v.appEnds - .04)
+  const img = $('.phone img')
+  img.src = v.stills + String(Math.floor(app * 30 + .001)).padStart(4, '0') + '.jpg'
+  await img.decode()
+  const leave = part(t, v.appEnds - .24, .24), up = soft(part(t, GO, .65))
+  const y = mix(low + 70 * (1 - out(part(t, 0, .7))), 0, up)
+  put($('.phone'), 1 - leave, 0, (cover === undefined ? y : low) + 60 * leave)
+
+  const h = cover === undefined ? part(t, GO, .22) : 0
+  put($('.hook'), 1 - h, 0, -24 * h)
+
+  const n = v.captions.findLastIndex(c => t >= c[0]), c = v.captions[n]
+  if (c && cover === undefined) {
+    $('.caption').innerHTML = c[1]
+    const end = v.captions[n + 1]?.[0] ?? v.appEnds, i = out(part(t, c[0], .32))
+    put($('.caption'), Math.min(part(t, c[0], .2), 1 - part(t, end - .14, .14)), 0, 18 * (1 - i))
+  } else put($('.caption'), 0, 0, 0)
+
+  const tap = v.touches.findLast(p => t >= p.at - .6 && t < p.at + .36)
+  if (tap && cover === undefined) {
+    const box = $('.phone'), left = box.offsetLeft + EDGE, come = out(part(t, tap.at - .6, .5))
+    const press = part(t, tap.at - .06, .08) - part(t, tap.at + .1, .15)
+    put($('.tap'), Math.min(part(t, tap.at - .6, .25), 1 - part(t, tap.at + .14, .2)), left + tap.x * scale + 70 * (1 - come), TOP + EDGE + tap.y * scale + 90 * (1 - come), 1 - .2 * press)
+  } else put($('.tap'), 0, 0, 0)
+
+  ;[...$('.end').children].forEach((el, i) => { const p = part(t, v.appEnds - .12 + i * .08, .4); put(el, cover === undefined ? p : 0, 0, 28 * (1 - out(p))) })
+}
+</script>
+</body>
+</html>

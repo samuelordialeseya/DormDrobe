@@ -2,7 +2,7 @@
 //   node tests/screens.mjs                          check at phone, small phone and desktop size
 //   SHOTS=folder node tests/screens.mjs phone       also save pictures, one size only
 //   REPORT=1 ...                                    list problems without failing
-import {mkdir} from 'node:fs/promises'
+import {mkdir, readFile} from 'node:fs/promises'
 import axe from 'axe-core'
 import {chromium} from 'playwright-core'
 import {backupOf, db, drive} from './helpers.mjs'
@@ -11,9 +11,12 @@ import {serve} from './server.mjs'
 const sizes = {phone: [390, 844], small: [320, 568], desktop: [1366, 900]}
 const {SHOTS, REPORT, FONT} = process.env
 const wanted = process.argv.slice(2)
+/** The app's one set of text sizes. */
+const textSizes = [...(await readFile('src/theme/theme.ts', 'utf8')).split('FontSize = {')[1].split('}')[0].matchAll(/: (\d+)/g)].map(m => +m[1])
+if (textSizes.length !== 8 || Math.min(...textSizes) < 11) throw Error('Text sizes: eight, none below 11')
 
 /** Runs in the page: axe, plus things axe can't see in React Native Web output. */
-async function inspect() {
+async function inspect(textSizes) {
   const {violations} = await axe.run(document, {
     runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'],
     // One page that swaps screens: these expect a document per page.
@@ -38,6 +41,19 @@ async function inspect() {
     const middle = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
     if (middle && el.contains(middle) && !reach(el, box) && !el.matches('article a, article summary')) problems.push(`small-target: "${name(el)}" ${Math.round(box.width)}x${Math.round(box.height)}`)
   }
+  const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+  while (texts.nextNode()) {
+    const el = texts.currentNode.parentElement
+    // Labels drawn inside garment badges scale with the badge.
+    if (!texts.currentNode.data.trim() || !shown(el) || el.closest('.sr, [data-testid=garment-badge]')) continue
+    const size = parseFloat(getComputedStyle(el).fontSize)
+    if (!textSizes.includes(size)) problems.push(`text-size: ${size}px "${name(el)}"`)
+  }
+  // iPhones zoom in on fields smaller than 16
+  for (const el of document.querySelectorAll('input:not([type=file]),textarea')) {
+    const size = parseFloat(getComputedStyle(el).fontSize)
+    if (shown(el) && (size < 16 || !textSizes.includes(size))) problems.push(`field-size: ${size}px "${name(el)}"`)
+  }
   if (document.documentElement.scrollWidth > innerWidth) problems.push('sideways-scroll')
   return [...new Set(problems)]
 }
@@ -50,12 +66,19 @@ async function dirtyBag(page) {
 }
 
 const screens = [
+  ...['support', 'about', 'licenses'].map(page => [`page-${page}`, async a => { await a.page.goto(`${a.origin}/${page}`) }]),
   ['welcome', async a => { await a.page.goto(a.origin); await a.page.locator('#start').waitFor() }],
   ['home', async a => { await a.page.locator('#start').click(); await a.page.getByRole('tab', {name: 'Home'}).waitFor() }],
   ['home-bag', async a => { await dirtyBag(a.page); await a.reload(); await a.page.getByText('Unpack here').click() }, a => a.text('Cancel').click()],
   ['closet', a => a.tab('Closet')],
   ['closet-laundry', a => a.page.getByRole('tab', {name: /^Laundry|^Worn/}).click()],
   ['closet-bag', a => a.page.getByRole('tab', {name: /Bag/}).click()],
+  ['closet-filter', async a => {
+    await a.page.getByRole('tab', {name: /^All/}).click()
+    await a.page.getByRole('button', {name: 'Filter', exact: true}).click()
+    await a.page.getByRole('dialog').getByText('Tops', {exact: true}).click()
+  }, a => a.page.keyboard.press('Escape')],
+  ['closet-filtered', async a => { await a.page.getByLabel('Remove filter Tops').waitFor() }, a => a.page.getByLabel('Remove filter Tops').click()],
   ['closet-no-match', async a => {
     await a.page.getByRole('tab', {name: /^All/}).click()
     await a.page.getByLabel('Search closet').click()
@@ -73,19 +96,21 @@ const screens = [
     await a.page.keyboard.press('Escape')
     await a.page.getByRole('alertdialog').waitFor({state: 'detached'})
     await a.page.getByRole('button', {name: 'Worn', exact: true, pressed: true}).waitFor()
-    await a.page.reload(); await a.page.getByRole('tab', {name: 'Home'}).waitFor(); await a.tab('Closet')
+    await a.reload(); await a.tab('Closet')
   }],
   ['rewear', async a => { await a.page.getByRole('tab', {name: /^Laundry/}).click(); await a.page.getByText('Wear again', {exact: true}).first().click() },
     async a => { await a.page.keyboard.press('Escape') }],
-  ['pack', async a => { await a.page.getByLabel('Pack bag').click(); await a.page.getByText(/^Select all/).click() },
-    async a => { await a.text('Cancel').click() }],
-  ['add', async a => { await a.page.getByLabel('Add clothing').click() }, a => a.tab('Closet')],
+  ['pack', async a => { await a.page.getByLabel('Pack bag').click(); await a.page.getByText(/^Select all/).click() }],
+  ['pack-discard', a => a.text('Cancel').click(), a => a.answer('Discard')],
+  ['add', async a => { await a.page.getByLabel('Add clothing').click() }],
+  ['add-discard', async a => { await a.page.getByPlaceholder(/Airism/).fill('Draft'); await a.page.getByRole('button', {name: 'Close', exact: true}).last().click() },
+    a => a.answer('Discard')],
   ['outfits', a => a.tab('Outfits')],
   ['fit-gen', a => a.text('Fit Gen').click()],
   ['fit-gen-save', a => a.text('Save').click(), async a => { await a.page.keyboard.press('Escape') }],
   ['lookbook', a => a.page.getByText(/^Lookbook/).first().click()],
   ['wear-log', async a => { await a.page.getByText('Wear This').first().click(); await a.page.getByText(/^Wear Log/).first().click() },
-    // The message with Undo briefly covers the top of the next screen.
+    // The message with Undo briefly covers the bottom of the next screen.
     a => a.page.getByRole('status').waitFor({state: 'hidden', timeout: 10000})],
   ['guided', async a => {
     await a.page.getByRole('tab', {name: 'Get Dressed'}).click()
@@ -103,10 +128,15 @@ const screens = [
     }
     if (!await a.text('Rainy Day').isVisible()) await a.text('Save to Lookbook').click()
     await a.text('Rainy Day').scrollIntoViewIfNeeded()
-  }, async a => { await a.page.reload(); await a.page.getByRole('tab', {name: 'Home'}).waitFor() }],
+  }, async a => { await a.reload() }],
   ['settings', a => a.tab('Settings')],
-  ['settings-delete', a => a.text('Delete All Local Data').click(), a => a.text('Cancel').click()],
-  ['empty-home', async a => { await a.restore(backupOf([])); await a.tab('Home') }],
+  ['settings-rename', a => a.page.getByRole('button', {name: /^Home/}).filter({visible: true}).click(), a => a.page.keyboard.press('Escape')],
+  ['settings-pieces', a => a.text('Pieces').click(), a => a.page.keyboard.press('Escape')],
+  ['settings-restore', a => a.pickBackup(backupOf([])), a => a.answer('Cancel')],
+  ['settings-end', async a => { const {width, height} = a.page.viewportSize(); await a.page.mouse.move(width / 2, height / 2); await a.page.mouse.wheel(0, 5000) }],
+  ['settings-delete', a => a.text('Delete All Local Data').click(), a => a.answer('Cancel')],
+  ['empty-home', async a => { await a.restore(backupOf([])); await a.tab('Home') },
+    a => a.page.getByRole('status').waitFor({state: 'hidden', timeout: 10000})],
   ['empty-closet', a => a.tab('Closet')],
   ['empty-outfits', a => a.tab('Outfits')],
 ]
@@ -135,7 +165,7 @@ await Promise.all(Object.entries(sizes).filter(([size]) => !wanted.length || wan
       await page.waitForTimeout(550)
       if (SHOTS) await page.screenshot({path: `${SHOTS}/${size}/${name}.png`})
       await page.evaluate(axe.source)
-      const problems = [...await page.evaluate(inspect), ...errors.splice(0).map(e => 'console: ' + e.slice(0, 160))]
+      const problems = [...await page.evaluate(inspect, textSizes), ...errors.splice(0).map(e => 'console: ' + e.slice(0, 160))]
       total += problems.length
       lines.push(`${problems.length ? 'FAIL' : 'PASS'} ${size} ${name}` + problems.map(p => '\n     ' + p).join(''))
     } catch (error) {

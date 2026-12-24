@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="fil">
+<head>
+<meta charset="utf-8">
+<meta name="size" content="1080x1350">
+<title>DormDrobe launch graphic A</title>
+<style>
+  :root {
+    --linen: #F6F5F0;
+    --linen-deep: #EBE9E1;
+    --ink: #141413;
+    --dorm: #1D4ED8;
+    --home: #B45309;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    position: relative;
+    width: 1080px;
+    height: 1350px;
+    overflow: hidden;
+    background: var(--linen-deep);
+    color: var(--ink);
+    /* The app's own screens render in Segoe UI Variable on this PC, so the poster matches them. */
+    font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif;
+  }
+  h1 {
+    position: absolute;
+    left: 64px;
+    top: 42px;
+    font-size: 160px;
+    line-height: 0.98;
+    font-weight: 700;
+    letter-spacing: -0.045em;
+    white-space: nowrap;
+    margin-left: -1px;
+  }
+  .n { margin-left: -9px; }  /* optical: lines the N stem up with the o below */
+  .q { margin-left: -0.02em; }
+  .dorm { color: var(--dorm); }
+  .home { color: var(--home); }
+
+  .phone {
+    position: absolute;
+    left: 366px;
+    top: 424px;
+    width: 650px;
+    height: 1000px;
+    border: 11px solid var(--ink);
+    border-bottom: 0;
+    border-radius: 64px 64px 0 0;
+    overflow: hidden;
+    background: var(--linen);
+  }
+  .phone img { display: block; width: 100%; }
+
+  .promise {
+    position: absolute;
+    left: 64px;
+    top: 412px;
+    width: 280px;
+    font-size: 48px;
+    line-height: 1.1;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  .foot { position: absolute; left: 64px; bottom: 64px; width: 260px; }
+  .free { font-size: 40px; line-height: 1.2; font-weight: 600; letter-spacing: -0.015em; }
+  /* Swap [LINK] for the real address. Up to about 16 characters fit on one line at 32px; drop to 26px for longer ones. */
+  .link { margin-top: 20px; padding-top: 18px; border-top: 3px solid var(--ink); font-size: 32px; line-height: 1.2; font-weight: 700; }
+  .logo { display: block; width: 304px; margin: 0 0 40px -4px; }
+</style>
+</head>
+<body>
+  <h1><span class="n" data-t="hook1">Nasa <span class="dorm">dorm</span> ba</span><br><span data-t="hook2">o nasa <span class="home">bahay</span><span class="q">?</span></span></h1>
+
+  <p class="promise" data-t="promise">Know where<br>your clothes<br>are before<br>you pack.</p>
+
+  <div class="phone" data-t="phone"><img src="../assets/screens/closet-places.png" alt="My Closet in DormDrobe, showing whether each piece is at the dorm, at home or in the bag"></div>
+
+  <div class="foot">
+    <img class="logo" data-t="logo" src="../../assets/logo-lockup.svg" alt="DormDrobe">
+    <p class="free" data-t="free">Free.<br>No account.</p>
+    <p class="link" data-t="link">[LINK]</p>
+  </div>
+</body>
+</html>

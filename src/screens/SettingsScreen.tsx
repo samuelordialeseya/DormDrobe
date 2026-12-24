@@ -1,39 +1,54 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
-  View,
-  Text,
-  ScrollView,
-  StyleSheet,
   Alert,
   Platform,
+  Pressable,
+  ScrollView,
   Share,
+  StyleSheet,
+  Text,
   TextInput,
-  Modal,
+  View,
 } from 'react-native';
-import Tap from '../components/Tap';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import app from '../../app.json';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useWardrobe } from '../context/WardrobeContext';
-import { Colors, Radii, Spacing, Typography } from '../theme/theme';
-import FadeSlideIn from '../components/FadeSlideIn';
+import { DEFAULT_LOCATION_NAMES, Location } from '../types/wardrobe';
+import { useScrollToTopOnTab } from '../utils/tabs';
+import { toCloset, toSettings } from '../utils/destinations';
+import { restartApp } from '../utils/backLayers';
+import { AppStorage, isStoragePersisted, requestPersistentStorage } from '../utils/storage';
+import { Colors, FontSize, Radii, Spacing } from '../theme/theme';
 import ScreenHeader from '../components/ScreenHeader';
 import PressableScale from '../components/PressableScale';
-import { AppStorage, isStoragePersisted, requestPersistentStorage } from '../utils/storage';
-import {
-  ShieldCheck,
-  HardDrive,
-  DownloadSimple,
-  UploadSimple,
-  BarChart3,
-  Layers,
-  Shirt,
-  Check,
-  LocationIcon,
-} from '../components/AppIcons';
+import Sheet, { SheetCloseButton, SheetHeader, SheetScrollView } from '../components/Sheet';
+import { ScreenDialog } from '../components/ConfirmDialog';
+import DormDrobeLogo from '../components/DormDrobeLogo';
+import { ToastConfig } from '../components/SonnerToast';
+import { ChevronRight, LocationIcon } from '../components/AppIcons';
+
+const isWeb = Platform.OS === 'web';
+const LARGE_BACKUP = 100 * 1024 * 1024;
+
+interface Place {
+  location: Location;
+  label: string;
+  color: string;
+  example: string;
+}
+const PLACES: Place[] = [
+  { location: 'batangas_dorm', label: 'Dorm', color: Colors.locBatangas, example: 'e.g. Batangas Dorm, Taft Condo, UP Dorm' },
+  { location: 'calamba_home', label: 'Home', color: Colors.locCalamba, example: 'e.g. Calamba Home, Family House, Cavite Home' },
+  { location: 'in_transit_bag', label: 'Bag', color: Colors.locInTransit, example: 'e.g. In-Transit Bag, Weekend Duffel' },
+];
+
+type Message = Omit<ToastConfig, 'id'>;
+type Question = 'restore' | 'sample' | 'clear' | 'erase';
 
 export default function SettingsScreen() {
   const {
     items,
+    countItems,
     exportBackup,
     restoreBackup,
     showToast,
@@ -43,51 +58,65 @@ export default function SettingsScreen() {
     clearAllData,
     resetToSeedData,
   } = useWardrobe();
-  const [isPersisted, setIsPersisted] = useState(false);
-  const [isExporting, setIsExporting] = useState(false);
-  const [isRestoring, setIsRestoring] = useState(false);
-  const [confirmAction, setConfirmAction] = useState<'reset' | 'clear' | 'erase' | null>(null);
-  const [isActionLoading, setIsActionLoading] = useState(false);
+  const insets = useSafeAreaInsets();
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  useScrollToTopOnTab(scrollRef);
 
-  const [dormName, setDormName] = useState(locationNames.batangas_dorm);
-  const [homeName, setHomeName] = useState(locationNames.calamba_home);
-  const [bagName, setBagName] = useState(locationNames.in_transit_bag);
+  // ── Place names ──────────────────────────────────────────────────
+  const [place, setPlace] = useState(PLACES[0]);
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [renameFailed, setRenameFailed] = useState(false);
 
-  useEffect(() => {
-    setDormName(locationNames.batangas_dorm);
-    setHomeName(locationNames.calamba_home);
-    setBagName(locationNames.in_transit_bag);
-  }, [locationNames]);
-
-  const handleSaveLocationNames = async () => {
-    try {
-      await updateLocationNames({
-        batangas_dorm: dormName.trim() || 'Batangas Dorm',
-        calamba_home: homeName.trim() || 'Calamba Home',
-        in_transit_bag: bagName.trim() || 'Transit Bag',
-      });
-      showToast({ message: 'Custom location names saved!', type: 'success' });
-    } catch {
-      showToast({ message: 'Could not save location names.', type: 'warning' });
-    }
+  const startRename = (next: Place) => {
+    setPlace(next);
+    setDraft(locationNames[next.location]);
+    setRenameFailed(false);
+    setRenameOpen(true);
   };
 
+  const isSaving = useRef(false);
+
+  // Stays open while saving, so a slow save can't close the next place's sheet
+  const closeRename = () => {
+    if (isSaving.current) return false;
+    setRenameOpen(false);
+  };
+
+  const saveName = async () => {
+    if (isSaving.current) return;
+    isSaving.current = true;
+    try {
+      await updateLocationNames({ [place.location]: draft.trim() || DEFAULT_LOCATION_NAMES[place.location] });
+    } catch {
+      setRenameFailed(true); // said in the sheet, which would cover a message
+      return;
+    } finally {
+      isSaving.current = false;
+    }
+    setRenameOpen(false);
+    showToast({ message: 'Place name saved!', type: 'success', to: toSettings });
+  };
+
+  // ── Counts ───────────────────────────────────────────────────────
+  const [piecesOpen, setPiecesOpen] = useState(false);
+
+  // ── Protected storage ────────────────────────────────────────────
+  const [isPersisted, setIsPersisted] = useState(false);
   useEffect(() => {
-    (async () => {
-      const persisted = await isStoragePersisted();
-      setIsPersisted(persisted);
-    })();
+    isStoragePersisted().then(setIsPersisted);
   }, []);
 
-  const handleEnablePersistence = async () => {
+  const protectStorage = async () => {
     const granted = await requestPersistentStorage();
     setIsPersisted(granted);
-    if (granted) {
-      showToast({ message: 'Persistent storage granted. Keep a backup too.', type: 'success' });
-    } else {
-      showToast({ message: 'Storage is running in best-effort local mode', type: 'info' });
-    }
+    showToast(granted
+      ? { message: 'Protected Storage is on. Keep a backup too.', type: 'success', to: toSettings }
+      : { message: 'Your browser left Protected Storage off. Keep a backup.', type: 'info', to: toSettings });
   };
+
+  // ── Backup ───────────────────────────────────────────────────────
+  const [isExporting, setIsExporting] = useState(false);
 
   const handleExportBackup = async () => {
     try {
@@ -97,7 +126,7 @@ export default function SettingsScreen() {
       const dateStr = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
       const filename = `dormdrobe_backup_${dateStr}.json`;
 
-      if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof document !== 'undefined') {
+      if (isWeb) {
         const blob = new Blob([jsonStr], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -108,767 +137,524 @@ export default function SettingsScreen() {
         document.body.removeChild(a);
         // Safari can still be reading the file right after click()
         setTimeout(() => URL.revokeObjectURL(url), 60_000);
-        showToast({ message: `Backup downloading: ${filename}`, type: 'success' });
+        showToast({ message: `Backup downloading: ${filename}`, type: 'success', to: toSettings });
       } else {
         await Share.share({
           message: jsonStr,
           title: filename,
         });
-        showToast({ message: 'Wardrobe backup generated!', type: 'success' });
+        showToast({ message: 'Wardrobe backup generated!', type: 'success', to: toSettings });
       }
     } catch (err: any) {
-      showToast({ message: `Export failed: ${err?.message || 'could not export wardrobe backup.'}`, type: 'warning' });
+      showToast({ message: `Export failed: ${err?.message || 'could not export wardrobe backup.'}`, type: 'warning', to: toSettings });
     } finally {
       setIsExporting(false);
     }
   };
 
-  const handleRestoreBackup = () => {
-    if (Platform.OS === 'web' && typeof document !== 'undefined') {
-      const input = document.createElement('input');
-      input.type = 'file';
-      input.accept = '.json,application/json';
-      input.onchange = async (e: any) => {
-        const file = e.target?.files?.[0];
-        if (!file) return;
-        setIsRestoring(true);
-        try {
-          if (file.size > 100 * 1024 * 1024 && !window.confirm('Large backup (over 100 MB). Continue only if you created this file and your device has enough memory.')) return;
-          if (!window.confirm('Replace this wardrobe, outfits, history and places? Export a backup first to keep the current data.')) return;
-          const text = await file.text();
-          const res = await restoreBackup(text);
-          if (res.success) {
-            showToast({
-              message: `Restored ${res.count} garments from ${file.name}` + (res.droppedPhotos
-                ? `. ${res.droppedPhotos} photo${res.droppedPhotos > 1 ? 's were' : ' was'} stored outside the backup and left out.` : ''),
-              type: res.droppedPhotos ? 'warning' : 'success',
-              duration: res.droppedPhotos ? 9000 : undefined,
-            });
-          } else {
-            showToast({ message: `Restore failed: ${res.error || 'invalid backup file.'}`, type: 'warning' });
-          }
-        } catch (err: any) {
-          showToast({ message: `Couldn't read that file: ${err?.message || 'unknown error'}`, type: 'warning' });
-        } finally {
-          setIsRestoring(false);
-        }
-      };
-      input.click();
-    } else {
+  const [backup, setBackup] = useState<File | null>(null);
+
+  const chooseBackup = () => {
+    if (!isWeb) {
       Alert.alert(
         'Restore on Mobile',
-        'To restore a backup file, please open DormDrobe in Safari or Chrome and use the Restore button.',
+        'To restore a backup file, please open DormDrobe in Safari or Chrome and use Restore from Backup in Settings.',
       );
+      return;
     }
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json,application/json';
+    input.onchange = () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      setBackup(file);
+      setQuestion('restore');
+    };
+    input.click();
   };
 
-  const executeConfirmedAction = async () => {
-    if (!confirmAction) return;
-    setIsActionLoading(true);
+  const restore = async (file: File): Promise<Message> => {
     try {
-      if (confirmAction === 'erase') {
-        await AppStorage.erase();
-        window.location.replace('/');
-      } else if (confirmAction === 'clear') {
-        await clearAllData();
-        showToast({ message: 'Wardrobe cleared to 0 items.', type: 'info' });
-      } else if (confirmAction === 'reset') {
-        await resetToSeedData();
-        showToast({ message: 'Sample wardrobe loaded.', type: 'success' });
-      }
+      const res = await restoreBackup(await file.text());
+      if (!res.success) return { message: `Restore failed: ${res.error || 'invalid backup file.'}`, type: 'warning', to: toSettings };
+      const left = res.droppedPhotos;
+      return {
+        message: `Restored ${res.count} garment${res.count === 1 ? '' : 's'}` + (left
+          ? `. ${left} photo${left > 1 ? 's were' : ' was'} stored outside the backup and left out.` : ''),
+        type: left ? 'warning' : 'success',
+        to: toCloset(),
+        duration: left ? 9000 : undefined,
+      };
     } catch (err: any) {
-      showToast({ message: err?.message || 'Action failed', type: 'warning' });
-    } finally {
-      setIsActionLoading(false);
-      setConfirmAction(null);
+      return { message: `Couldn't read that file: ${err?.message || 'unknown error'}`, type: 'warning', to: toSettings };
     }
   };
 
-  const stats = [
-    { label: 'Total Pieces', value: items.length, color: Colors.textPrimary },
-    { label: 'Clean & Ready', value: items.filter((i) => i.status === 'clean').length, color: Colors.statusClean },
-    { label: 'Needs Wash', value: items.filter((i) => i.status === 'worn' || i.status === 'in_laundry').length, color: Colors.statusWorn },
-    { label: getLocationLabel('batangas_dorm'), value: items.filter((i) => i.location === 'batangas_dorm').length, color: Colors.accent },
-    { label: getLocationLabel('calamba_home'), value: items.filter((i) => i.location === 'calamba_home').length, color: Colors.textSecondary },
-    { label: getLocationLabel('in_transit_bag'), value: items.filter((i) => i.location === 'in_transit_bag').length, color: Colors.statusDrying },
-  ];
+  // ── Questions before anything is replaced or deleted ─────────────
+  const [question, setQuestion] = useState<Question | null>(null);
+  const [isWorking, setIsWorking] = useState(false);
+
+  /** `run` returns what to say afterwards, or nothing when the app starts afresh. */
+  const questions: Record<Question, { title: string; message: string; confirm: string; run: () => Promise<Message | void> }> = {
+    restore: {
+      title: 'Restore This Backup?',
+      message: `This replaces your clothes, photos, outfits, wear history and place names with "${backup?.name}". Export a backup first to keep the current data.`
+        + (backup && backup.size > LARGE_BACKUP
+          ? ' This file is over 100 MB. Continue only if you created it and your device has enough memory.' : ''),
+      confirm: 'Restore',
+      run: () => restore(backup!),
+    },
+    sample: {
+      title: 'Load Sample Wardrobe?',
+      message: 'This replaces your clothes, photos, outfits and wear history with samples. Your place names stay. Export a backup first to keep the current data.',
+      confirm: 'Yes, Load Samples',
+      run: async () => {
+        await resetToSeedData();
+        return { message: 'Sample wardrobe loaded.', type: 'success', to: toCloset() };
+      },
+    },
+    clear: {
+      title: 'Clear All Wardrobe Data?',
+      message: 'This removes your clothes, photos, outfits and wear history. Your place names stay. Export a backup first to keep the current data.',
+      confirm: 'Yes, Clear All',
+      run: async () => {
+        await clearAllData();
+        return { message: 'Wardrobe cleared to 0 items.', type: 'info', to: toCloset() };
+      },
+    },
+    erase: {
+      title: 'Delete All Local Data?',
+      message: 'Export a backup first. This permanently removes your wardrobe, photos, history, place names, preferences and terms acknowledgment from this browser. Downloaded files remain.',
+      confirm: 'Delete All',
+      run: async () => {
+        await AppStorage.erase();
+        restartApp();
+      },
+    },
+  };
+  const asked = question && questions[question];
+
+  const answerYes = async () => {
+    if (!asked) return;
+    setIsWorking(true);
+    let result: Message | void;
+    try {
+      result = await asked.run();
+    } catch (err: any) {
+      result = { message: err?.message || 'Action failed', type: 'warning', to: toSettings };
+    }
+    if (!result) return;
+    setIsWorking(false);
+    setQuestion(null);
+    showToast(result);
+  };
 
   return (
     <View style={styles.container}>
       <SafeAreaView style={styles.safe} edges={['top']}>
-        {/* Anchored Header — Native iOS feel, never scrolls away */}
-        <ScreenHeader
-          title="Settings"
-          subtitle="Your wardrobe, privacy and support"
-        />
+        {/* Anchored header: never scrolls away */}
+        <ScreenHeader title="Settings" subtitle="Your wardrobe, privacy and support" />
 
         <ScrollView
+          ref={scrollRef}
           contentContainerStyle={styles.scroll}
           showsVerticalScrollIndicator={false}
           showsHorizontalScrollIndicator={false}
         >
-          {/* Stats */}
-          <FadeSlideIn delay={180} fromY={16}>
-            <View style={styles.card}>
-              <View style={styles.specular} />
-              <View style={styles.cardHeader}>
-                <View style={styles.cardIconBox}>
-                  <BarChart3 size={20} color={Colors.textPrimary} strokeWidth={2} />
-                </View>
-                <View style={styles.cardHeaderText}>
-                  <Text style={styles.cardTitle}>Wardrobe Inventory</Text>
-                  <Text style={styles.cardSubtitle}>{items.length} items logged</Text>
-                </View>
-              </View>
-              <View style={styles.statsGrid}>
-                {stats.map((s) => (
-                  <View key={s.label} style={styles.statCell}>
-                    <Text style={[styles.statNum, { color: s.color }]}>{s.value}</Text>
-                    <Text style={styles.statLabel}>{s.label}</Text>
-                  </View>
-                ))}
-              </View>
-            </View>
-          </FadeSlideIn>
+          <Group title="Places">
+            {PLACES.map((p) => (
+              <Row
+                key={p.location}
+                icon={<LocationIcon location={p.location} size={20} color={p.color} />}
+                label={p.label}
+                value={getLocationLabel(p.location)}
+                onPress={() => startRename(p)}
+              />
+            ))}
+          </Group>
 
-          {/* Custom Locations Configuration */}
-          <FadeSlideIn delay={150} fromY={16}>
-            <View style={styles.card}>
-              <View style={styles.specular} />
-              <View style={styles.cardHeader}>
-                <View style={styles.cardIconBox}>
-                  <LocationIcon location="batangas_dorm" size={20} color={Colors.textPrimary} />
-                </View>
-                <View style={styles.cardHeaderText}>
-                  <Text style={styles.cardTitle}>Custom Location Names</Text>
-                  <Text style={styles.cardSubtitle}>Personalize for your school, dorm, or city</Text>
-                </View>
-              </View>
+          <Group
+            title="Your Wardrobe"
+            note="Backups are unencrypted and can contain your photos, so keep them private. Restoring replaces your current wardrobe."
+          >
+            <Row label="Pieces" value={items.length} onPress={() => setPiecesOpen(true)} />
+            <Row label="Export Backup" value={isExporting ? 'Exporting…' : undefined} onPress={handleExportBackup} />
+            <Row label="Restore from Backup" onPress={chooseBackup} />
+          </Group>
 
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>DORM / CAMPUS RESIDENCE</Text>
-                <View style={styles.inputRow}>
-                  <LocationIcon location="batangas_dorm" size={16} color={Colors.locBatangas} />
-                  <TextInput
-                    style={styles.textInput}
-                    accessibilityLabel="Dorm name"
-                    value={dormName}
-                    onChangeText={setDormName}
-                    placeholder="e.g. Batangas Dorm, Taft Condo, UP Dorm"
-                    placeholderTextColor={Colors.textTertiary}
-                  />
-                </View>
-              </View>
+          <Group
+            title="Privacy"
+            note={
+              isWeb
+                ? 'Clearing browser data can erase your closet. Export a backup now and then, and before switching devices.'
+                : 'Export a backup before switching devices.'
+            }
+          >
+            <Row
+              label="Stays on This Device"
+              detail="Photos, clothes, places and wear logs"
+            />
+            {isWeb && (
+              <Row
+                label="Protected Storage"
+                detail="Helps keep your closet when space is low"
+                value={isPersisted ? 'On' : 'Turn On'}
+                button={!isPersisted}
+                onPress={protectStorage}
+                chevron={false}
+              />
+            )}
+            {isWeb && <Row label="Privacy Policy" href="/privacy" />}
+            {isWeb && <Row label="Terms of Service" href="/terms" />}
+          </Group>
 
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>HOME / FAMILY RESIDENCE</Text>
-                <View style={styles.inputRow}>
-                  <LocationIcon location="calamba_home" size={16} color={Colors.locCalamba} />
-                  <TextInput
-                    style={styles.textInput}
-                    accessibilityLabel="Home name"
-                    value={homeName}
-                    onChangeText={setHomeName}
-                    placeholder="e.g. Calamba Home, Family House, Cavite Home"
-                    placeholderTextColor={Colors.textTertiary}
-                  />
-                </View>
-              </View>
+          {isWeb && (
+            <>
+              <Group title="Help">
+                <Row label="Installation Guide & FAQs" href="/support" />
+                <Row label="Report a Problem" href="/support#contact" />
+                <Row
+                  label="Check for Updates"
+                  value={app.expo.version}
+                  onPress={() => window.dispatchEvent(new Event('dormdrobe:update'))}
+                  chevron={false}
+                />
+              </Group>
 
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>LUGGAGE / TRANSIT BAG</Text>
-                <View style={styles.inputRow}>
-                  <LocationIcon location="in_transit_bag" size={16} color={Colors.locInTransit} />
-                  <TextInput
-                    style={styles.textInput}
-                    accessibilityLabel="Bag name"
-                    value={bagName}
-                    onChangeText={setBagName}
-                    placeholder="e.g. In-Transit Bag, Weekend Duffel"
-                    placeholderTextColor={Colors.textTertiary}
-                  />
-                </View>
-              </View>
+              <Group title="About">
+                <Row label="About DormDrobe" href="/about" />
+                <Row label="Open-Source Licenses" href="/licenses" />
+              </Group>
+            </>
+          )}
 
-              <PressableScale onPress={handleSaveLocationNames} scaleTo={0.96} style={{ marginTop: Spacing.sm }}>
-                <View style={styles.saveBtn}>
-                  <Check size={16} color="#FFFFFF" strokeWidth={2.4} />
-                  <Text style={styles.saveBtnText}>Save Location Names</Text>
-                </View>
-              </PressableScale>
-            </View>
-          </FadeSlideIn>
+          <Group
+            title="Danger Zone"
+            note="Export a backup first. Clear Wardrobe keeps your place names. Downloaded backups must be deleted separately."
+          >
+            <Row label="Load Sample Wardrobe" onPress={() => setQuestion('sample')} chevron={false} />
+            <Row label="Clear Wardrobe" onPress={() => setQuestion('clear')} chevron={false} danger />
+            {isWeb && <Row label="Delete All Local Data" onPress={() => setQuestion('erase')} chevron={false} danger />}
+          </Group>
 
-          {/* 100% On-Device Privacy Card (Tarsi Model) */}
-          <FadeSlideIn delay={60} fromY={16}>
-            <View style={[styles.card, styles.privacyCard]}>
-              <View style={styles.specular} />
-              <View style={styles.cardHeader}>
-                <View style={[styles.cardIconBox, { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' }]}>
-                  <ShieldCheck size={20} color={Colors.statusClean} strokeWidth={2} />
-                </View>
-                <View style={styles.cardHeaderText}>
-                  <Text style={styles.cardTitle}>Privacy & Data</Text>
-                  <View style={styles.statusRow}>
-                    <View style={[styles.statusDot, { backgroundColor: Colors.statusClean }]} />
-                    <Text style={[styles.statusText, { color: Colors.statusClean }]}>
-                      Local storage
-                    </Text>
-                  </View>
-                </View>
-              </View>
-
-              <Text style={styles.privacyBody}>
-                Your photos, clothing, place names and wear logs stay on this device. Clearing browser data can erase them. Export a backup before switching devices.
-              </Text>
-
-              {/* Technical indicators */}
-              <View style={styles.techPillRow}>
-                <View style={styles.techPill}>
-                  <Check size={12} color={Colors.statusClean} />
-                  <Text style={styles.techPillText}>{Platform.OS === 'web' ? 'Saved in this browser' : 'Saved on this phone'}</Text>
-                </View>
-                <PressableScale onPress={handleEnablePersistence}>
-                  <View style={[styles.techPill, isPersisted && styles.techPillActive]}>
-                    <Check size={12} color={isPersisted ? Colors.statusClean : Colors.textTertiary} />
-                    <Text style={[styles.techPillText, isPersisted && { color: Colors.statusClean }]}>
-                      {isPersisted ? 'Persistent Storage: Active' : 'Enable Persistence'}
-                    </Text>
-                  </View>
-                </PressableScale>
-              </View>
-            </View>
-          </FadeSlideIn>
-
-          {/* Backup & Restore (Tarsi-Style Safety Net) */}
-          <FadeSlideIn delay={120} fromY={16}>
-            <View style={styles.card}>
-              <View style={styles.specular} />
-              <View style={styles.cardHeader}>
-                <View style={styles.cardIconBox}>
-                  <HardDrive size={20} color={Colors.textPrimary} strokeWidth={2} />
-                </View>
-                <View style={styles.cardHeaderText}>
-                  <Text style={styles.cardTitle}>Wardrobe Backup & Restore</Text>
-                  <Text style={styles.cardSubtitle}>Keep a private copy</Text>
-                </View>
-              </View>
-
-              <Text style={styles.backupHint}>
-                Backups are unencrypted JSON files and can contain your photos. Store them privately. Restore replaces your current wardrobe (large files need more memory).
-              </Text>
-
-              <View style={styles.backupActionRow}>
-                <PressableScale onPress={handleExportBackup} style={styles.actionBtnWrapper}>
-                  <View style={styles.backupBtnPrimary}>
-                    <DownloadSimple size={16} color="#FFFFFF" strokeWidth={2} />
-                    <Text style={styles.backupBtnTextPrimary}>
-                      {isExporting ? 'Exporting...' : 'Export Backup'}
-                    </Text>
-                  </View>
-                </PressableScale>
-
-                <PressableScale onPress={handleRestoreBackup} style={styles.actionBtnWrapper}>
-                  <View style={styles.backupBtnSecondary}>
-                    <UploadSimple size={16} color={Colors.textPrimary} strokeWidth={2} />
-                    <Text style={styles.backupBtnTextSecondary}>
-                      {isRestoring ? 'Restoring...' : 'Restore'}
-                    </Text>
-                  </View>
-                </PressableScale>
-              </View>
-            </View>
-          </FadeSlideIn>
-
-          {Platform.OS === 'web' && <>
-            <View style={styles.card}>
-              <Text style={styles.cardTitle}>Help &amp; Support</Text>
-              <a className="settingsLink" href="/support">Installation guide &amp; FAQs ↗</a>
-              <a className="settingsLink" href="/support#contact">Report a problem or contact Samuel ↗</a>
-            </View>
-            <View style={styles.card}>
-              <Text style={styles.cardTitle}>Legal &amp; About</Text>
-              <a className="settingsLink" href="/privacy">Privacy Policy ↗</a>
-              <a className="settingsLink" href="/terms">Terms of Service ↗</a>
-              <a className="settingsLink" href="/licenses">Open-source licenses ↗</a>
-              <a className="settingsLink" href="/about">About DormDrobe ↗</a>
-              <button className="settingsLink" onClick={() => window.dispatchEvent(new Event('dormdrobe:update'))}>Check for Updates</button>
-            </View>
-          </>}
-          <FadeSlideIn delay={240} fromY={16}>
-            <View style={styles.card}>
-              <View style={styles.specular} />
-              <View style={styles.cardHeader}>
-                <View style={styles.cardIconBox}>
-                  <Layers size={20} color={Colors.textPrimary} strokeWidth={2} />
-                </View>
-                <View style={styles.cardHeaderText}>
-                  <Text style={styles.cardTitle}>Data Reset</Text>
-                  <Text style={styles.cardSubtitle}>Back up before replacing or deleting data.</Text>
-                </View>
-              </View>
-
-              <View style={{ gap: 10, marginTop: 4 }}>
-                <PressableScale onPress={() => setConfirmAction('reset')} scaleTo={0.96}>
-                  <View style={styles.primaryActionBtn}>
-                    <Text style={styles.primaryActionBtnText}>Load Sample Wardrobe</Text>
-                  </View>
-                </PressableScale>
-
-                <PressableScale onPress={() => setConfirmAction('clear')} scaleTo={0.96}>
-                  <View style={styles.dangerBtn}>
-                    <Text style={styles.dangerBtnText}>Clear Wardrobe</Text>
-                  </View>
-                </PressableScale>
-              </View>
-
-              {Platform.OS === 'web' && <button className="settingsLink erase" onClick={() => setConfirmAction('erase')}>Delete All Local Data</button>}
-              <Text style={styles.hint}>
-                Clear Wardrobe keeps location settings. Downloaded backups must be deleted separately.
-              </Text>
-            </View>
-          </FadeSlideIn>
-
-          {/* About */}
-          <FadeSlideIn delay={300} fromY={16}>
-            <View style={[styles.card, styles.aboutCard]}>
-              <View style={styles.specular} />
-              <PressableScale scaleTo={0.92}>
-                <View style={styles.aboutLogo}>
-                  <Shirt size={32} color="#FFFFFF" strokeWidth={1.8} />
-                </View>
-              </PressableScale>
-              <Text style={styles.aboutAppName}>DormDrobe</Text>
-              <Text style={styles.aboutTagline}>Your private multi-location wardrobe companion</Text>
-              <Text style={styles.aboutDesc}>
-                Made by Samuel Ordiales for life between home and dorm.
-              </Text>
-              <Text style={styles.version}>Version {app.expo.version}</Text>
-            </View>
-          </FadeSlideIn>
-        </ScrollView>
-
-        {/* Cross-Platform Confirmation Modal (Web + Native) */}
-        <Modal
-          visible={!!confirmAction}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setConfirmAction(null)}
-          aria-label="Please confirm"
-        >
-          <View style={styles.modalBackdrop}>
-            <View style={styles.modalCard}>
-              <Text style={styles.modalTitle}>
-                {confirmAction === 'erase' ? 'Delete All Local Data?' : confirmAction === 'clear'
-                  ? 'Clear All Wardrobe Data?'
-                  : 'Load Sample Wardrobe?'}
-              </Text>
-              <Text style={styles.modalSubtitle}>
-                {confirmAction === 'erase' ? 'Export a backup first. This permanently removes your wardrobe, photos, history, location names, preferences and terms acknowledgment from this browser. Downloaded files remain.' : confirmAction === 'clear'
-                  ? 'Remove clothes, photos, outfits and wear history? Your settings will stay.'
-                  : 'Replace your wardrobe, outfits and history with the sample collection?'}
-              </Text>
-
-              <View style={styles.modalBtnRow}>
-                <Tap
-                  onPress={() => setConfirmAction(null)}
-                  style={styles.modalCancelBtn}
-                  disabled={isActionLoading}
-                >
-                  <Text style={styles.modalCancelText}>Cancel</Text>
-                </Tap>
-
-                <Tap
-                  onPress={executeConfirmedAction}
-                  style={[
-                    styles.modalConfirmBtn,
-                    confirmAction !== 'reset'
-                      ? styles.modalConfirmDanger
-                      : styles.modalConfirmPrimary,
-                  ]}
-                  disabled={isActionLoading}
-                >
-                  <Text style={styles.modalConfirmText}>
-                    {isActionLoading
-                      ? 'Processing...'
-                      : confirmAction === 'erase' ? 'Delete All' : confirmAction === 'clear'
-                      ? 'Yes, Clear All'
-                      : 'Yes, Load Samples'}
-                  </Text>
-                </Tap>
-              </View>
-            </View>
+          <View style={styles.brand}>
+            <DormDrobeLogo size={44} />
+            <Text style={styles.brandName}>DormDrobe</Text>
+            <Text style={styles.brandText}>For life between home and dorm</Text>
+            <Text style={styles.brandText}>Made by Samuel Ordiales</Text>
+            {!isWeb && <Text style={styles.brandText}>Version {app.expo.version}</Text>}
           </View>
-        </Modal>
+        </ScrollView>
       </SafeAreaView>
+
+      <Sheet
+        visible={renameOpen}
+        onClose={closeRename}
+        label={`${place.label} Name`}
+        header={
+          <SheetHeader title={`${place.label} Name`}>
+            <SheetCloseButton onPress={closeRename} />
+          </SheetHeader>
+        }
+      >
+        <SheetScrollView
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ paddingTop: Spacing.xs, paddingHorizontal: Spacing.xl, paddingBottom: insets.bottom + Spacing.xl }}
+        >
+          <TextInput
+            style={styles.input}
+            value={draft}
+            onChangeText={setDraft}
+            accessibilityLabel={`${place.label} name`}
+            placeholder={place.example}
+            placeholderTextColor={Colors.textTertiary}
+            returnKeyType="done"
+            onSubmitEditing={saveName}
+            autoFocus
+          />
+          {renameFailed && (
+            <Text style={styles.error} accessibilityRole="alert">
+              Couldn't save this name. Please try again.
+            </Text>
+          )}
+          <PressableScale onPress={saveName} style={styles.saveBtn}>
+            <Text style={styles.saveText}>Save</Text>
+          </PressableScale>
+        </SheetScrollView>
+      </Sheet>
+
+      <Sheet
+        visible={piecesOpen}
+        onClose={() => setPiecesOpen(false)}
+        label="Pieces"
+        header={
+          <SheetHeader title="Pieces">
+            <SheetCloseButton onPress={() => setPiecesOpen(false)} />
+          </SheetHeader>
+        }
+      >
+        <SheetScrollView contentContainerStyle={{ paddingHorizontal: Spacing.lg, paddingBottom: insets.bottom + Spacing.xl }}>
+          <Group>
+            <Row label="Total Pieces" value={items.length} valueColor={Colors.textPrimary} />
+            <Row label="Clean & Ready" value={countItems({ status: 'clean' })} valueColor={Colors.statusClean} />
+            <Row
+              label="Needs Wash"
+              value={countItems({ status: 'worn' }) + countItems({ status: 'in_laundry' })}
+              valueColor={Colors.statusWorn}
+            />
+          </Group>
+          <Group title="By Place">
+            {PLACES.map((p) => (
+              <Row
+                key={p.location}
+                icon={<LocationIcon location={p.location} size={20} color={p.color} />}
+                label={getLocationLabel(p.location)}
+                value={countItems({ location: p.location })}
+                valueColor={p.color}
+              />
+            ))}
+          </Group>
+        </SheetScrollView>
+      </Sheet>
+
+      {asked && (
+        <ScreenDialog
+          visible
+          busy={isWorking}
+          title={asked.title}
+          message={asked.message}
+          actions={[
+            { label: 'Cancel', variant: 'primary', onPress: () => setQuestion(null) },
+            { label: isWorking ? 'Working…' : asked.confirm, variant: 'destructive', onPress: answerYes },
+          ]}
+          onDismiss={() => setQuestion(null)}
+        />
+      )}
     </View>
+  );
+}
+
+/** A titled card of rows, with an optional note underneath. */
+function Group({ title, note, children }: { title?: string; note?: string; children: React.ReactNode }) {
+  const rows = React.Children.toArray(children);
+  return (
+    <View style={styles.group}>
+      {title && (
+        <Text style={styles.groupTitle} accessibilityRole="header" {...({ 'aria-level': 2 } as object)}>
+          {title}
+        </Text>
+      )}
+      {rows.length > 0 && (
+        <View style={styles.groupCard}>
+          {rows.map((row, i) => (
+            <View key={i} style={i > 0 && styles.divider}>
+              {row}
+            </View>
+          ))}
+        </View>
+      )}
+      {note && <Text style={styles.groupNote}>{note}</Text>}
+    </View>
+  );
+}
+
+interface RowProps {
+  label: string;
+  /** A short explanation under the label. */
+  detail?: string;
+  value?: string | number;
+  valueColor?: string;
+  icon?: React.ReactNode;
+  onPress?: () => void;
+  /** Opens a page of the website, so web only. */
+  href?: string;
+  /** Off for rows that do their work right here instead of opening something. */
+  chevron?: boolean;
+  /** Draws the value as a small button, for something waiting to be turned on. */
+  button?: boolean;
+  danger?: boolean;
+}
+
+/** One line of a group. Tappable when it has `onPress` or `href`. */
+function Row({ label, detail, value, valueColor, icon, onPress, href, chevron = true, button, danger }: RowProps) {
+  const tappable = !!(onPress || href);
+  const words = typeof value === 'string' && !detail; // may be long, so it gives way instead of the label
+  const content = (
+    <>
+      {icon && <View style={styles.fixed}>{icon}</View>}
+      {detail ? (
+        <View style={styles.fill}>
+          <Text style={styles.rowLabel}>{label}</Text>
+          <Text style={styles.rowDetail}>{detail}</Text>
+        </View>
+      ) : (
+        <Text style={[styles.rowLabel, !words && styles.fill, danger && styles.rowLabelDanger]} numberOfLines={2}>
+          {label}
+        </Text>
+      )}
+      {button ? (
+        <View style={styles.rowButton}>
+          <Text style={styles.rowButtonText}>{value}</Text>
+        </View>
+      ) : value !== undefined && (
+        <Text
+          style={[styles.rowValue, words ? styles.fill : styles.fixed, valueColor !== undefined && { color: valueColor, fontWeight: '700' }]}
+          numberOfLines={1}
+        >
+          {value}
+        </Text>
+      )}
+      {tappable && chevron && <ChevronRight size={14} color={Colors.textInactive} />}
+    </>
+  );
+  if (!tappable) {
+    return (
+      <View accessible style={styles.row}>
+        {content}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole={href ? 'link' : 'button'}
+      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+      {...(href ? ({ href } as object) : null)}
+    >
+      {content}
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.bgBase },
   safe: { flex: 1 },
+  fill: { flex: 1, minWidth: 0 },
+  fixed: { flexShrink: 0 },
   scroll: {
     paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.xs,
-    paddingBottom: 120,
+    paddingTop: Spacing.md,
+    paddingBottom: 130,
   },
-  card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: Radii.xl,
-    padding: Spacing.lg,
-    marginBottom: Spacing.md,
+
+  // ── Groups and rows ──
+  group: {
+    marginBottom: Spacing.xl,
+  },
+  groupTitle: {
+    color: Colors.textTertiary,
+    fontSize: FontSize.subhead,
+    fontWeight: '600',
+    marginHorizontal: Spacing.lg,
+    marginBottom: Spacing.sm,
+  },
+  groupCard: {
+    backgroundColor: Colors.bgLayer,
+    borderRadius: Radii.lg,
     borderWidth: 1,
-    borderColor: 'rgba(20,20,19,0.06)',
-    position: 'relative',
-    overflow: 'hidden',
-    shadowColor: '#141413',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
+    borderColor: Colors.borderGlass,
   },
-  privacyCard: {
-    borderColor: 'rgba(22, 163, 74, 0.16)',
-    backgroundColor: '#FCFDFB',
+  groupNote: {
+    color: Colors.textTertiary,
+    fontSize: FontSize.subhead,
+    lineHeight: 18,
+    marginHorizontal: Spacing.lg,
+    marginTop: Spacing.sm,
   },
-  specular: {
-    position: 'absolute',
-    top: 0, left: 0, right: 0,
-    height: 1,
-    backgroundColor: 'rgba(255,255,255,0.8)',
+  divider: {
+    borderTopWidth: 1,
+    borderTopColor: Colors.borderGlass,
   },
-  cardHeader: {
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.md,
-    marginBottom: Spacing.sm,
+    minHeight: 52,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.sm,
+    borderRadius: Radii.lg, // same as the card, so neither the highlight nor the focus ring pokes out
   },
-  cardIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: Radii.md,
+  rowPressed: {
     backgroundColor: Colors.bgSubtle,
-    borderWidth: 1,
-    borderColor: Colors.borderGlass,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
-  cardHeaderText: { flex: 1 },
-  cardTitle: {
+  rowLabel: {
     color: Colors.textPrimary,
-    fontSize: 16,
-    fontWeight: '700',
-    letterSpacing: -0.2,
-    marginBottom: 2,
+    fontSize: FontSize.body,
+    fontWeight: '500',
   },
-  cardSubtitle: {
+  rowLabelDanger: {
+    color: Colors.statusMisplaced,
+  },
+  rowDetail: {
     color: Colors.textTertiary,
-    fontSize: 12,
+    fontSize: FontSize.subhead,
+    lineHeight: 18,
+    marginTop: 1,
   },
-  statusRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  statusDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-  },
-  statusText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  privacyBody: {
-    color: Colors.textSecondary,
-    fontSize: 13,
-    lineHeight: 19,
-    marginTop: 4,
-    marginBottom: Spacing.md,
-  },
-  techPillRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  techPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: 'rgba(20,20,19,0.04)',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+  rowButton: {
+    flexShrink: 0,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 6,
     borderRadius: Radii.pill,
-  },
-  techPillActive: {
-    backgroundColor: '#F0FDF4',
-    borderWidth: 1,
-    borderColor: '#DCFCE7',
-  },
-  techPillText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: Colors.textTertiary,
-  },
-  backupHint: {
-    color: Colors.textSecondary,
-    fontSize: 13,
-    lineHeight: 18,
-    marginBottom: Spacing.md,
-  },
-  backupActionRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  actionBtnWrapper: {
-    flex: 1,
-  },
-  backupBtnPrimary: {
     backgroundColor: Colors.accent,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 12,
-    borderRadius: Radii.lg,
   },
-  backupBtnTextPrimary: {
-    color: '#FFFFFF',
-    fontSize: 14,
+  rowButtonText: {
+    color: Colors.white,
+    fontSize: FontSize.subhead,
     fontWeight: '600',
   },
-  backupBtnSecondary: {
-    backgroundColor: Colors.bgSubtle,
-    borderWidth: 1,
-    borderColor: Colors.borderGlass,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 12,
-    borderRadius: Radii.lg,
-  },
-  backupBtnTextSecondary: {
-    color: Colors.textPrimary,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  hint: {
+  rowValue: {
     color: Colors.textTertiary,
-    fontSize: 12,
-    lineHeight: 18,
-    marginTop: 6,
+    fontSize: FontSize.body,
+    textAlign: 'right',
   },
-  statsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 6,
-  },
-  statCell: {
-    width: '30.5%',
-    borderRadius: Radii.lg,
-    padding: Spacing.md,
+
+  // ── Brand footer ──
+  brand: {
     alignItems: 'center',
-    backgroundColor: Colors.bgSubtle,
-    borderWidth: 1,
-    borderColor: Colors.borderGlass,
-  },
-  statNum: {
-    fontSize: 26,
-    fontWeight: '700',
-    letterSpacing: -1,
-  },
-  statLabel: {
-    color: Colors.textTertiary,
-    fontSize: 10,
-    fontWeight: '500',
-    marginTop: 3,
-    textAlign: 'center',
-  },
-  primaryActionBtn: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: Radii.lg,
-    paddingVertical: 12,
-    alignItems: 'center',
-    borderWidth: 1.5,
-    borderColor: Colors.accent,
-    marginBottom: 2,
-  },
-  primaryActionBtnText: {
-    color: Colors.accent,
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  dangerBtn: {
-    backgroundColor: 'rgba(220,38,38,0.06)',
-    borderRadius: Radii.lg,
-    paddingVertical: 12,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(220,38,38,0.18)',
-    marginBottom: 2,
-  },
-  dangerBtnText: {
-    color: '#B02121',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  aboutCard: {
-    alignItems: 'center',
-    paddingVertical: Spacing.xxl,
-  },
-  aboutLogo: {
-    width: 68,
-    height: 68,
-    borderRadius: 20,
-    backgroundColor: Colors.accent,
-    shadowColor: '#141413',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 10,
-    elevation: 4,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: Spacing.lg,
-  },
-  aboutAppName: {
-    color: Colors.textPrimary,
-    fontSize: 22,
-    fontWeight: '700',
-    letterSpacing: -0.5,
-    marginBottom: 4,
-  },
-  aboutTagline: {
-    color: Colors.textSecondary,
-    fontSize: 13,
-    fontWeight: '500',
-    marginBottom: Spacing.md,
-  },
-  aboutDesc: {
-    color: Colors.textTertiary,
-    fontSize: 13,
-    lineHeight: 19,
-    textAlign: 'center',
-    marginBottom: Spacing.lg,
+    gap: 2,
+    paddingTop: Spacing.lg,
     paddingHorizontal: Spacing.lg,
   },
-  version: {
-    color: Colors.textTertiary,
-    fontSize: 12,
-    fontWeight: '500',
-    letterSpacing: 0.3,
-  },
-  inputGroup: {
+  brandName: {
+    color: Colors.textPrimary,
+    fontSize: FontSize.body,
+    fontWeight: '700',
     marginTop: Spacing.sm,
   },
-  inputLabel: {
-    color: Colors.textSecondary,
-    fontSize: 10.5,
-    fontWeight: '700',
-    marginBottom: 6,
-    letterSpacing: 0.5,
+  brandText: {
+    color: Colors.textTertiary,
+    fontSize: FontSize.subhead,
+    textAlign: 'center',
   },
-  inputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: Colors.bgSubtle,
+
+  // ── Rename sheet ──
+  input: {
+    backgroundColor: Colors.bgLayer,
     borderRadius: Radii.md,
-    paddingHorizontal: 12,
-    borderWidth: 1,
-    borderColor: Colors.borderGlass,
-  },
-  textInput: {
-    flex: 1,
-    borderRadius: Radii.xs, // softens the focus ring
-    minWidth: 0,
-    height: 42,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+    fontSize: FontSize.body, // smaller makes iPhones zoom in on focus
     color: Colors.textPrimary,
-    fontSize: 16, // smaller makes iPhones zoom in on focus
-    fontWeight: '500',
+    borderWidth: 1,
+    borderColor: Colors.borderGlassBright,
+  },
+  error: {
+    color: Colors.statusMisplaced,
+    fontSize: FontSize.subhead,
+    marginTop: Spacing.sm,
   },
   saveBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
+    marginTop: Spacing.lg,
     backgroundColor: Colors.accent,
-    borderRadius: Radii.lg,
-    paddingVertical: 12,
-    marginTop: Spacing.xs,
-  },
-  saveBtnText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(20, 20, 19, 0.45)',
-    justifyContent: 'center',
+    paddingVertical: 14,
+    borderRadius: Radii.xl,
     alignItems: 'center',
-    padding: Spacing.xl,
   },
-  modalCard: {
-    width: '100%',
-    maxWidth: 360,
-    backgroundColor: '#FFFFFF',
-    borderRadius: Radii.xxl,
-    padding: 22,
-    shadowColor: '#141413',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.16,
-    shadowRadius: 20,
-    elevation: 8,
-  },
-  modalTitle: {
-    fontSize: 17,
+  saveText: {
+    color: Colors.white,
+    fontSize: FontSize.body,
     fontWeight: '700',
-    color: Colors.textPrimary,
-    marginBottom: 8,
-  },
-  modalSubtitle: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    lineHeight: 19,
-    marginBottom: 20,
-  },
-  modalBtnRow: {
-    flexDirection: 'row',
-    gap: 10,
-    justifyContent: 'flex-end',
-  },
-  modalCancelBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: Radii.pill,
-    backgroundColor: Colors.bgSubtle,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalCancelText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-  },
-  modalConfirmBtn: {
-    paddingHorizontal: 16,
-    paddingVertical: 9,
-    borderRadius: Radii.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalConfirmPrimary: {
-    backgroundColor: Colors.accent,
-  },
-  modalConfirmDanger: {
-    backgroundColor: '#B02121',
-  },
-  modalConfirmText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#FFFFFF',
   },
 });

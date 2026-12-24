@@ -10,13 +10,17 @@ import {
 import Tap from './Tap';
 import { prefersReducedMotion } from '../utils/useReducedMotion';
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import { TabActions } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Home, Shirt, Sparkles, Settings } from './AppIcons';
 import haptics from '../utils/haptics';
-import { Colors, Radii } from '../theme/theme';
+import { Colors, FontSize, Radii } from '../theme/theme';
 import { useWardrobe } from '../context/WardrobeContext';
+import { BackLevel, useBackLayer } from '../utils/backLayers';
+import useKeyboard from '../utils/keyboard';
+import { registerTabs, rememberTab } from '../utils/tabs';
 
 type TabDef = {
   name: string;
@@ -110,6 +114,21 @@ export default function LiquidGlassTabBar({
   const { width: windowWidth } = useWindowDimensions();
   const { isWearWizardSession } = useWardrobe();
 
+  const keyboard = useKeyboard();
+
+  const current = state.routes[state.index].name;
+  useEffect(() => rememberTab(current), [current]);
+  // `navigate` would also close a sheet above the tabs; `jumpTo` only switches
+  useEffect(
+    () => registerTabs((name, params) => navigation.dispatch(TabActions.jumpTo(name, params))),
+    [navigation],
+  );
+
+  // Back goes from any other tab to Home first, then out of the app
+  useBackLayer(current !== 'Home', BackLevel.tab, () =>
+    navigation.navigate('Home'),
+  );
+
   // Filter only declared tabs for the liquid glass bar
   const visibleRoutes = state.routes.filter((route) =>
     TABS.some((t) => t.name === route.name)
@@ -182,7 +201,7 @@ export default function LiquidGlassTabBar({
     outputRange: [1, 0.94],
   });
 
-  if (isWearWizardSession) {
+  if (isWearWizardSession || keyboard.open) {
     return null;
   }
 
@@ -455,8 +474,7 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   tabLabel: {
-    fontSize: 10,
-    letterSpacing: 0.25,
+    fontSize: FontSize.caption,
   },
   tabLabelActive: {
     color: Colors.textPrimary,

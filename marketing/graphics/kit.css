@@ -1,0 +1,15 @@
+/* DormDrobe campaign kit, taken from launch graphic A. Link it, then set body size per piece. */
+:root{--linen:#F6F5F0;--linen-deep:#EBE9E1;--card:#fff;--ink:#141413;--soft:#4A4843;--dorm:#1D4ED8;--home:#B45309;--bag:#4D6B53}
+*{box-sizing:border-box;margin:0;padding:0}
+body{position:relative;overflow:hidden;background:var(--linen-deep);color:var(--ink);font-family:"Segoe UI Variable Display","Segoe UI",sans-serif}
+/* Headline: heavy, tight, ink. Color only the words that mean a place. */
+.head{font-weight:700;letter-spacing:-.045em;line-height:.98}
+.dorm{color:var(--dorm)}.home{color:var(--home)}.bag{color:var(--bag)}
+.line{font-weight:600;letter-spacing:-.02em;line-height:1.1}
+/* Phone: real screens only. Give it left, top, width and height; it may run off the bottom edge. */
+.phone{position:absolute;border:11px solid var(--ink);border-radius:64px;overflow:hidden;background:var(--linen)}
+.phone.bleed{border-bottom:0;border-radius:64px 64px 0 0}
+.phone img,.phone video{display:block;width:100%}
+.link{border-top:3px solid var(--ink);padding-top:18px;font-weight:700;line-height:1.2}
+/* QR stand-in until the address exists. render.mjs never draws a fake code. */
+.qr{display:grid;place-items:center;text-align:center;border:3px dashed var(--ink);background:var(--card);font-weight:600}

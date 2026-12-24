@@ -27,12 +27,15 @@ for (const [dir, info] of Object.entries(JSON.parse(read('package-lock.json')).p
   const license = files.find(f=>/^licen[sc]e(\.(md|txt))?$/i.test(f))
   notices.set(name, license ? read(dir+'/'+license,'utf8') : info.license || 'See upstream package')
 }
-content.licenses = ['Open-source licenses', [
-  ['DormDrobe', '<pre>'+escape(read('LICENSE','utf8'))+'</pre>'],
+content.licenses = ['Open-Source Licenses', [
+  ['DormDrobe', // Its fixed line breaks look ragged on phones
+  '<pre>'+escape(read('LICENSE','utf8').replaceAll('\r','').replace(/([^\n])\n(?!\n)/g,'$1 ').trim())+'</pre>'],
+  ['Sample clothes photos', 'The photos of the sample clothes are from <a href="https://unsplash.com/license">Unsplash</a> and <a href="https://www.pexels.com/license/">Pexels</a>, with their backgrounds removed. Brands shown in them belong to their owners and have no connection to DormDrobe.'],
   ['Installed dependencies', [...notices].sort().map(([name,text])=>
     `<details><summary>${escape(name)}</summary><pre>${escape(text)}</pre></details>`).join('')]
 ]]
-const nav = Object.entries(content).map(([slug,[title]])=>`<a href="/${slug}">${title}</a>`).join('')
+const nav = current => Object.entries(content).filter(([slug])=>slug!==current)
+  .map(([slug,[title]])=>`<a href="/${slug}">${title}</a>`).join('')
 const metadata = (title, route) => `<meta property="og:title" content="${title}">
 <meta property="og:description" content="A private wardrobe planner for home, dorm and the commute between them.">
 <meta property="og:type" content="website">
@@ -46,8 +49,8 @@ for (const [slug,[title,sections]] of Object.entries(content)) {
   <body class="guide"><main><article>
   <header><img src="/icons/icon-192.png" width="44" height="44" alt=""><a href="/">Back to DormDrobe</a></header>
   <h1>${title}</h1>${['privacy','terms'].includes(slug)?'<small>Effective '+effective+'</small>':''}
-  ${sections.map(([h,p])=>`<h2${h==='Report a problem'?' id="contact"':''}>${h}</h2>${p.startsWith('<')?p:'<p>'+p+'</p>'}`).join('\n')}
-  <nav>${nav}</nav></article></main></body></html>`)
+  <section>${sections.map(([h,p])=>`<h2${h==='Report a problem'?' id="contact"':''}>${h}</h2>${p.startsWith('<')?p:'<p>'+p+'</p>'}`).join('\n')}</section>
+  <nav aria-label="More help">${nav(slug)}</nav></article></main></body></html>`)
 }
 write('dist/index.html',read('dist/index.html','utf8').replace('</head>',metadata('DormDrobe','/')+'</head>'))
 write('dist/robots.txt',url?'User-agent: *\nAllow: /\nSitemap: '+url+'/sitemap.xml':'User-agent: *\nDisallow: /')

@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import Tap from './Tap';
 import { Location } from '../types/wardrobe';
-import { Colors, Radii } from '../theme/theme';
+import { Colors, FontSize, Radii } from '../theme/theme';
 import { LocationIcon } from './AppIcons';
 import { useWardrobe } from '../context/WardrobeContext';
 import haptics from '../utils/haptics';
@@ -47,7 +47,7 @@ export default function LiquidGlassLocationSwitch({
   const homeText = homeFull === 'Calamba Home' ? 'Home' : homeFull;
 
   // Dynamic track measurement for pixel-perfect sliding alignment
-  const [trackWidth, setTrackWidth] = useState(DEFAULT_TOTAL_WIDTH);
+  const [trackWidth, setTrackWidth] = useState(0); // no pill until measured
   const pillWidth = Math.max(0, (trackWidth - PADDING * 2) / 2);
 
   // ── Animations ────────────────────────────────────────────────────────
@@ -390,18 +390,21 @@ const styles = StyleSheet.create({
   },
   segmentBtn: {
     flex: 1,
+    minWidth: 0,
     height: PILL_HEIGHT,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 10,
   },
   segmentContent: {
+    maxWidth: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
   },
   iconStack: {
+    flexShrink: 0,
     width: ICON_SIZE,
     height: ICON_SIZE,
     alignItems: 'center',
@@ -417,10 +420,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   textStack: {
+    flexShrink: 1, // a long place name is shortened instead of covering the other one
+    minWidth: 0,
     justifyContent: 'center',
   },
   segmentText: {
-    fontSize: 13.5,
+    fontSize: FontSize.subhead,
     letterSpacing: 0,
     color: Colors.textPrimary,
     fontWeight: '600',

@@ -3,14 +3,13 @@ import {
   View,
   Text,
   StyleSheet,
-  Modal,
-  TouchableWithoutFeedback,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DIRTY_STATUSES, UnpackStatusAction } from '../types/wardrobe';
-import { Colors, Radii, Spacing } from '../theme/theme';
+import { Colors, FontSize, Radii, Spacing } from '../theme/theme';
 import { useWardrobe } from '../context/WardrobeContext';
 import PressableScale from './PressableScale';
+import Sheet, { SheetHeader, SheetScrollView } from './Sheet';
 
 interface PromptProps {
   visible: boolean;
@@ -57,22 +56,18 @@ export function UnpackPromptModal({ visible, onClose }: PromptProps) {
   ];
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} aria-label={`Unpack to ${place}`}>
-      <View style={styles.overlay}>
-        <TouchableWithoutFeedback onPress={onClose} focusable={false}>
-          <View style={styles.backdrop} />
-        </TouchableWithoutFeedback>
-
-        <View style={[styles.sheet, { paddingBottom: insets.bottom + Spacing.lg }]}>
-          <View style={styles.handle} />
-
-          <Text style={styles.title}>
-            Unpack {bagItems.length} item{bagItems.length === 1 ? '' : 's'} to {place}
-          </Text>
-          <Text style={styles.subtitle}>
-            {cleanCount} clean · {dirtyCount} worn / dirty. What should happen to the dirty ones?
-          </Text>
-
+    <Sheet
+      visible={visible}
+      onClose={onClose}
+      label={`Unpack to ${place}`}
+      header={
+        <SheetHeader
+          title={`Unpack ${bagItems.length} item${bagItems.length === 1 ? '' : 's'} to ${place}`}
+          subtitle={`${cleanCount} clean · ${dirtyCount} worn / dirty. What should happen to the dirty ones?`}
+        />
+      }
+    >
+        <SheetScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.lg }]}>
           <View style={styles.optionList}>
             {options.map((opt) => (
               <PressableScale
@@ -94,9 +89,8 @@ export function UnpackPromptModal({ visible, onClose }: PromptProps) {
           <PressableScale onPress={onClose} scaleTo={0.96} style={styles.cancelWrap}>
             <Text style={styles.cancelText}>Cancel</Text>
           </PressableScale>
-        </View>
-      </View>
-    </Modal>
+        </SheetScrollView>
+    </Sheet>
   );
 }
 
@@ -129,44 +123,8 @@ export function useUnpackFlow() {
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(20, 20, 19, 0.45)',
-  },
-  sheet: {
-    width: '100%',
-    maxWidth: 640,
-    alignSelf: 'center',
-    backgroundColor: Colors.bgBase,
-    borderTopLeftRadius: Radii.xxl,
-    borderTopRightRadius: Radii.xxl,
+  content: {
     paddingHorizontal: Spacing.xl,
-    paddingTop: Spacing.sm,
-  },
-  handle: {
-    alignSelf: 'center',
-    width: 38,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: 'rgba(20, 20, 19, 0.15)',
-    marginBottom: Spacing.lg,
-  },
-  title: {
-    color: Colors.textPrimary,
-    fontSize: 19,
-    fontWeight: '700',
-    letterSpacing: -0.3,
-  },
-  subtitle: {
-    color: Colors.textTertiary,
-    fontSize: 13,
-    lineHeight: 18,
-    marginTop: 4,
-    marginBottom: Spacing.lg,
   },
   optionList: {
     gap: Spacing.sm,
@@ -192,13 +150,13 @@ const styles = StyleSheet.create({
   },
   optionTitle: {
     color: Colors.textPrimary,
-    fontSize: 15,
+    fontSize: FontSize.body,
     fontWeight: '600',
     letterSpacing: -0.2,
   },
   optionSub: {
     color: Colors.textTertiary,
-    fontSize: 12,
+    fontSize: FontSize.footnote,
     lineHeight: 16,
     marginTop: 2,
   },
@@ -209,7 +167,7 @@ const styles = StyleSheet.create({
   },
   cancelText: {
     color: Colors.textSecondary,
-    fontSize: 14,
+    fontSize: FontSize.callout,
     fontWeight: '600',
   },
 });

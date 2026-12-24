@@ -1,18 +1,20 @@
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import {
   Text,
   StyleSheet,
   Animated,
   View,
   Platform,
-  useWindowDimensions,
   PanResponder,
 } from 'react-native';
 import Tap from './Tap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Radii, Spacing } from '../theme/theme';
-import { Check, AlertTriangle, Info } from './AppIcons';
+import { FontSize, Radii, Spacing } from '../theme/theme';
+import { Check, AlertTriangle, ChevronRight, Info } from './AppIcons';
 import haptics from '../utils/haptics';
+import useKeyboard from '../utils/keyboard';
+import { switchTab, useCanGo } from '../utils/tabs';
+import type { Destination } from '../utils/destinations';
 
 export interface ToastConfig {
   id: string;
@@ -22,6 +24,8 @@ export interface ToastConfig {
     label: string;
     onPress: () => void;
   };
+  /** Where tapping the message leads. Without it, a tap only dismisses the message. */
+  to?: Destination;
   duration?: number;
 }
 
@@ -30,26 +34,51 @@ interface Props {
   onDismiss: () => void;
 }
 
+// Extra height for messages while a screen has buttons of its own above the tab bar
+let lift = 0;
+const liftListeners = new Set<() => void>();
+function setLift(px: number) {
+  lift = px;
+  liftListeners.forEach((listener) => listener());
+}
+
+/** Raises messages by this many pixels while the calling screen needs it (0 for none). */
+export function useToastLift(px: number) {
+  useEffect(() => {
+    if (!px) return;
+    setLift(px);
+    return () => setLift(0);
+  }, [px]);
+}
+
 export default function SonnerToast({ toast, onDismiss }: Props) {
   const insets = useSafeAreaInsets();
-  const { width: windowWidth } = useWindowDimensions();
+  const canGo = useCanGo(toast?.to);
 
-  // Directional top-down physics: dynamic capsule drops gracefully from above
-  const translateY = useRef(new Animated.Value(-32)).current;
+  const keyboard = useKeyboard();
+  const raised = useSyncExternalStore(
+    (listener) => {
+      liftListeners.add(listener);
+      return () => liftListeners.delete(listener);
+    },
+    () => lift,
+    () => 0,
+  );
+
+  // Rises from below, and leaves the same way
+  const translateY = useRef(new Animated.Value(32)).current;
   const opacity = useRef(new Animated.Value(0)).current;
   const scale = useRef(new Animated.Value(0.92)).current;
   const timerRef = useRef<any>(null);
-  // A second tap while the toast fades out must not run Undo twice
+  // A second tap while the toast fades out must not run Undo twice, or go somewhere after it
   const actedOn = useRef<string | null>(null);
+  // Browsers also report a click where a swipe ends
+  const swipedAt = useRef(0);
 
-  // Responsive top positioning:
-  // - On mobile devices (iOS/Android): respect hardware safe area insets (sits right below notch/Dynamic Island)
-  // - On web desktop inside iPhone simulator frame (windowWidth > 500): sits 50px down (just below simulated 44px notch)
-  // - On mobile web without safe-area inset: safe 16px top margin
-  const isDesktop = windowWidth > 500;
-  const topOffset = insets.top > 0
-    ? insets.top + 8
-    : (Platform.OS === 'web' && isDesktop ? 50 : 16);
+  // Just above the tab bar, or above the keyboard while typing
+  const bottomOffset = keyboard.open
+    ? keyboard.covered + 12
+    : Math.max(insets.bottom, 12) + 86 + raised;
 
   useEffect(() => {
     if (toast) {
@@ -58,7 +87,7 @@ export default function SonnerToast({ toast, onDismiss }: Props) {
       else if (toast.type === 'info') haptics.light();
       else haptics.success();
 
-      // Spring entrance: descend fluidly from the top
+      // Spring entrance
       Animated.parallel([
         Animated.spring(translateY, {
           toValue: 0,
@@ -79,14 +108,14 @@ export default function SonnerToast({ toast, onDismiss }: Props) {
         }),
       ]).start();
 
-      // Auto dismiss with asymmetric quick exit. Toasts with an Undo action stay up
-      // longer so there is a realistic chance to reach the button.
-      const duration = toast.duration ?? (toast.action ? 6000 : 3200);
+      // Auto dismiss with asymmetric quick exit. Toasts with something to tap stay up
+      // longer so there is a realistic chance to reach it.
+      const duration = toast.duration ?? (toast.action ? 6000 : toast.to ? 4500 : 3200);
       timerRef.current = setTimeout(() => {
         dismissWithAnimation();
       }, duration);
     } else {
-      translateY.setValue(-32);
+      translateY.setValue(32);
       opacity.setValue(0);
       scale.setValue(0.92);
     }
@@ -96,7 +125,7 @@ export default function SonnerToast({ toast, onDismiss }: Props) {
     };
   }, [toast]);
 
-  const dismissWithAnimation = () => {
+  const dismissWithAnimation = (draggedBy = 0) => {
     Animated.parallel([
       Animated.timing(opacity, {
         toValue: 0,
@@ -104,7 +133,7 @@ export default function SonnerToast({ toast, onDismiss }: Props) {
         useNativeDriver: true,
       }),
       Animated.timing(translateY, {
-        toValue: -24,
+        toValue: draggedBy + 24,
         duration: 150,
         useNativeDriver: true,
       }),
@@ -121,20 +150,41 @@ export default function SonnerToast({ toast, onDismiss }: Props) {
     });
   };
 
-  // Swipe up to dismiss gesture support
+  // Swipe down to dismiss
   const panResponder = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => false,
-      onMoveShouldSetPanResponder: (_, gestureState) => gestureState.dy < -6,
-      onPanResponderRelease: (_, gestureState) => {
-        if (gestureState.dy < -6) {
-          dismissWithAnimation();
+      onMoveShouldSetPanResponder: (_, g) => g.dy > 6,
+      onPanResponderMove: (_, g) => translateY.setValue(Math.max(0, g.dy)),
+      onPanResponderRelease: (_, g) => {
+        swipedAt.current = Date.now();
+        if (g.dy > 20 || g.vy > 0.5) {
+          dismissWithAnimation(g.dy);
+        } else {
+          Animated.timing(translateY, { toValue: 0, duration: 150, useNativeDriver: true }).start();
         }
       },
     })
   ).current;
 
   if (!toast) return null;
+
+  /** Runs what was tapped, once per message. */
+  const act = (run: () => void) => {
+    if (actedOn.current === toast.id || Date.now() - swipedAt.current < 100) return;
+    actedOn.current = toast.id;
+    run();
+    dismissWithAnimation();
+  };
+
+  const { to } = toast;
+  const go = () => {
+    if (!to || !canGo) return dismissWithAnimation();
+    act(() => {
+      haptics.selection();
+      switchTab(to.tab, to.params);
+    });
+  };
 
   const renderIcon = () => {
     if (toast.type === 'warning') {
@@ -149,7 +199,7 @@ export default function SonnerToast({ toast, onDismiss }: Props) {
   return (
     <View
       pointerEvents="box-none"
-      style={[styles.container, { top: topOffset }]}
+      style={[styles.container, { bottom: bottomOffset }]}
       role="status"
       accessibilityLiveRegion="polite"
     >
@@ -157,6 +207,7 @@ export default function SonnerToast({ toast, onDismiss }: Props) {
         {...panResponder.panHandlers}
         style={[
           styles.toastPill,
+          canGo && styles.toastTall,
           {
             opacity,
             transform: [{ translateY }, { scale }],
@@ -166,7 +217,7 @@ export default function SonnerToast({ toast, onDismiss }: Props) {
         <View style={styles.specular} />
         <Tap
           activeOpacity={0.88}
-          onPress={dismissWithAnimation}
+          onPress={go}
           style={styles.pillContent}
         >
           <View
@@ -179,20 +230,23 @@ export default function SonnerToast({ toast, onDismiss }: Props) {
           >
             {renderIcon()}
           </View>
-          <Text style={styles.message} numberOfLines={2}>
-            {toast.message}
-          </Text>
+          <View style={styles.texts}>
+            <Text style={styles.message} numberOfLines={toast.type === 'warning' ? 4 : 2}>
+              {toast.message}
+            </Text>
+            {to && canGo && (
+              <View style={styles.leadsTo}>
+                <Text style={styles.leadsToText}>{to.label}</Text>
+                <ChevronRight size={10} color="rgba(255, 255, 255, 0.78)" />
+              </View>
+            )}
+          </View>
         </Tap>
 
         {toast.action && (
           <Tap
             activeOpacity={0.7}
-            onPress={() => {
-              if (actedOn.current === toast.id) return;
-              actedOn.current = toast.id;
-              toast.action?.onPress();
-              dismissWithAnimation();
-            }}
+            onPress={() => act(() => toast.action?.onPress())}
             style={styles.actionBtn}
           >
             <Text style={styles.actionText}>{toast.action.label}</Text>
@@ -209,7 +263,7 @@ const styles = StyleSheet.create({
     left: Spacing.md,
     right: Spacing.md,
     alignItems: 'center',
-    zIndex: 10001,
+    zIndex: 200, // over the tab bar, under sheets and dialogs so it never covers their buttons
   },
   toastPill: {
     flexDirection: 'row',
@@ -232,11 +286,15 @@ const styles = StyleSheet.create({
     position: 'relative',
     ...Platform.select({
       web: {
+        touchAction: 'none',
         backdropFilter: 'blur(20px) saturate(180%)',
         WebkitBackdropFilter: 'blur(20px) saturate(180%)',
       } as any,
       default: {},
     }),
+  },
+  toastTall: {
+    borderRadius: 22,
   },
   pillContent: {
     flexDirection: 'row',
@@ -268,9 +326,23 @@ const styles = StyleSheet.create({
   iconWrapInfo: {
     backgroundColor: 'rgba(59, 130, 246, 0.20)',
   },
+  texts: {
+    flexShrink: 1,
+    gap: 1,
+  },
+  leadsTo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+  leadsToText: {
+    color: 'rgba(255, 255, 255, 0.78)',
+    fontSize: FontSize.footnote,
+    fontWeight: '500',
+  },
   message: {
     color: '#FFFFFF',
-    fontSize: 13,
+    fontSize: FontSize.subhead,
     fontWeight: '600',
     letterSpacing: -0.15,
     flexShrink: 1,
@@ -284,7 +356,7 @@ const styles = StyleSheet.create({
   },
   actionText: {
     color: '#FFFFFF',
-    fontSize: 11,
+    fontSize: FontSize.caption,
     fontWeight: '700',
     letterSpacing: 0.2,
   },
