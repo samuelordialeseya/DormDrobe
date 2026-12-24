@@ -4,7 +4,7 @@
 import {spawn} from 'node:child_process'
 import {serve} from './server.mjs'
 
-const files = {smoke: 'scripts/smoke.mjs', data: 'tests/data.mjs', photos: 'tests/photos.mjs', offline: 'tests/offline.mjs', back: 'tests/back.mjs', sheets: 'tests/sheets.mjs', screens: 'tests/screens.mjs'}
+const files = {smoke: 'scripts/smoke.mjs', data: 'tests/data.mjs', photos: 'tests/photos.mjs', offline: 'tests/offline.mjs', back: 'tests/back.mjs', social: 'tests/social.mjs', sheets: 'tests/sheets.mjs', screens: 'tests/screens.mjs'}
 const wanted = process.argv.slice(2)
 const server = await serve()
 const run = names => Promise.all(names
@@ -18,6 +18,6 @@ const run = names => Promise.all(names
     child.on('close', code => { console.log(output.trim()); done(code) })
   })))
 const results = []
-for (const group of [['smoke', 'data', 'photos'], ['offline', 'back', 'sheets'], ['screens']]) results.push(...await run(group))
+for (const group of [['smoke', 'data', 'photos'], ['offline', 'back', 'sheets', 'social'], ['screens']]) results.push(...await run(group))
 await server.close()
 process.exit(results.some(Boolean) ? 1 : 0)

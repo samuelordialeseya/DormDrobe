@@ -25,8 +25,34 @@
     try { return JSON.parse(localStorage.getItem(key))?.version === version }
     catch { return false }
   }
+  // Social apps open links in a browser of their own, which may not share its storage with
+  // Safari or Chrome. A closet started there can seem lost later, so ask before the first piece.
+  // People who already started one there go straight to it.
+  function suggestBrowser() {
+    const agent = navigator.userAgent
+    if (!/\bFB(AN|AV|_IAB)\/|\bInstagram\b|musical_ly|\btrill_|Bytedance|TikTok/i.test(agent)) return
+    const browser = /iPhone|iPad|iPod/.test(agent) ? 'Safari' : /Android/.test(agent) ? 'Chrome' : 'Safari or Chrome'
+    for (const el of document.querySelectorAll('[data-browser]')) el.textContent = browser
+    const address = $('address'), next = `Paste it in ${browser}.`
+    address.value = location.origin
+    $('copied').textContent = `Then paste it in ${browser}. You can also look for “Open in browser” in this app’s menu.`
+    $('copy').onclick = async () => {
+      let done = true
+      try { await navigator.clipboard.writeText(address.value) }
+      catch {
+        address.focus()
+        address.setSelectionRange(0, address.value.length)
+        try { done = document.execCommand('copy') } catch { done = false }
+      }
+      $('copied').textContent = done ? 'Link copied. ' + next : `Copying is blocked here. Press and hold the address to copy it. ${next}`
+    }
+    $('welcome').classList.add('elsewhere')
+    $('elsewhere').hidden = false
+    $('start').textContent = 'Continue Here Anyway'
+  }
   if (accepted()) enter()
   else {
+    suggestBrowser()
     $('boot-splash').style.display = 'none'
     $('welcome').hidden = false
     $('start').onclick = () => {
