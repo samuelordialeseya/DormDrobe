@@ -96,10 +96,7 @@ const screens = [
     await a.page.keyboard.press('Escape')
     await a.page.getByRole('alertdialog').waitFor({state: 'detached'})
     await a.page.getByRole('button', {name: 'Worn', exact: true, pressed: true}).waitFor()
-    // The question gives back its history entry a moment later, which would cancel a reload.
-    // Two stay: the Closet tab and the sheet.
-    await a.page.waitForFunction(() => history.state?.dormdrobeLayers === 2)
-    await a.page.reload(); await a.page.getByRole('tab', {name: 'Home'}).waitFor(); await a.tab('Closet')
+    await a.reload(); await a.tab('Closet')
   }],
   ['rewear', async a => { await a.page.getByRole('tab', {name: /^Laundry/}).click(); await a.page.getByText('Wear again', {exact: true}).first().click() },
     async a => { await a.page.keyboard.press('Escape') }],
@@ -131,7 +128,7 @@ const screens = [
     }
     if (!await a.text('Rainy Day').isVisible()) await a.text('Save to Lookbook').click()
     await a.text('Rainy Day').scrollIntoViewIfNeeded()
-  }, async a => { await a.page.reload(); await a.page.getByRole('tab', {name: 'Home'}).waitFor() }],
+  }, async a => { await a.reload() }],
   ['settings', a => a.tab('Settings')],
   ['settings-rename', a => a.page.getByRole('button', {name: /^Home/}).filter({visible: true}).click(), a => a.page.keyboard.press('Escape')],
   ['settings-pieces', a => a.text('Pieces').click(), a => a.page.keyboard.press('Escape')],

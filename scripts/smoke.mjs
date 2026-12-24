@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {chromium} from 'playwright-core'
 import axe from 'axe-core'
+import {reload} from '../tests/helpers.mjs'
 
 const base = process.env.TEST_ORIGIN || 'http://127.0.0.1:5000'
 const browser = await chromium.launch({channel:process.env.BROWSER_CHANNEL || 'msedge'})
@@ -53,7 +54,7 @@ try {
   data.items[1].imageUrl='https://pngimg.com/uploads/tshirt/tshirt_PNG5438.png'
   data.locationNames.calamba_home='Test place'
   await restore(data,true)
-  await page.reload()
+  await reload(page)
   await click('Settings')
   const saved = await backup()
   assert.equal(saved.items[0].imageUrl,data.items[0].imageUrl)
@@ -77,7 +78,7 @@ try {
   await restore({...saved,items:[]},false)
   await page.locator('#notice').waitFor()
   await click('Dismiss')
-  await page.reload()
+  await reload(page)
   await click('Settings')
   assert.deepEqual((await backup()).items,saved.items)
   console.log('PASS transaction abort preserved previous wardrobe')

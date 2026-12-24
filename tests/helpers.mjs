@@ -55,6 +55,18 @@ export const db = {
   },
 }
 
+/**
+ * Reloads once browser history is still. Closing a question or sheet gives back its history
+ * entry a moment later, and a move that lands during a reload cancels it.
+ */
+export async function reload(page) {
+  await page.evaluate(() => new Promise(done => {
+    let timer = setTimeout(done, 200)
+    addEventListener('popstate', () => { clearTimeout(timer); timer = setTimeout(done, 200) })
+  }))
+  await page.reload()
+}
+
 /** Wraps a page with the handful of things every test does. */
 export function drive(page, origin) {
   page.setDefaultTimeout(8000)
@@ -69,7 +81,7 @@ export function drive(page, origin) {
       await page.getByRole('tab', {name: 'Home'}).waitFor()
       return app
     },
-    async reload() { await page.reload(); await page.getByRole('tab', {name: 'Home'}).waitFor() },
+    async reload() { await reload(page); await page.getByRole('tab', {name: 'Home'}).waitFor() },
     /** Starts the app with exactly these records stored. */
     async seed(records) { await app.start(); await db.put(page, records); await app.reload(); return app },
     /** Answers a question, which ignores taps for its first moment. */
