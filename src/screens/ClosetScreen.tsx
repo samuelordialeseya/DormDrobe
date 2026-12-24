@@ -6,6 +6,7 @@ import {
   StyleSheet,
   ActivityIndicator,
   ScrollView,
+  Keyboard,
   LayoutAnimation,
   Platform,
   UIManager,
@@ -27,6 +28,7 @@ import PressableScale from '../components/PressableScale';
 import LiquidGlassLocationSwitch from '../components/LiquidGlassLocationSwitch';
 import ScreenHeader from '../components/ScreenHeader';
 import GarmentDetailSheet from '../components/GarmentDetailSheet';
+import GarmentPeek, { Peek } from '../components/GarmentPeek';
 import Sheet, { SheetCloseButton, SheetHeader, SheetScrollView } from '../components/Sheet';
 import { useUnpackFlow } from '../components/UnpackPromptModal';
 import {
@@ -125,6 +127,7 @@ export default function ClosetScreen() {
   const [uniformOnly, setUniformOnly] = useState(false);
   const [showAllPlaces, setShowAllPlaces] = useState(false);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  const openPeek = useRef<(peek: Peek) => void>(null);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const searchInputRef = useRef<any>(null);
@@ -543,9 +546,15 @@ export default function ClosetScreen() {
                     scaleTo={0.95}
                     style={styles.actionBtnWrap}
                   >
-                    <View style={[styles.actionBtn, wornDisplayed.length === 0 && styles.actionBtnIdle]}>
-                      <Waves size={13} color={Colors.statusLaundry} strokeWidth={2.2} />
-                      <Text style={[styles.actionBtnText, { color: Colors.statusLaundry }]} numberOfLines={1}>
+                    <View
+                      style={[
+                        styles.actionBtn,
+                        styles.actionBtnLaundry,
+                        wornDisplayed.length === 0 && styles.actionBtnIdle,
+                      ]}
+                    >
+                      <Waves size={14} color="#FFFFFF" weight="regular" />
+                      <Text style={[styles.actionBtnText, { color: '#FFFFFF' }]} numberOfLines={1}>
                         Worn → Laundry ({wornDisplayed.length})
                       </Text>
                     </View>
@@ -590,10 +599,15 @@ export default function ClosetScreen() {
             {displayed.length > 0 ? (
               displayed.slice(0, cardLimit).map((item, index) => (
                 <ClothingCard
+                  large
                   key={item.id}
                   item={item}
                   delay={Math.min(index * 25, 160)}
                   onPress={() => setSelectedItemId(item.id)}
+                  onHold={(from) => {
+                    Keyboard.dismiss(); // from a search, it would cover the menu
+                    openPeek.current?.({ item, from, card: { showQuickAction: closetTab !== 'bag', hideLocation: hideLocationBadge } });
+                  }}
                   showQuickAction={closetTab !== 'bag'}
                   hideLocation={hideLocationBadge}
                 />
@@ -689,6 +703,12 @@ export default function ClosetScreen() {
             )}
           </View>
         </ScrollView>
+
+        <GarmentPeek
+          ref={openPeek}
+          onDetails={(it) => setSelectedItemId(it.id)}
+          onEdit={(it) => navigation.navigate('Add', { editItem: it })}
+        />
 
         {/* Interactive Garment Detail Bottom Sheet */}
         <GarmentDetailSheet
@@ -1044,9 +1064,11 @@ const styles = StyleSheet.create({
     height: 34,
     borderRadius: Radii.md,
     paddingHorizontal: 8,
-    backgroundColor: 'rgba(234, 88, 12, 0.08)',
     borderWidth: 1,
-    borderColor: 'rgba(234, 88, 12, 0.3)',
+  },
+  actionBtnLaundry: {
+    backgroundColor: Colors.statusLaundry,
+    borderColor: Colors.statusLaundry,
   },
   actionBtnClean: {
     backgroundColor: Colors.statusClean,

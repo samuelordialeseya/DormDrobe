@@ -1,8 +1,7 @@
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
-  KeyboardAvoidingView,
   Modal,
   PanResponder,
   Platform,
@@ -10,6 +9,8 @@ import {
   ScrollViewProps,
   StyleSheet,
   Text,
+  TextInput,
+  TextInputProps,
   TouchableWithoutFeedback,
   View,
   useWindowDimensions,
@@ -44,7 +45,17 @@ interface Props {
   dialogs?: React.ReactNode;
   /** A full-height sheet that is a screen of its own (see RootNavigator). */
   page?: boolean;
+  /**
+   * Has something to type in. On phones it is tall from the start and hangs from the top, so
+   * the keyboard covers its empty lower part instead of pushing it around.
+   */
+  typing?: boolean;
 }
+
+const SLIDE_MS = 280;
+/** Whether typing brings up a keyboard on the screen. */
+const screenKeyboard = Platform.OS !== 'web'
+  || (typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches);
 
 const SheetScroll = createContext<(y: number) => void>(() => {});
 
@@ -60,6 +71,7 @@ export function SheetScrollView({ onScroll, ...props }: ScrollViewProps) {
       bounces={false}
       overScrollMode="never"
       scrollEventThrottle={16}
+      automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
       {...props}
       onScroll={(e) => {
         report(e.nativeEvent.contentOffset.y);
@@ -69,11 +81,27 @@ export function SheetScrollView({ onScroll, ...props }: ScrollViewProps) {
   );
 }
 
+/** A field that is ready to type in when its sheet opens, without disturbing the sheet's slide. */
+export function SheetTextInput(props: TextInputProps) {
+  const field = useRef<React.ComponentRef<typeof TextInput>>(null);
+  useLayoutEffect(() => {
+    if (Platform.OS === 'web') {
+      // Phones only open the keyboard during the tap itself. The field is still below the
+      // screen then, and the browser must not scroll there.
+      (field.current as unknown as HTMLElement | null)?.focus({ preventScroll: true });
+      return;
+    }
+    const wait = setTimeout(() => field.current?.focus(), SLIDE_MS + 40);
+    return () => clearTimeout(wait);
+  }, []);
+  return <TextInput ref={field} {...props} />;
+}
+
 /**
  * Lets a finger pull the sheet down from anywhere on it, not only the top area. Content that
  * can still scroll up scrolls first.
  */
-function followFinger(panel: HTMLElement, sheet: { move: (dy: number) => void; release: (dy: number, vy: number) => void; reset: () => void }) {
+export function followFinger(panel: HTMLElement, sheet: { move: (dy: number) => void; release: (dy: number, vy: number) => void; reset: () => void }) {
   let start: { x: number; y: number; target: Element } | null = null;
   let pulling = false;
   let last = { y: 0, at: 0, speed: 0 };
@@ -123,14 +151,41 @@ function followFinger(panel: HTMLElement, sheet: { move: (dy: number) => void; r
   panel.addEventListener('touchcancel', onEnd);
 }
 
+/** Scrolls the field being typed in out from behind the keyboard, with room for a button below it. */
+function showField(panel: HTMLElement) {
+  const field = document.activeElement;
+  if (!field?.matches('input, textarea') || !panel.contains(field)) return;
+  for (let el = field.parentElement; el && el !== panel; el = el.parentElement) {
+    if (!/auto|scroll/.test(getComputedStyle(el).overflowY)) continue;
+    const box = field.getBoundingClientRect();
+    const view = el.getBoundingClientRect();
+    const below = Math.min(box.bottom + 64 - view.bottom, box.top - 16 - view.top);
+    if (below > 0) el.scrollBy({ top: below, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    return;
+  }
+}
+
+/**
+ * React Native's <Modal> takes every touch as it lands, and whatever holds a touch is above
+ * the sheet, so the sheet is never asked about the drag that follows. Taking the touch below
+ * the sheet instead keeps it in reach. Buttons and fields inside still get theirs first.
+ */
+export const holdTouch = Platform.OS === 'web' ? null : { onStartShouldSetResponder: () => true };
+
 /** The one bottom sheet. Every sheet opens, drags and closes the same way. */
-export default function Sheet({ visible, onClose, onClosed, label, header, children, dialogs, page }: Props) {
+export default function Sheet({ visible, onClose, onClosed, label, header, children, dialogs, page, typing }: Props) {
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const keyboard = useKeyboard();
   const settled = useSettled(visible);
 
-  const offscreen = page ? height : Math.min(Math.max(height * 0.8, 500), 620);
+  const tall = page || (!!typing && screenKeyboard);
+  // Android makes the page shorter for the keyboard; the sheet's top stays where it was
+  const full = useRef({ width, height });
+  if (!visible || full.current.width !== width || height > full.current.height) full.current = { width, height };
+  const topGap = page ? Math.max(insets.top + 10, 28) : Math.max(insets.top + 10, Math.round(full.current.height * 0.12));
+
+  const offscreen = tall ? height : Math.min(Math.max(height * 0.8, 500), 620);
   const translateY = useRef(new Animated.Value(offscreen)).current;
   const backdrop = useRef(new Animated.Value(0)).current;
   const [mounted, setMounted] = useState(visible);
@@ -164,9 +219,9 @@ export default function Sheet({ visible, onClose, onClosed, label, header, child
       setMounted(true);
       translateY.setValue(offscreen);
       backdrop.setValue(0);
-      move(0, 1, page ? 280 : 220);
+      move(0, 1, tall ? SLIDE_MS : 220);
     } else if (mounted) {
-      move(offscreen, 0, page ? 220 : 180, () => {
+      move(offscreen, 0, tall ? 220 : 180, () => {
         setMounted(false);
         closed.current?.();
       });
@@ -206,10 +261,17 @@ export default function Sheet({ visible, onClose, onClosed, label, header, child
   const scrolledBy = useRef(0);
   const reportScroll = useRef((y: number) => { scrolledBy.current = y; }).current;
   if (!visible) scrolledBy.current = 0;
+  // Scrolling back up to the top and on must not pull the sheet along
+  const fromTop = useRef(true);
   const pans = useRef(
     [false, true].map((body) =>
       PanResponder.create({
-        onMoveShouldSetPanResponder: (_, g) => g.dy > 5 && g.dy > Math.abs(g.dx) && !(body && scrolledBy.current > 0),
+        onStartShouldSetPanResponderCapture: () => {
+          fromTop.current = scrolledBy.current <= 0;
+          return false;
+        },
+        onMoveShouldSetPanResponder: (_, g) =>
+          g.dy > 5 && g.dy > Math.abs(g.dx) && !(body && (!fromTop.current || scrolledBy.current > 0)),
         onPanResponderMove: (_, g) => drag.move(g.dy),
         onPanResponderRelease: (_, g) => drag.release(g.dy, g.vy),
         onPanResponderTerminate: drag.reset,
@@ -252,12 +314,15 @@ export default function Sheet({ visible, onClose, onClosed, label, header, child
     };
   }, [page]);
 
+  useEffect(() => {
+    if (Platform.OS === 'web' && visible && keyboard.open && panel.current) showField(panel.current as unknown as HTMLElement);
+  }, [keyboard.open, keyboard.covered, height]);
+
   if (!visible && !mounted) return null;
 
   const content = (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={[styles.fill, { paddingBottom: keyboard.covered }]}
+    <View
+      style={styles.fill}
       pointerEvents={visible ? 'auto' : 'none'}
     >
       <TouchableWithoutFeedback onPress={() => void (settled() && requestClose())} focusable={false}>
@@ -269,20 +334,24 @@ export default function Sheet({ visible, onClose, onClosed, label, header, child
         {...(page ? ({ role: 'dialog', 'aria-modal': true, 'aria-label': label, tabIndex: -1 } as any) : null)}
         style={[
           styles.panel,
-          page && { flex: 1, maxHeight: '100%', marginTop: Math.max(insets.top + 10, 28) },
+          tall && { flex: 1, maxHeight: '100%', marginTop: topGap },
           { transform: [{ translateY }] },
         ]}
       >
-        <View {...pans[0].panHandlers} {...({ dataSet: { sheetTop: '' } } as any)} style={styles.dragArea}>
-          <View style={styles.handle} />
-          {shown.current.header}
+        <View {...pans[0].panHandlers} {...({ dataSet: { sheetTop: '' } } as any)} style={styles.dragArea} collapsable={false}>
+          <View {...holdTouch}>
+            <View style={styles.handle} />
+            {shown.current.header}
+          </View>
         </View>
-        <View {...(Platform.OS === 'web' ? null : pans[1].panHandlers)} style={[styles.body, page && styles.fillBody]}>
-          <SheetScroll.Provider value={reportScroll}>{shown.current.children}</SheetScroll.Provider>
+        <View {...(Platform.OS === 'web' ? null : pans[1].panHandlers)} style={[styles.body, tall && styles.fillBody, { paddingBottom: keyboard.covered }]} collapsable={false}>
+          <View {...holdTouch} style={[styles.body, tall && styles.fillBody]}>
+            <SheetScroll.Provider value={reportScroll}>{shown.current.children}</SheetScroll.Provider>
+          </View>
         </View>
       </Animated.View>
       {dialogs}
-    </KeyboardAvoidingView>
+    </View>
   );
 
   if (page) return content;

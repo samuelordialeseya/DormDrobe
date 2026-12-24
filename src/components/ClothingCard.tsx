@@ -1,8 +1,8 @@
 import React, { useRef, useEffect } from 'react';
-import { View, Text, StyleSheet, Animated, Image } from 'react-native';
+import { View, Text, StyleSheet, Animated, Easing, Image, useWindowDimensions } from 'react-native';
 import { ClothingItem, Status, isSockItem, isIntimatesItem } from '../types/wardrobe';
 import StatusBadge from './StatusBadge';
-import PressableScale from './PressableScale';
+import PressableScale, { HOLD_MS } from './PressableScale';
 import IntimatesMockupBadge from './IntimatesMockupBadge';
 import { Colors, FontSize, Radii, Spacing } from '../theme/theme';
 import { CategoryIcon, LocationIcon, Check } from './AppIcons';
@@ -11,9 +11,28 @@ import { useRewearPrompt } from './RewearPromptModal';
 import haptics from '../utils/haptics';
 import { prefersReducedMotion } from '../utils/useReducedMotion';
 
+/** A place on the screen. */
+export interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** A held card: where it is, and a way to take it off the list while its big version shows. */
+export interface HeldCard extends Rect {
+  hide: (hidden: boolean) => void;
+}
+
+/** A card swells a little while it is held, until it opens. */
+export const HELD_SCALE = 1.025;
+const CARD_GAP = 10;
+
 interface Props {
   item: ClothingItem;
   onPress?: () => void;
+  /** Holding the card */
+  onHold?: (card: HeldCard) => void;
   selectable?: boolean;
   selected?: boolean;
   onToggleSelect?: () => void;
@@ -23,6 +42,8 @@ interface Props {
   showQuickAction?: boolean;
   /** Hide the location badge (useful when the list is already scoped to one place) */
   hideLocation?: boolean;
+  /** A bigger picture and name, for browsing */
+  large?: boolean;
 }
 
 const COLOR_MAP: Record<string, string> = {
@@ -44,7 +65,7 @@ const COLOR_MAP: Record<string, string> = {
   beige: '#D4C4A8',
 };
 
-function resolveColor(colorStr: string): string {
+export function resolveColor(colorStr: string): string {
   return COLOR_MAP[colorStr.toLowerCase()] ?? '#636366';
 }
 
@@ -69,13 +90,18 @@ function locationColors(location: ClothingItem['location']) {
 export default function ClothingCard({
   item,
   onPress,
+  onHold,
   selectable = false,
   selected = false,
   onToggleSelect,
   delay = 0,
   showQuickAction = false,
   hideLocation = false,
+  large = false,
 }: Props) {
+  const narrow = useWindowDimensions().width < 360;
+  const thumb = large ? (narrow ? 64 : 72) : 56;
+  const thumbSize = { width: thumb, height: thumb };
   const { getLocationLabel, advanceItemStatus, wearItemAgain } = useWardrobe();
   const { requestWear, rewearModal } = useRewearPrompt();
   // Entrance animation: immediate if delay is 0/undefined, crisp entrance if staggered
@@ -103,6 +129,27 @@ export default function ClothingCard({
     }
   }, []);
 
+  const holds = !!onHold && !selectable;
+  const place = useRef<React.ComponentRef<typeof View>>(null);
+  const held = useRef(new Animated.Value(0)).current;
+  const lit = useRef(new Animated.Value(0)).current;
+  const shown = useRef(new Animated.Value(1)).current;
+  const pressIn = () => {
+    lit.setValue(1);
+    Animated.timing(lit, { toValue: 0, delay: 160, duration: 160, useNativeDriver: true }).start();
+    if (prefersReducedMotion()) return;
+    Animated.timing(held, { toValue: 1, duration: HOLD_MS, easing: Easing.inOut(Easing.quad), useNativeDriver: true }).start();
+  };
+  const pressOut = () => {
+    Animated.timing(lit, { toValue: 0, duration: 120, useNativeDriver: true }).start();
+    Animated.spring(held, { toValue: 0, tension: 300, friction: 22, useNativeDriver: true }).start();
+  };
+  const hold = () => {
+    haptics.hold();
+    place.current?.measureInWindow((x, y, width, height) =>
+      onHold?.({ x, y, width, height: height - CARD_GAP, hide: (hidden) => shown.setValue(hidden ? 0 : 1) }));
+  };
+
   // Selection pulse animation
   const selectAnim = useRef(new Animated.Value(selected ? 1 : 0)).current;
   useEffect(() => {
@@ -124,191 +171,205 @@ export default function ClothingCard({
 
   return (
     <Animated.View style={{ opacity, transform: [{ translateY }] }}>
-      <View style={[styles.card, selected && styles.selectedCard]}>
-        {/* Specular top edge */}
-        <View style={styles.specular} />
-
-        {/* The quick buttons sit beside this area, not inside it: a button can't hold buttons. */}
-        <PressableScale
-          onPress={selectable ? onToggleSelect : onPress}
-          scaleTo={0.97}
-          style={styles.main}
-          accessibilityRole={selectable ? 'checkbox' : 'button'}
-          accessibilityState={selectable ? { checked: selected } : undefined}
+      {/* Never swells itself, so it can be measured at any moment */}
+      <View ref={place} collapsable={false}>
+        <Animated.View
+          style={[
+            styles.card,
+            large && styles.cardLarge,
+            selected && styles.selectedCard,
+            { opacity: shown, transform: [{ scale: held.interpolate({ inputRange: [0, 1], outputRange: [1, HELD_SCALE] }) }] },
+          ]}
         >
-          {/* Thumbnail */}
-          <View style={[styles.thumb, selected && styles.thumbSelected]}>
-            <View style={styles.thumbInner}>
-              {isIntimatesItem(item) ? (
-                <IntimatesMockupBadge
-                  item={item}
-                  variant="thumb"
-                  size={56}
-                  style={{ width: '100%', height: '100%', borderWidth: 0, backgroundColor: 'transparent' }}
-                />
-              ) : item.imageUrl ? (
-                <Image
-                  source={{ uri: item.imageUrl }}
-                  style={styles.thumbImg}
-                  resizeMode="cover"
-                />
-              ) : (
-                <CategoryIcon
-                  category={isSockItem(item) ? 'socks' : item.category}
-                  size={24}
-                  color={Colors.textSecondary}
-                />
+          {/* Specular top edge */}
+          <View style={styles.specular} />
+
+          {/* The quick buttons sit beside this area, not inside it: a button can't hold buttons. */}
+          <PressableScale
+            onPress={selectable ? onToggleSelect : onPress}
+            onLongPress={holds ? hold : undefined}
+            onPressIn={holds ? pressIn : undefined}
+            onPressOut={holds ? pressOut : undefined}
+            scaleTo={holds ? 1 : 0.97}
+            style={styles.main}
+            accessibilityRole={selectable ? 'checkbox' : 'button'}
+            accessibilityState={selectable ? { checked: selected } : undefined}
+          >
+            {/* Thumbnail */}
+            <View style={[styles.thumb, thumbSize, large && styles.thumbLarge, selected && styles.thumbSelected]}>
+              <View style={[styles.thumbInner, thumbSize]}>
+                {isIntimatesItem(item) ? (
+                  <IntimatesMockupBadge
+                    item={item}
+                    variant="thumb"
+                    size={thumb}
+                    style={{ width: '100%', height: '100%', borderWidth: 0, backgroundColor: 'transparent' }}
+                  />
+                ) : item.imageUrl ? (
+                  <Image
+                    source={{ uri: item.imageUrl }}
+                    style={thumbSize}
+                    resizeMode="cover"
+                  />
+                ) : (
+                  <CategoryIcon
+                    category={isSockItem(item) ? 'socks' : item.category}
+                    size={large ? 32 : 24}
+                    color={Colors.textSecondary}
+                  />
+                )}
+              </View>
+              <View
+                style={[
+                  styles.colorSwatch,
+                  { backgroundColor: resolveColor(item.color) },
+                ]}
+              />
+              {selectable && (
+                <Animated.View
+                  style={[
+                    styles.checkbox,
+                    selected && styles.checkboxActive,
+                    { transform: [{ scale: checkScale }] },
+                  ]}
+                >
+                  {selected && (
+                    <Check size={12} color="#FFFFFF" strokeWidth={3} />
+                  )}
+                </Animated.View>
               )}
             </View>
-            <View
-              style={[
-                styles.colorSwatch,
-                { backgroundColor: resolveColor(item.color) },
-              ]}
-            />
-            {selectable && (
-              <Animated.View
-                style={[
-                  styles.checkbox,
-                  selected && styles.checkboxActive,
-                  { transform: [{ scale: checkScale }] },
-                ]}
-              >
-                {selected && (
-                  <Check size={12} color="#FFFFFF" strokeWidth={3} />
-                )}
-              </Animated.View>
-            )}
-          </View>
 
-          {/* Info */}
-          <View style={styles.info}>
-            <View style={styles.nameRow}>
-              <Text style={styles.name} numberOfLines={2}>
-                {item.name}
-              </Text>
-            </View>
-
-            {(item.brand || item.isUniformWhiteTee) && (
+            {/* Info */}
+            <View style={[styles.info, large && styles.infoLarge]}>
               <View style={styles.nameRow}>
-                {item.brand && (
-                  <Text style={styles.brand} numberOfLines={1}>
-                    {item.brand}
-                  </Text>
-                )}
-                {item.isUniformWhiteTee && (
-                  <View style={styles.uniformBadge}>
-                    <Text style={styles.uniformText}>Uniform</Text>
+                <Text style={[styles.name, large && styles.nameLarge]} numberOfLines={2}>
+                  {item.name}
+                </Text>
+              </View>
+
+              {(item.brand || item.isUniformWhiteTee) && (
+                <View style={styles.nameRow}>
+                  {item.brand && (
+                    <Text style={styles.brand} numberOfLines={1}>
+                      {item.brand}
+                    </Text>
+                  )}
+                  {item.isUniformWhiteTee && (
+                    <View style={styles.uniformBadge}>
+                      <Text style={styles.uniformText}>Uniform</Text>
+                    </View>
+                  )}
+                </View>
+              )}
+
+              <View style={[styles.footer, large && styles.footerLarge]}>
+                <StatusBadge status={item.status} wearCount={item.wearCount} size="sm" />
+                {!hideLocation && (
+                  <View
+                    style={[
+                      styles.locBadge,
+                      { backgroundColor: loc.bg, borderColor: loc.border },
+                    ]}
+                  >
+                    <LocationIcon
+                      location={item.location}
+                      size={11}
+                      color={loc.fg}
+                      strokeWidth={2}
+                      style={{ flexShrink: 0 }}
+                    />
+                    <Text style={[styles.location, { color: loc.fg }]} numberOfLines={1}>
+                      {getLocationLabel(item.location)}
+                    </Text>
                   </View>
                 )}
               </View>
-            )}
+            </View>
+          </PressableScale>
 
-            <View style={styles.footer}>
-              <StatusBadge status={item.status} wearCount={item.wearCount} size="sm" />
-              {!hideLocation && (
+          {/* 1-tap status action (Wear / To Laundry / Mark Clean) */}
+          {quick && item.status === 'worn' ? (
+            // Worn pieces: re-wear (asks first) or send to laundry
+            <View style={styles.quickStack}>
+              <PressableScale
+                onPress={() =>
+                  requestWear({
+                    items: [item],
+                    onConfirm: () => wearItemAgain(item.id),
+                  })
+                }
+                scaleTo={0.92}
+                hitHeight={36}
+                accessibilityLabel={`Wear again ${item.name}`}
+                style={styles.quickWrapStacked}
+              >
                 <View
                   style={[
-                    styles.locBadge,
-                    { backgroundColor: loc.bg, borderColor: loc.border },
+                    styles.quickBtn,
+                    styles.quickBtnCompact,
+                    {
+                      backgroundColor: Colors.statusWorn + '12',
+                      borderColor: Colors.statusWorn + '55',
+                    },
                   ]}
                 >
-                  <LocationIcon
-                    location={item.location}
-                    size={11}
-                    color={loc.fg}
-                    strokeWidth={2}
-                    style={{ flexShrink: 0 }}
-                  />
-                  <Text style={[styles.location, { color: loc.fg }]} numberOfLines={1}>
-                    {getLocationLabel(item.location)}
+                  <Text style={[styles.quickBtnText, { color: Colors.statusWorn }]} numberOfLines={1}>
+                    Wear again
                   </Text>
                 </View>
-              )}
-            </View>
-          </View>
-        </PressableScale>
-
-        {/* 1-tap status action (Wear / To Laundry / Mark Clean) */}
-        {quick && item.status === 'worn' ? (
-          // Worn pieces: re-wear (asks first) or send to laundry
-          <View style={styles.quickStack}>
-            <PressableScale
-              onPress={() =>
-                requestWear({
-                  items: [item],
-                  onConfirm: () => wearItemAgain(item.id),
-                })
-              }
-              scaleTo={0.92}
-              hitHeight={36}
-              accessibilityLabel={`Wear again ${item.name}`}
-              style={styles.quickWrapStacked}
-            >
-              <View
-                style={[
-                  styles.quickBtn,
-                  styles.quickBtnCompact,
-                  {
-                    backgroundColor: Colors.statusWorn + '12',
-                    borderColor: Colors.statusWorn + '55',
-                  },
-                ]}
+              </PressableScale>
+              <PressableScale
+                onPress={() => { haptics.light(); advanceItemStatus(item.id); }}
+                scaleTo={0.92}
+                hitHeight={36}
+                accessibilityLabel={`${quick.label} ${item.name}`}
+                style={styles.quickWrapStacked}
               >
-                <Text style={[styles.quickBtnText, { color: Colors.statusWorn }]} numberOfLines={1}>
-                  Wear again
-                </Text>
-              </View>
-            </PressableScale>
-            <PressableScale
-              onPress={() => { haptics.light(); advanceItemStatus(item.id); }}
-              scaleTo={0.92}
-              hitHeight={36}
-              accessibilityLabel={`${quick.label} ${item.name}`}
-              style={styles.quickWrapStacked}
-            >
-              <View
-                style={[
-                  styles.quickBtn,
-                  styles.quickBtnCompact,
-                  {
-                    backgroundColor: quick.color + '12',
-                    borderColor: quick.color + '55',
-                  },
-                ]}
-              >
-                <Text style={[styles.quickBtnText, { color: quick.color }]} numberOfLines={1}>
-                  {quick.label}
-                </Text>
-              </View>
-            </PressableScale>
-          </View>
-        ) : (
-          quick && (
-            <PressableScale
-              onPress={() => { haptics.light(); advanceItemStatus(item.id); }}
-              scaleTo={0.92}
-              accessibilityLabel={`${quick.label} ${item.name}`}
-              style={styles.quickWrap}
-            >
-              <View
-                style={[
-                  styles.quickBtn,
-                  quick.filled
-                    ? { backgroundColor: quick.color, borderColor: quick.color }
-                    : { backgroundColor: quick.color + '12', borderColor: quick.color + '55' },
-                ]}
-              >
-                <Text
-                  style={[styles.quickBtnText, { color: quick.filled ? '#FFFFFF' : quick.color }]}
-                  numberOfLines={1}
+                <View
+                  style={[
+                    styles.quickBtn,
+                    styles.quickBtnCompact,
+                    {
+                      backgroundColor: quick.color + '12',
+                      borderColor: quick.color + '55',
+                    },
+                  ]}
                 >
-                  {quick.label}
-                </Text>
-              </View>
-            </PressableScale>
-          )
-        )}
+                  <Text style={[styles.quickBtnText, { color: quick.color }]} numberOfLines={1}>
+                    {quick.label}
+                  </Text>
+                </View>
+              </PressableScale>
+            </View>
+          ) : (
+            quick && (
+              <PressableScale
+                onPress={() => { haptics.light(); advanceItemStatus(item.id); }}
+                scaleTo={0.92}
+                accessibilityLabel={`${quick.label} ${item.name}`}
+                style={styles.quickWrap}
+              >
+                <View
+                  style={[
+                    styles.quickBtn,
+                    quick.filled
+                      ? { backgroundColor: quick.color, borderColor: quick.color }
+                      : { backgroundColor: quick.color + '12', borderColor: quick.color + '55' },
+                  ]}
+                >
+                  <Text
+                    style={[styles.quickBtnText, { color: quick.filled ? '#FFFFFF' : quick.color }]}
+                    numberOfLines={1}
+                  >
+                    {quick.label}
+                  </Text>
+                </View>
+              </PressableScale>
+            )
+          )}
+          {holds && <Animated.View style={[styles.lit, { opacity: lit }]} pointerEvents="none" />}
+        </Animated.View>
       </View>
       {item.status === 'worn' && rewearModal}
     </Animated.View>
@@ -331,7 +392,15 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     elevation: 2,
   },
+  cardLarge: {
+    marginBottom: CARD_GAP,
+  },
+  lit: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(20, 20, 19, 0.07)',
+  },
   main: {
+    userSelect: 'none', // holding a card must not select its words
     flex: 1,
     minWidth: 0,
     flexDirection: 'row',
@@ -352,8 +421,6 @@ const styles = StyleSheet.create({
     zIndex: 5,
   },
   thumb: {
-    width: 56,
-    height: 56,
     borderRadius: Radii.md,
     backgroundColor: Colors.bgSubtle,
     borderWidth: 1,
@@ -363,21 +430,18 @@ const styles = StyleSheet.create({
     position: 'relative',
     overflow: 'visible',
   },
+  thumbLarge: {
+    marginRight: 10, // leaves room for the status and place side by side
+  },
   thumbSelected: {
     borderColor: Colors.accent,
   },
   thumbInner: {
-    width: 56,
-    height: 56,
     borderRadius: Radii.md - 1,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: Colors.bgSubtle,
-  },
-  thumbImg: {
-    width: 56,
-    height: 56,
   },
   colorSwatch: {
     position: 'absolute',
@@ -416,6 +480,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 1,
   },
+  infoLarge: {
+    justifyContent: 'center',
+    gap: Spacing.xs,
+  },
   nameRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -428,6 +496,9 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     letterSpacing: -0.2,
     flexShrink: 1,
+  },
+  nameLarge: {
+    fontSize: FontSize.body,
   },
   uniformBadge: {
     backgroundColor: Colors.locBatangasBg,
@@ -454,6 +525,9 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 6,
     marginTop: 2,
+  },
+  footerLarge: {
+    gap: Spacing.xs,
   },
   locBadge: {
     maxWidth: '100%',

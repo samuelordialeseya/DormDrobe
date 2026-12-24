@@ -326,6 +326,61 @@ await run('sheets', {
     } finally { await phone.close() }
   },
 
+  async 'a sheet stays still while the keyboard opens and closes'({context, server}) {
+    for (const kind of ['iPhone', 'Android']) {
+      const phone = await context.browser().newContext({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true})
+      try {
+        const page = await phone.newPage()
+        // Android makes the page shorter. An iPhone covers it, and only reports a shorter view.
+        if (kind === 'iPhone') await page.addInitScript(() => {
+          const view = Object.assign(new EventTarget(), {width: 390, height: 844, offsetTop: 0, offsetLeft: 0, pageTop: 0, pageLeft: 0, scale: 1})
+          Object.defineProperty(window, 'visualViewport', {value: view})
+          window.keyboard = height => { view.height = 844 - height; view.dispatchEvent(new Event('resize')) }
+        })
+        const app = drive(page, server.origin)
+        await app.seed({clothing: [item('1', 'Shirt'), item('2', 'Jeans', {category: 'bottoms'})]})
+        const keyboard = async height => {
+          if (kind === 'iPhone') await page.evaluate(height => keyboard(height), height)
+          else await page.setViewportSize({width: 390, height: 844 - height})
+        }
+        const cases = {
+          'Outfit name': async () => { await app.tab('Outfits'); await app.text('Fit Gen').click(); await app.text('Save').click() },
+          'Dorm name': async () => { await app.tab('Settings'); await page.getByRole('button', {name: /^Dorm/}).filter({visible: true}).click() },
+        }
+        for (const [label, show] of Object.entries(cases)) {
+          await show()
+          const field = page.getByLabel(label, {exact: true}), button = sheet(app).getByText(/^Save( Outfit)?$/).last()
+          await field.waitFor()
+          assert.ok(await field.evaluate(e => e === document.activeElement), 'ready to type')
+          // Every frame from here: the slide up, with the keyboard arriving in the middle of it
+          await field.evaluate(e => {
+            window.tops = []
+            const look = () => { if (!e.isConnected) return; tops.push(e.getBoundingClientRect().top); requestAnimationFrame(look) }
+            look()
+          })
+          await page.waitForTimeout(80); await keyboard(336); await settle(app, 600)
+          const sliding = await page.evaluate(() => tops.splice(0))
+          assert.ok(sliding.every((top, i) => !i || top <= sliding[i - 1] + 0.5), `${kind}, ${label}: only moves up while opening`)
+          const box = await button.boundingBox()
+          assert.ok(box.y + box.height < 844 - 336, `${kind}, ${label}: the button is above the keyboard`)
+          for (const height of [0, 300, 336, 0]) { await keyboard(height); await settle(app, 150) }
+          const still = await page.evaluate(() => tops)
+          assert.ok(Math.max(...still) - Math.min(...still) < 1, `${kind}, ${label}: moved ${Math.round(Math.max(...still) - Math.min(...still))}px`)
+          await page.keyboard.press('Escape'); await settle(app)
+          if (label === 'Outfit name') await page.getByLabel('Close Fit Gen').click()
+        }
+        // A field further down scrolls into view inside the sheet, which stays where it is
+        await app.tab('Closet'); await app.text('Shirt').click(); await settle(app)
+        const top = async () => (await sheet(app).getByLabel('Close', {exact: true}).boundingBox()).y
+        const before = await top()
+        await page.getByLabel('Edit notes').click(); await keyboard(336); await settle(app, 700)
+        const notes = await page.getByLabel('Notes', {exact: true}).boundingBox()
+        assert.ok(notes.y + notes.height < 844 - 336, `${kind}: the notes are above the keyboard`)
+        assert.ok(Math.abs(await top() - before) < 1, `${kind}: the garment sheet stays still`)
+      } finally { await phone.close() }
+    }
+  },
+
   async 'the Next key moves through the fields'({open: start}) {
     const app = await (await start()).start()
     const {page} = app
@@ -441,6 +496,33 @@ await run('sheets', {
       await app.page.setViewportSize({width, height: 640}); await settle(app)
       for (const label of ['Get Dressed', 'Pack Bag', 'Add Clothes']) {
         assert.ok(await app.text(label).evaluate(el => el.scrollWidth <= el.clientWidth), `${label} is cut off at ${width}`)
+      }
+    }
+  },
+
+  async 'the top of every tab is the plain background color'({open: start}) {
+    const app = await start(), {page} = app
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', {insets: {top: 59, topMax: 59}}) // an iPhone's clock
+    await app.seed({clothing: Array.from({length: 20}, (_, i) => item(String(i), 'Shirt ' + i))})
+    /** How far the left edge, from the clock to the title, is from #F6F5F0. */
+    const off = async () => {
+      const shot = (await page.screenshot()).toString('base64')
+      return page.evaluate(async shot => {
+        const image = new Image()
+        image.src = 'data:image/png;base64,' + shot
+        await image.decode()
+        const canvas = document.createElement('canvas'), draw = canvas.getContext('2d')
+        canvas.width = 1; canvas.height = 100
+        draw.drawImage(image, -4, 0)
+        return Math.max(...draw.getImageData(0, 0, 1, 100).data.map((v, n) => Math.abs(v - [246, 245, 240, 255][n % 4])))
+      }, shot)
+    }
+    for (const place of ['batangas_dorm', 'calamba_home']) {
+      await db.put(page, {current_location: place}); await app.reload()
+      for (const tab of ['Home', 'Closet', 'Outfits', 'Settings']) {
+        await app.tab(tab); await settle(app)
+        assert.equal(await off(), 0, `${tab} at ${place}`)
       }
     }
   },

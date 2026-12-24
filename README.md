@@ -18,8 +18,8 @@ DormDrobe is a free wardrobe app for students who split their week between a dor
 - **Laundry:** pieces go Clean → Worn → In Laundry → Clean. You can wear something again before washing it, and "Wash all" marks the laundry you're looking at as clean.
 - **Pack Bag:** tap what you're bringing, or let "3-Day Weekend" pick up to 3 tops, 2 bottoms, 3 underwear and 1 pair of shoes from the clean clothes where you are.
 - **Unpack:** when you arrive, move everything out of the bag at once. If some of it is worn, you choose whether to mark it clean, send it to laundry or leave it as is.
-- **Outfits:** roll a random mix of 2 to 6 pieces in Fit Gen, or choose step by step in Guided Fit. Save looks to the Lookbook, see whether each one is ready where you are, and look back at what you wore in the Wear Log.
-- **Add clothes:** take a photo or choose one from your gallery. The web version can also remove a plain background, right on your device. School uniform pieces can have their own tag.
+- **Outfits:** see a whole outfit at once in Fit Gen. Shuffle a random mix, swipe a piece to change it, and add a jacket, accessory, socks or underwear if you like. Or choose step by step in Guided Fit. Save looks to the Lookbook, see whether each one is ready where you are, and look back at what you wore in the Wear Log.
+- **Add clothes:** take a photo or choose one from your gallery. DormDrobe can also remove the background, right on your device. School uniform pieces can have their own tag.
 
 Underwear and socks appear as drawn badges, never as photos.
 
@@ -49,7 +49,7 @@ npm start
 
 Install a version of Expo Go that supports Expo SDK 58 and connect your phone to the same network as your computer. Then scan the QR code with the Camera app on iPhone, or from inside Expo Go on Android.
 
-Expo Go is handy for trying things out, but the web version is the main one. In Expo Go, background removal and restoring a backup aren't available, and the sample photos load from the internet.
+Expo Go is handy for trying things out, but the web version is the main one. In Expo Go, restoring a backup isn't available, and the sample photos load from the internet.
 
 **Production build**
 
@@ -77,7 +77,12 @@ npm test
 | `back` | The Back button and questions about unsaved work |
 | `social` | Links opened inside Messenger, Facebook, Instagram and TikTok |
 | `sheets` | Sheets, tabs, messages and the keyboard |
+| `native` | Pulling sheets down and removing backgrounds in Expo Go, replayed without a phone |
+| `cutout` | How well backgrounds are removed, and doing it in Add Item |
+| `fitgen` | Shuffling, swiping, keeping and saving outfits in Fit Gen |
 | `screens` | Accessibility and layout on every screen, at three sizes |
+
+Phones use a generated copy of the background remover: run `npm run cutout` after changing `src/utils/cutout.ts`.
 
 After a build, you can run only the groups you need, for example `node tests/all.mjs data photos`. `npm run test:pwa` repeats the smoke check with the real hosting headers and needs the Firebase CLI.
 

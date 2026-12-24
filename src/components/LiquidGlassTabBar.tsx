@@ -21,6 +21,7 @@ import { useWardrobe } from '../context/WardrobeContext';
 import { BackLevel, useBackLayer } from '../utils/backLayers';
 import useKeyboard from '../utils/keyboard';
 import { registerTabs, rememberTab } from '../utils/tabs';
+import { TAB_BAR_HEIGHT as BAR_H, tabBarBottom } from '../utils/tabBar';
 
 type TabDef = {
   name: string;
@@ -36,7 +37,6 @@ const TABS: TabDef[] = [
 ];
 
 const PILL_H = 46;
-const BAR_H = 66;
 const H_PAD = 18;       // outerContainer paddingHorizontal
 const BAR_PAD = 6;      // glassBar paddingHorizontal
 const PILL_TOP = (BAR_H - PILL_H) / 2;
@@ -209,7 +209,7 @@ export default function LiquidGlassTabBar({
     <View
       style={[
         styles.outerContainer,
-        { paddingBottom: Math.max(insets.bottom, 12) + 6 },
+        { paddingBottom: tabBarBottom(insets.bottom) },
       ]}
       pointerEvents="box-none"
     >

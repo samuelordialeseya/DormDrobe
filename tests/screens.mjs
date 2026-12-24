@@ -106,15 +106,23 @@ const screens = [
   ['add-discard', async a => { await a.page.getByPlaceholder(/Airism/).fill('Draft'); await a.page.getByRole('button', {name: 'Close', exact: true}).last().click() },
     a => a.answer('Discard')],
   ['outfits', a => a.tab('Outfits')],
-  ['fit-gen', a => a.text('Fit Gen').click()],
+  ['fit-gen', async a => { await a.text('Fit Gen').click(); await a.text('Shuffle').click(); await a.page.waitForTimeout(400) }],
+  ['fit-gen-choose', a => a.page.getByRole('button', {name: /^Top:/}).click(), a => a.page.keyboard.press('Escape')],
+  ['fit-gen-add', a => a.page.getByLabel('Add to this outfit').click(), async a => {
+    for (const extra of ['Jacket', 'Accessory', 'Socks', 'Underwear']) {
+      if (extra !== 'Jacket') await a.page.getByLabel('Add to this outfit').click()
+      await a.page.getByRole('dialog').getByText(extra, {exact: true}).click(); await a.page.waitForTimeout(400)
+    }
+  }],
+  ['fit-gen-all', async a => { await a.page.getByRole('button', {name: /^Underwear:/}).waitFor() }],
+  ['fit-gen-filter', a => a.page.getByRole('button', {name: /^Filter: /}).filter({visible: true}).click(), a => a.page.keyboard.press('Escape')],
   ['fit-gen-save', a => a.text('Save').click(), async a => { await a.page.keyboard.press('Escape') }],
-  ['lookbook', a => a.page.getByText(/^Lookbook/).first().click()],
+  ['lookbook', async a => { await a.page.getByLabel('Close Fit Gen').click(); await a.page.getByText(/^Lookbook/).first().click() }],
   ['wear-log', async a => { await a.page.getByText('Wear This').first().click(); await a.page.getByText(/^Wear Log/).first().click() },
     // The message with Undo briefly covers the bottom of the next screen.
     a => a.page.getByRole('status').waitFor({state: 'hidden', timeout: 10000})],
   ['guided', async a => {
     await a.page.getByRole('tab', {name: 'Get Dressed'}).click()
-    if (await a.page.getByText('← Modes').isVisible()) await a.page.getByText('← Modes').click()
     await a.text('Guided Fit').click()
   }],
   ['guided-pick', async a => {

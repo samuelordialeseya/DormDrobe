@@ -13,6 +13,7 @@ import { FontSize, Radii, Spacing } from '../theme/theme';
 import { Check, AlertTriangle, ChevronRight, Info } from './AppIcons';
 import haptics from '../utils/haptics';
 import useKeyboard from '../utils/keyboard';
+import { tabBarTop } from '../utils/tabBar';
 import { switchTab, useCanGo } from '../utils/tabs';
 import type { Destination } from '../utils/destinations';
 
@@ -78,7 +79,7 @@ export default function SonnerToast({ toast, onDismiss }: Props) {
   // Just above the tab bar, or above the keyboard while typing
   const bottomOffset = keyboard.open
     ? keyboard.covered + 12
-    : Math.max(insets.bottom, 12) + 86 + raised;
+    : tabBarTop(insets.bottom) + 14 + raised;
 
   useEffect(() => {
     if (toast) {

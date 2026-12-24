@@ -7,7 +7,6 @@ import {
   Share,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,13 +14,14 @@ import app from '../../app.json';
 import { useWardrobe } from '../context/WardrobeContext';
 import { DEFAULT_LOCATION_NAMES, Location } from '../types/wardrobe';
 import { useScrollToTopOnTab } from '../utils/tabs';
+import { tabBarTop } from '../utils/tabBar';
 import { toCloset, toSettings } from '../utils/destinations';
 import { restartApp } from '../utils/backLayers';
 import { AppStorage, isStoragePersisted, requestPersistentStorage } from '../utils/storage';
 import { Colors, FontSize, Radii, Spacing } from '../theme/theme';
 import ScreenHeader from '../components/ScreenHeader';
 import PressableScale from '../components/PressableScale';
-import Sheet, { SheetCloseButton, SheetHeader, SheetScrollView } from '../components/Sheet';
+import Sheet, { SheetCloseButton, SheetHeader, SheetScrollView, SheetTextInput } from '../components/Sheet';
 import { ScreenDialog } from '../components/ConfirmDialog';
 import DormDrobeLogo from '../components/DormDrobeLogo';
 import { ToastConfig } from '../components/SonnerToast';
@@ -254,11 +254,11 @@ export default function SettingsScreen() {
     <View style={styles.container}>
       <SafeAreaView style={styles.safe} edges={['top']}>
         {/* Anchored header: never scrolls away */}
-        <ScreenHeader title="Settings" subtitle="Your wardrobe, privacy and support" />
+        <ScreenHeader title="Settings" subtitle="Your wardrobe, privacy and support" inset={Spacing.lg} />
 
         <ScrollView
           ref={scrollRef}
-          contentContainerStyle={styles.scroll}
+          contentContainerStyle={[styles.scroll, { paddingBottom: tabBarTop(insets.bottom) + Spacing.xxl }]}
           showsVerticalScrollIndicator={false}
           showsHorizontalScrollIndicator={false}
         >
@@ -350,6 +350,7 @@ export default function SettingsScreen() {
 
       <Sheet
         visible={renameOpen}
+        typing
         onClose={closeRename}
         label={`${place.label} Name`}
         header={
@@ -362,7 +363,7 @@ export default function SettingsScreen() {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingTop: Spacing.xs, paddingHorizontal: Spacing.xl, paddingBottom: insets.bottom + Spacing.xl }}
         >
-          <TextInput
+          <SheetTextInput
             style={styles.input}
             value={draft}
             onChangeText={setDraft}
@@ -371,7 +372,6 @@ export default function SettingsScreen() {
             placeholderTextColor={Colors.textTertiary}
             returnKeyType="done"
             onSubmitEditing={saveName}
-            autoFocus
           />
           {renameFailed && (
             <Text style={styles.error} accessibilityRole="alert">
@@ -394,7 +394,7 @@ export default function SettingsScreen() {
           </SheetHeader>
         }
       >
-        <SheetScrollView contentContainerStyle={{ paddingHorizontal: Spacing.lg, paddingBottom: insets.bottom + Spacing.xl }}>
+        <SheetScrollView contentContainerStyle={{ paddingHorizontal: Spacing.xl, paddingBottom: insets.bottom + Spacing.xl }}>
           <Group>
             <Row label="Total Pieces" value={items.length} valueColor={Colors.textPrimary} />
             <Row label="Clean & Ready" value={countItems({ status: 'clean' })} valueColor={Colors.statusClean} />
@@ -527,6 +527,9 @@ function Row({ label, detail, value, valueColor, icon, onPress, href, chevron = 
   );
 }
 
+/** Lines titles and notes up with the text in the rows: the row's padding and the card's border. */
+const TEXT_INSET = Spacing.lg + 1;
+
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.bgBase },
   safe: { flex: 1 },
@@ -535,18 +538,17 @@ const styles = StyleSheet.create({
   scroll: {
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.md,
-    paddingBottom: 130,
   },
 
   // ── Groups and rows ──
   group: {
-    marginBottom: Spacing.xl,
+    marginBottom: Spacing.xxl, // clearly more than the gap to a group's own title and note
   },
   groupTitle: {
     color: Colors.textTertiary,
     fontSize: FontSize.subhead,
     fontWeight: '600',
-    marginHorizontal: Spacing.lg,
+    marginHorizontal: TEXT_INSET,
     marginBottom: Spacing.sm,
   },
   groupCard: {
@@ -559,7 +561,7 @@ const styles = StyleSheet.create({
     color: Colors.textTertiary,
     fontSize: FontSize.subhead,
     lineHeight: 18,
-    marginHorizontal: Spacing.lg,
+    marginHorizontal: TEXT_INSET,
     marginTop: Spacing.sm,
   },
   divider: {
@@ -572,7 +574,7 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     minHeight: 52,
     paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.sm,
+    paddingVertical: Spacing.md,
     borderRadius: Radii.lg, // same as the card, so neither the highlight nor the focus ring pokes out
   },
   rowPressed: {
@@ -590,7 +592,7 @@ const styles = StyleSheet.create({
     color: Colors.textTertiary,
     fontSize: FontSize.subhead,
     lineHeight: 18,
-    marginTop: 1,
+    marginTop: 2,
   },
   rowButton: {
     flexShrink: 0,

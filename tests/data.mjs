@@ -350,9 +350,8 @@ await run('data', {
     const {page} = app
     const seen = text => page.getByText(text).filter({visible: true})
     const noOldName = async where => assert.equal(await seen(/transit bag/i).count(), 0, where)
-    await seen('Pack Weekend Duffel in one checklist').waitFor()
     await noOldName('Home')
-    await seen('Pack Weekend Duffel in one checklist').click()
+    await seen('Pack Bag').click()
     await page.getByRole('dialog', {name: 'Pack Bag'}).getByText(/^Select all/).click()
     await seen('Put 1 item in Weekend Duffel').waitFor()
     await noOldName('Pack Bag')
@@ -363,6 +362,52 @@ await run('data', {
     await page.getByLabel('Add clothing').click()
     await page.getByRole('dialog', {name: 'Add Item'}).getByRole('button', {name: 'Weekend Duffel'}).waitFor()
     await noOldName('Add Item')
+  },
+
+  async 'Closet laundry actions respect filters, location, wear counts and Undo'({open}) {
+    const seeded = [
+      item('d1', 'Dorm Worn Tee', {category: 'tops', status: 'worn', wearCount: 2}),
+      item('d2', 'Dorm Worn Jeans', {category: 'bottoms', status: 'worn', wearCount: 3}),
+      item('d3', 'Dorm Laundry Polo', {category: 'tops', status: 'in_laundry', wearCount: 1}),
+      item('d4', 'Dorm Clean Shirt', {category: 'tops', status: 'clean', wearCount: 0}),
+      item('h1', 'Home Worn Tee', {category: 'tops', location: 'calamba_home', status: 'worn', wearCount: 4}),
+      item('h2', 'Home Laundry Pants', {category: 'bottoms', location: 'calamba_home', status: 'in_laundry', wearCount: 2}),
+      item('b1', 'Bag Worn Hoodie', {category: 'tops', location: 'in_transit_bag', status: 'worn', wearCount: 2}),
+    ]
+    const app = await (await open()).seed({clothing: seeded}), {page} = app
+    const snap = async () => Object.fromEntries((await db.items(page)).map(i => [i.id, [i.status, i.wearCount]]))
+    const initial = await snap()
+    const undo = async () => { await page.getByRole('status').getByText('Undo', {exact: true}).click(); await page.waitForTimeout(400) }
+
+    await app.tab('Closet')
+    await page.getByRole('tab', {name: /^Laundry/}).click(); await page.waitForTimeout(300)
+
+    // Filter to Tops: only visible tops at Batangas Dorm should change
+    await page.getByRole('button', {name: 'Filter', exact: true}).click(); await page.waitForTimeout(300)
+    await page.getByRole('dialog').getByText('Tops', {exact: true}).click()
+    await page.getByRole('dialog').getByText('Show 2 pieces', {exact: true}).click(); await page.waitForTimeout(300)
+
+    await app.text('Worn → Laundry (1)').click(); await page.waitForTimeout(400)
+    assert.deepEqual(await snap(), {...initial, d1: ['in_laundry', 2]}, 'filtered Worn -> Laundry keeps wear count and leaves others alone')
+    await undo()
+    assert.deepEqual(await snap(), initial, 'Undo restores filtered Worn -> Laundry')
+
+    await app.text('Wash all → Clean (2)').click(); await page.waitForTimeout(400)
+    assert.deepEqual(await snap(), {...initial, d1: ['clean', 0], d3: ['clean', 0]}, 'filtered Wash all resets wear counts for listed tops only')
+    await undo()
+    assert.deepEqual(await snap(), initial, 'Undo restores each washed piece to its own status and wear count')
+
+    // Clear filter: all dirty items at Batangas Dorm change, never Home or Transit Bag
+    await page.getByLabel('Remove filter Tops').click(); await page.waitForTimeout(300)
+    await app.text('Worn → Laundry (2)').click(); await page.waitForTimeout(400)
+    assert.deepEqual(await snap(), {...initial, d1: ['in_laundry', 2], d2: ['in_laundry', 3]}, 'unfiltered Worn -> Laundry respects location boundaries')
+    await undo()
+    assert.deepEqual(await snap(), initial, 'Undo restores unfiltered Worn -> Laundry')
+
+    await app.text('Wash all → Clean (3)').click(); await page.waitForTimeout(400)
+    assert.deepEqual(await snap(), {...initial, d1: ['clean', 0], d2: ['clean', 0], d3: ['clean', 0]}, 'unfiltered Wash all respects location boundaries')
+    await undo()
+    assert.deepEqual(await snap(), initial, 'Undo restores all washed items with exact wear counts')
   },
 
   async 'deleting all data removes every DormDrobe record and nothing else'({open}) {

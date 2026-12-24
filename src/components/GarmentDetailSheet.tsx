@@ -71,7 +71,7 @@ const COLOR_MAP: Record<string, string> = {
   beige: '#D4C4A8',
 };
 
-function formatRelativeTime(isoString: string | null): string {
+export function formatRelativeTime(isoString: string | null): string {
   if (!isoString) return 'Never worn yet';
   const diffDays = calendarDaysAgo(isoString);
   if (diffDays <= 0) return 'Worn today';
@@ -318,6 +318,7 @@ export default function GarmentDetailSheet({ item, visible, onClose, onEdit }: P
 
   return (
     <Sheet
+      typing
       visible={open}
       onClose={handleAttemptClose}
       onClosed={() => {

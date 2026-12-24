@@ -15,13 +15,15 @@ import {
  */
 export function ariaState(role?: AccessibilityRole, state?: AccessibilityState) {
   if (Platform.OS !== 'web' || !state) return {};
-  const { selected, checked, expanded } = state;
+  const { selected, checked, expanded, disabled, busy } = state;
   const toggled = checked ?? selected;
   return {
     ...(role === 'tab' && { 'aria-selected': !!selected }),
     ...((role === 'radio' || role === 'checkbox' || role === 'switch') && { 'aria-checked': toggled }),
     ...((!role || role === 'button') && toggled !== undefined && { 'aria-pressed': !!toggled }),
     ...(expanded !== undefined && { 'aria-expanded': expanded }),
+    ...(disabled !== undefined && { 'aria-disabled': !!disabled }),
+    ...(busy !== undefined && { 'aria-busy': !!busy }),
   } as object;
 }
 

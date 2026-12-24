@@ -175,6 +175,109 @@ await Promise.all([run('photos', {
     assert.deepEqual(await db.items(a.page), old)
   },
 
+  async 'Add Item waits for a photo to load, ignores outdated ones, recovers from errors and keeps it after reload'({open}) {
+    const app = await open(), {page} = app
+    await page.addInitScript(() => {
+      const decode = HTMLImageElement.prototype.decode
+      window.__delayDecodes = false
+      window.__pendingDecodes = []
+      HTMLImageElement.prototype.decode = function (...args) {
+        if (window.__delayDecodes && /^(data:image\/|blob:)/.test(this.src)) {
+          return new Promise((resolve, reject) => {
+            window.__pendingDecodes.push({resolve: () => decode.apply(this, args).then(resolve, reject), reject})
+          })
+        }
+        return decode.apply(this, args)
+      }
+    })
+    await app.seed({clothing: []})
+    await app.tab('Closet')
+    await page.getByLabel('Add clothing').click()
+    await page.getByPlaceholder(/Airism/).fill('Loaded Shirt')
+
+    const makeJpeg = (bg, fg) => page.evaluate(([bg, fg]) => {
+      const canvas = Object.assign(document.createElement('canvas'), {width: 300, height: 300})
+      const ctx = canvas.getContext('2d')
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, 300, 300)
+      if (fg) { ctx.fillStyle = fg; ctx.fillRect(75, 75, 150, 150) }
+      return canvas.toDataURL('image/jpeg', 0.92).split(',')[1]
+    }, [bg, fg])
+    const pick = async (from, name, buffer) => {
+      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), app.text(from).click()])
+      await chooser.setFiles({name, mimeType: 'image/jpeg', buffer})
+    }
+    const red = Buffer.from(await makeJpeg('#d92626'), 'base64')
+    const green = Buffer.from(await makeJpeg('#1f9d55'), 'base64')
+    const square = Buffer.from(await makeJpeg('#f2efe9', '#1d4ed8'), 'base64')
+    const centerColor = src => page.evaluate(async src => {
+      const img = new Image(); img.src = src; await img.decode()
+      const ctx = Object.assign(document.createElement('canvas'), {width: 20, height: 20}).getContext('2d')
+      ctx.drawImage(img, 0, 0, 20, 20)
+      return [...ctx.getImageData(10, 10, 1, 1).data]
+    }, src)
+
+    // Hold the first photo load: Save is disabled and shows progress
+    await page.evaluate(() => { window.__delayDecodes = true })
+    await pick('Choose Gallery', 'red.jpg', red)
+    const loadingSave = page.getByRole('button', {name: 'Loading photo…'})
+    await loadingSave.waitFor()
+    assert.equal(await loadingSave.getAttribute('aria-disabled'), 'true', 'Save is disabled while photo loads')
+    await loadingSave.click({force: true})
+    await page.waitForTimeout(250)
+    assert.equal((await db.items(page)).length, 0, 'cannot save before photo finishes loading')
+
+    // Pick a newer photo while the first is still loading, then let the older one finish
+    await page.evaluate(() => { window.__delayDecodes = false })
+    await pick('Choose Gallery', 'green.jpg', green)
+    await app.text('Remove Background').waitFor()
+    await page.getByRole('button', {name: 'Save to Wardrobe'}).waitFor()
+    await page.evaluate(() => { window.__pendingDecodes.splice(0).forEach(p => p.resolve()) })
+    await page.waitForTimeout(250)
+    const previewSrc = await page.getByRole('dialog', {name: 'Add Item'}).locator('img').first().getAttribute('src')
+    const [r, g] = await centerColor(previewSrc)
+    assert.ok(g > r + 40, `newer green photo stays selected (got rgb ${r},${g})`)
+
+    // A failed import shows a warning, keeps the existing photo and restores controls
+    await pick('Change', 'broken.jpg', Buffer.from('not a picture'))
+    await page.getByText(/can't open that photo/).waitFor()
+    assert.equal(await page.getByRole('button', {name: 'Loading photo…'}).count(), 0)
+    assert.equal(await page.getByRole('button', {name: 'Save to Wardrobe'}).getAttribute('aria-disabled'), null)
+    const afterFailSrc = await page.getByRole('dialog', {name: 'Add Item'}).locator('img').first().getAttribute('src')
+    assert.equal(afterFailSrc, previewSrc, 'existing photo stays after failed import')
+
+    // Background removal disables Save while running, and the saved cutout survives reload
+    await pick('Change', 'square.jpg', square)
+    await app.text('Remove Background').waitFor()
+    await page.evaluate(() => { window.__delayDecodes = true })
+    await app.text('Remove Background').click()
+    const removingSave = page.getByRole('button', {name: 'Removing background…'})
+    await removingSave.waitFor()
+    assert.equal(await removingSave.getAttribute('aria-disabled'), 'true', 'Save is disabled while removing background')
+    await removingSave.click({force: true})
+    await page.waitForTimeout(200)
+    assert.equal((await db.items(page)).length, 0, 'cannot save while removing background')
+    await page.evaluate(() => {
+      window.__delayDecodes = false
+      window.__pendingDecodes.splice(0).forEach(p => p.resolve())
+    })
+    await app.text('Try Again').waitFor()
+    const saveBtn = page.getByRole('button', {name: 'Save to Wardrobe'})
+    await saveBtn.waitFor()
+    assert.equal(await saveBtn.getAttribute('aria-disabled'), null)
+    await saveBtn.click()
+    await page.waitForTimeout(500)
+
+    const [saved] = await db.items(page)
+    assert.equal(saved.name, 'Loaded Shirt')
+    assert.match(saved.imageUrl, /^data:image\/png/, 'saved cutout photo')
+    await assertSplit(page, 1)
+    await app.reload()
+    const [afterReload] = await db.items(page)
+    assert.equal(afterReload.imageUrl, saved.imageUrl, 'photo persists after reload')
+    await app.tab('Closet')
+    await visiblePhoto(page, saved.imageUrl)
+  },
+
   async 'deleting all data deletes the photos'({open}) {
     const app = await (await open()).seed({clothing: old})
     await app.tab('Settings')

@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import {
   View,
   Text,
@@ -29,7 +29,8 @@ import FadeSlideIn from '../components/FadeSlideIn';
 import PressableScale from '../components/PressableScale';
 import DiscardDialog from '../components/DiscardDialog';
 import Sheet, { SheetCloseButton, SheetHeader, SheetScrollView } from '../components/Sheet';
-import { removeImageBackground } from '../utils/backgroundRemoval';
+import CutoutHost from '../components/CutoutHost';
+import { CutoutStrength, removeImageBackground } from '../utils/backgroundRemoval';
 import { persistPhoto } from '../utils/photoStorage';
 import { toPiece } from '../utils/destinations';
 import {
@@ -44,6 +45,11 @@ import {
 const CATEGORIES: Category[] = ['tops', 'bottoms', 'underwear', 'footwear', 'outerwear', 'accessories'];
 const LOCATIONS: Location[] = ['batangas_dorm', 'calamba_home', 'in_transit_bag'];
 const STATUSES: Status[] = ['clean', 'worn', 'in_laundry'];
+const CUTOUT_STRENGTHS: { key: CutoutStrength; label: string }[] = [
+  { key: 'light', label: 'Less' },
+  { key: 'normal', label: 'Normal' },
+  { key: 'strong', label: 'More' },
+];
 
 export default function AddItemScreen() {
   const navigation = useNavigation<any>();
@@ -67,13 +73,20 @@ export default function AddItemScreen() {
   const [originalUri, setOriginalUri] = useState<string | null>(editItem?.imageUrl ?? null);
   const [cutoutUri, setCutoutUri] = useState<string | null>(null);
   const [isCutoutActive, setIsCutoutActive] = useState(false);
+  const [isLoadingPhoto, setIsLoadingPhoto] = useState(false);
   const [isProcessingBg, setIsProcessingBg] = useState(false);
-  const [bgTolerance, setBgTolerance] = useState(28);
+  const [cutoutStrength, setCutoutStrength] = useState<CutoutStrength>('normal');
+  const cutoutRun = useRef(0); // a new photo or close makes an unfinished load or cutout out of date
+  const isPhotoBusy = isLoadingPhoto || isProcessingBg;
+
+  useEffect(() => () => {
+    cutoutRun.current++;
+  }, []);
 
   // What the form held when it opened, to tell whether anything was entered since
   const form = {
     name, category, color, brand, location, status, isUniform, notes, quantity,
-    photo: originalUri, isCutoutActive,
+    photo: originalUri, isCutoutActive, isLoadingPhoto,
   };
   const opened = useRef(form);
   const hasEntries = () =>
@@ -81,61 +94,78 @@ export default function AddItemScreen() {
   const [confirmDiscard, setConfirmDiscard] = useState(false);
 
   const usePhoto = async (picked: string) => {
+    const run = ++cutoutRun.current;
+    setIsLoadingPhoto(true);
+    setIsProcessingBg(false);
     try {
       // Shrinks it on web; copies it out of the picker's cache on phones
-      setOriginalUri(await persistPhoto(picked));
+      const savedUri = await persistPhoto(picked);
+      if (run !== cutoutRun.current) return;
+      setOriginalUri(savedUri);
       setCutoutUri(null);
       setIsCutoutActive(false);
+      setCutoutStrength('normal');
     } catch {
+      if (run !== cutoutRun.current) return;
       showToast({ message: "This browser can't open that photo. Try a JPEG or PNG.", type: 'warning' });
+    } finally {
+      if (run === cutoutRun.current) setIsLoadingPhoto(false);
     }
   };
 
   // Gallery Picker
   const pickFromGallery = async () => {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.8,
-    });
-    if (!result.canceled && result.assets[0]) {
-      await usePhoto(result.assets[0].uri);
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8,
+      });
+      if (!result.canceled && result.assets[0]) {
+        await usePhoto(result.assets[0].uri);
+      }
+    } catch {
+      showToast({ message: "Couldn't open your photo library. Try again.", type: 'warning' });
     }
   };
 
   // Camera Capture
   const takeWithCamera = async () => {
-    const perm = await ImagePicker.requestCameraPermissionsAsync();
-    if (!perm.granted) {
-      showToast({ message: 'Camera is blocked. Allow camera access in your browser or phone settings, or pick a photo instead.', type: 'warning' });
-      return;
-    }
-    const result = await ImagePicker.launchCameraAsync({
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.8,
-    });
-    if (!result.canceled && result.assets[0]) {
-      await usePhoto(result.assets[0].uri);
+    try {
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) {
+        showToast({ message: 'Camera is blocked. Allow camera access in your browser or phone settings, or pick a photo instead.', type: 'warning' });
+        return;
+      }
+      const result = await ImagePicker.launchCameraAsync({
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8,
+      });
+      if (!result.canceled && result.assets[0]) {
+        await usePhoto(result.assets[0].uri);
+      }
+    } catch {
+      showToast({ message: "Couldn't open the camera. Try again or pick a photo instead.", type: 'warning' });
     }
   };
 
-  const handleRemoveBackground = async (toleranceValue = bgTolerance) => {
-    if (!originalUri) return;
+  const handleRemoveBackground = async (strength = cutoutStrength) => {
+    if (!originalUri || isProcessingBg || isLoadingPhoto) return;
+    const run = ++cutoutRun.current;
     setIsProcessingBg(true);
     try {
-      const result = await removeImageBackground(originalUri, {
-        tolerance: toleranceValue,
-        feather: 14,
-      });
+      const result = await persistPhoto(await removeImageBackground(originalUri, strength));
+      if (run !== cutoutRun.current) return;
       setCutoutUri(result);
       setIsCutoutActive(true);
-      setBgTolerance(toleranceValue);
-    } catch (err) {
-      showToast({ message: "Couldn't remove the background. Try a photo with a plainer backdrop, or keep the original.", type: 'warning' });
+      setCutoutStrength(strength);
+    } catch {
+      if (run !== cutoutRun.current) return;
+      showToast({ message: "Couldn't find the garment in this photo. Try a plainer backdrop in a different color, or keep the original.", type: 'warning' });
     } finally {
-      setIsProcessingBg(false);
+      if (run === cutoutRun.current) setIsProcessingBg(false);
     }
   };
 
@@ -156,7 +186,7 @@ export default function AddItemScreen() {
   const notesField = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   const handleSave = () => {
-    if (!open) return; // already saved, sliding away
+    if (!open || isPhotoBusy) return; // already saved or still preparing photo
     if (!name.trim()) {
       showToast({ message: 'Give your clothing item a name', type: 'warning' });
       return;
@@ -296,6 +326,7 @@ export default function AddItemScreen() {
 
                 {activeImagePreview ? (
                   <View style={styles.previewContainer}>
+                    <CutoutHost />
                     <View
                       style={[
                         styles.imageFrame,
@@ -307,39 +338,43 @@ export default function AddItemScreen() {
                         style={styles.previewImage}
                         resizeMode="contain"
                       />
+                      {isLoadingPhoto && (
+                        <View style={styles.photoBusyOverlay}>
+                          <ActivityIndicator size="small" color={Colors.accent} />
+                          <Text style={styles.photoBusyText}>Loading photo…</Text>
+                        </View>
+                      )}
                     </View>
 
                     {/* Cutout Actions */}
                     <View style={styles.cutoutActions}>
                       <View style={styles.cutoutBtnRow}>
-                        {Platform.OS === 'web' && (
-                          <PressableScale
-                            onPress={() => handleRemoveBackground()}
-                            scaleTo={0.94}
-                            style={styles.removeBgBtn}
-                            disabled={isProcessingBg}
-                          >
-                            {isProcessingBg ? (
-                              <ActivityIndicator size="small" color="#FFFFFF" />
-                            ) : (
-                              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                                {cutoutUri ? (
-                                  <RotateCcw size={14} color="#FFFFFF" strokeWidth={2.2} />
-                                ) : (
-                                  <Sparkles size={14} color="#FFFFFF" strokeWidth={2.2} />
-                                )}
-                                <Text style={styles.removeBgText}>
-                                  {cutoutUri ? 'Re-Cutout' : 'Remove Background'}
-                                </Text>
-                              </View>
-                            )}
-                          </PressableScale>
-                        )}
+                        <PressableScale
+                          onPress={() => handleRemoveBackground()}
+                          scaleTo={0.94}
+                          style={[styles.removeBgBtn, isLoadingPhoto && styles.removeBgBtnDisabled]}
+                          disabled={isPhotoBusy}
+                          accessibilityState={{ disabled: isPhotoBusy, busy: isProcessingBg }}
+                        >
+                          {isProcessingBg ? (
+                            <ActivityIndicator size="small" color="#FFFFFF" />
+                          ) : (
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                              {cutoutUri ? (
+                                <RotateCcw size={14} color="#FFFFFF" strokeWidth={2.2} />
+                              ) : (
+                                <Sparkles size={14} color="#FFFFFF" strokeWidth={2.2} />
+                              )}
+                              <Text style={styles.removeBgText}>
+                                {cutoutUri ? 'Try Again' : 'Remove Background'}
+                              </Text>
+                            </View>
+                          )}
+                        </PressableScale>
 
                         <PressableScale
                           onPress={pickFromGallery}
                           scaleTo={0.94}
-                          style={Platform.OS !== 'web' ? { flex: 1 } : undefined}
                         >
                           <View style={styles.changePhotoBtn}>
                             <Text style={styles.changePhotoText}>Change</Text>
@@ -353,7 +388,8 @@ export default function AddItemScreen() {
                           <View style={styles.viewToggleRow}>
                             <Tap
                               onPress={() => setIsCutoutActive(false)}
-                              accessibilityState={{ selected: !isCutoutActive }}
+                              disabled={isPhotoBusy}
+                              accessibilityState={{ selected: !isCutoutActive, disabled: isPhotoBusy }}
                               style={[
                                 styles.viewToggleBtn,
                                 !isCutoutActive && styles.viewToggleBtnActive,
@@ -371,7 +407,8 @@ export default function AddItemScreen() {
 
                             <Tap
                               onPress={() => setIsCutoutActive(true)}
-                              accessibilityState={{ selected: isCutoutActive }}
+                              disabled={isPhotoBusy}
+                              accessibilityState={{ selected: isCutoutActive, disabled: isPhotoBusy }}
                               style={[
                                 styles.viewToggleBtn,
                                 isCutoutActive && styles.viewToggleBtnActive,
@@ -383,35 +420,38 @@ export default function AddItemScreen() {
                                   isCutoutActive && styles.viewToggleTextActive,
                                 ]}
                               >
-                                Cutout PNG
+                                Cut out
                               </Text>
                             </Tap>
                           </View>
 
                           {/* Sensitivity Pills */}
                           <View style={styles.toleranceRow}>
-                            <Text style={styles.toleranceLabel}>Tolerance:</Text>
-                            {[18, 28, 40].map((tol) => (
+                            <Text style={styles.toleranceLabel}>Remove:</Text>
+                            {CUTOUT_STRENGTHS.map(({ key, label }) => (
                               <Tap
-                                key={tol}
-                                onPress={() => handleRemoveBackground(tol)}
-                                accessibilityState={{ selected: bgTolerance === tol }}
+                                key={key}
+                                onPress={() => handleRemoveBackground(key)}
+                                disabled={isPhotoBusy}
+                                accessibilityLabel={`Remove ${label.toLowerCase()} background`}
+                                accessibilityState={{ selected: cutoutStrength === key, disabled: isPhotoBusy }}
                                 style={[
                                   styles.tolBtn,
-                                  bgTolerance === tol && styles.tolBtnActive,
+                                  cutoutStrength === key && styles.tolBtnActive,
                                 ]}
                               >
                                 <Text
                                   style={[
                                     styles.tolText,
-                                    bgTolerance === tol && styles.tolTextActive,
+                                    cutoutStrength === key && styles.tolTextActive,
                                   ]}
                                 >
-                                  {tol === 18 ? 'Light' : tol === 28 ? 'Med' : 'Aggressive'}
+                                  {label}
                                 </Text>
                               </Tap>
                             ))}
                           </View>
+                          <Text style={styles.cutoutHint}>Part of it missing? Try Less. Background left? Try More.</Text>
                         </View>
                       )}
                     </View>
@@ -420,8 +460,15 @@ export default function AddItemScreen() {
                   <View style={styles.emptyPhotoContainer}>
                     <Text style={styles.photoLabel}>Add Garment Photo</Text>
                     <Text style={styles.photoSubLabel}>
-                      After adding it, you can remove a plain background
+                      After adding it, you can remove the background
                     </Text>
+
+                    {isLoadingPhoto && (
+                      <View style={styles.photoBusyRow}>
+                        <ActivityIndicator size="small" color={Colors.accent} />
+                        <Text style={styles.photoBusyText}>Loading photo…</Text>
+                      </View>
+                    )}
 
                     <View style={styles.photoChoiceRow}>
                       <PressableScale
@@ -730,11 +777,25 @@ export default function AddItemScreen() {
 
             {/* Save Button */}
             <FadeSlideIn delay={270} fromY={14}>
-              <PressableScale scaleTo={0.96} onPress={handleSave}>
-                <View style={styles.saveBtn}>
-                  <Text style={styles.saveBtnText}>
-                    {editItem ? 'Save Changes' : 'Save to Wardrobe'}
-                  </Text>
+              <PressableScale
+                scaleTo={0.96}
+                onPress={handleSave}
+                disabled={isPhotoBusy}
+                accessibilityState={{ disabled: isPhotoBusy, busy: isPhotoBusy }}
+              >
+                <View style={[styles.saveBtn, isPhotoBusy && styles.saveBtnDisabled]}>
+                  {isPhotoBusy ? (
+                    <View style={styles.saveBtnBusy}>
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                      <Text style={styles.saveBtnText}>
+                        {isLoadingPhoto ? 'Loading photo…' : 'Removing background…'}
+                      </Text>
+                    </View>
+                  ) : (
+                    <Text style={styles.saveBtnText}>
+                      {editItem ? 'Save Changes' : 'Save to Wardrobe'}
+                    </Text>
+                  )}
                 </View>
               </PressableScale>
             </FadeSlideIn>
@@ -842,6 +903,24 @@ const styles = StyleSheet.create({
     width: 160,
     height: 160,
   },
+  photoBusyOverlay: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(255, 255, 255, 0.85)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  photoBusyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 4,
+  },
+  photoBusyText: {
+    color: Colors.textSecondary,
+    fontSize: FontSize.footnote,
+    fontWeight: '600',
+  },
   cutoutActions: {
     width: '100%',
     gap: 8,
@@ -857,6 +936,9 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  removeBgBtnDisabled: {
+    opacity: 0.6,
   },
   removeBgText: {
     color: '#FFFFFF',
@@ -922,6 +1004,10 @@ const styles = StyleSheet.create({
     color: Colors.textTertiary,
     fontSize: FontSize.caption,
     fontWeight: '600',
+  },
+  cutoutHint: {
+    color: Colors.textTertiary,
+    fontSize: FontSize.caption,
   },
   tolBtn: {
     paddingHorizontal: 6,
@@ -1146,6 +1232,14 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.12,
     shadowRadius: 6,
+  },
+  saveBtnDisabled: {
+    opacity: 0.65,
+  },
+  saveBtnBusy: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   saveBtnText: {
     color: '#FFFFFF',

@@ -8,10 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Hold a piece in Closet for a quick look**: its card stretches into a big one over a dimmed closet, like a chat in Messenger, with its main details and a short menu (Wear, To Laundry or Mark Clean, Pack in Bag, Edit, See Details). You feel a short tap as it opens, on iPhones too in the phone app; Safari doesn't allow it. Tap outside, pull down or press Back to close it (`src/components/GarmentPeek.tsx`).
 - **Links opened inside Messenger, Facebook, Instagram and TikTok suggest Safari or Chrome first**, with a Copy Link button, because a closet started in those apps' own browsers may not show up elsewhere. You can still continue there, and a closet already started there opens as before (`public/site.js`).
 - **Messages lead to what they are about**: tap "Logged…" to open the Wear Log, "Added…" to open the piece, "Packed…" to open the bag, and so on. A second line says where the tap leads (`src/utils/destinations.ts`). Undo stays its own button. While Add Item, Pack Bag or Guided Fit is open, a tap only closes the message.
 - **A simpler top of Closet**: one row holds the Dorm/Home switch, search and filter, with plain tabs below. Clothing types, School uniform and Show all places moved into a Filter card, and filters that are on show as small tags you can remove.
-- **Quick actions at the top of Home**: Get Dressed, Pack Bag and Add Clothes are now three buttons side by side.
+- **Quick actions at the top of Home**: Get Dressed, Pack Bag and Add Clothes are the first thing on the screen, as cards with an icon and a short line. The "Heading out?" card is gone, since Pack Bag does the same.
 - **Real photos for the sample clothes**: 41 cut-out photos from Unsplash and Pexels replace the drawings, and names, colors and brands now match them. They are part of the app, so they work offline. Untouched samples in an existing closet switch over by themselves; renamed or changed ones stay as they were. Underwear and socks keep their badges.
 - **Back works like in an app**: it closes the open garment, dialog or task first, steps back through Guided Fit, then goes to Home, then leaves. Before, one press left DormDrobe from anywhere (`src/utils/backLayers.ts`).
 - **One kind of sheet** (`src/components/Sheet.tsx`): a garment, Add Item, Pack Bag, Unpack, Wear Again and Save to Lookbook all open the same way and close by pulling down anywhere on their top area, not only the small handle.
@@ -24,7 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Several tabs at once are safe**: tabs pick up each other's changes, and an outdated tab can no longer overwrite newer data.
 - **Undo for a deleted garment also restores its place in saved outfits.**
 - **Shared `ScreenHeader`** (`src/components/ScreenHeader.tsx`): one title / subtitle / trailing-actions / switch-row layout used by Home, Closet, Outfits and Settings, so the tabs line up. It shows a hairline once content scrolls under it.
-- **Place wash and icon tile**: Home, Closet and Outfits headers get a soft wash of the current place's color (indigo for the dorm, ochre for home) that cross-fades when you switch, and Home and Outfits add a place icon tile beside the title. Settings stays neutral.
+- **Place icon tile**: Home, Closet and Outfits show the current place's icon beside the title, in blue for the dorm and ochre for home. The background is the same plain linen on every tab.
 - **Installable, native-feeling PWA shell** (`public/index.html`, `public/manifest.webmanifest`): edge-to-edge safe areas (`viewport-fit=cover`), iOS/Android home-screen tags, a DormDrobe home-screen icon made from the brand mark (`public/icons/`), a linen status bar instead of a black one, and a launch screen that shows right away and fades out once the closet has loaded.
 - **Works offline**: a service worker (`public/sw.js`) caches the app so it opens instantly and without a connection. Wardrobe data still lives only on the device.
 - **Haptic feedback** (`src/utils/haptics.ts`, Android only; iOS browsers don't allow it): ticks on tab switches, the Dorm/Home switch, status and location chips, Wear / status buttons, toasts, confirm dialogs, and swipe-to-close.
@@ -38,6 +39,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Laundry batch actions on the Worn & Laundry zone: **Worn → Laundry** and **Wash all → Clean**.
 
 ### Changed
+- **Fit Gen shows the whole outfit on one screen** (`src/components/FitBoard.tsx`), laid out like other closet apps so it feels familiar. Before, each piece sat in its own box and the shoes were hidden behind the buttons. The next clothes peek in from both sides and follow your finger, a pin beside each piece keeps it when shuffling, and tapping a piece shows every choice. Roll is now called Shuffle. **Add** replaces 2P to 6P, and a jacket has its own spot, so a hoodie no longer takes the shirt's place. An empty spot says why and what you can do. The X goes back to the choice between Guided Fit and Fit Gen.
+- **Removing a photo's background works much better, and also in Expo Go**: pale clothes on pale backdrops, shadows, bed sheets, wood and tiles no longer leave holes or leftovers, and edges are smooth. If part of a piece goes missing, tap Less; if some background stays, tap More. It still happens on your device, without AI or internet (`src/utils/cutout.ts`). Phones run it in a hidden page, which adds `react-native-webview`.
 - **Welcome, the help pages and Guided Fit match the rest of the app**: linen, ink and white cards instead of green or plain white with cool grays. Welcome says photos stay "on this device", and Get Started sits near the thumb.
 - **Restoring a backup asks in DormDrobe's own dialog**, which names the file, instead of the browser's pop-up.
 - **Add Item and Pack Bag cover the tab bar** as full-height sheets (`RootNavigator`, `PackBagScreen`), so you can't switch tabs with a half-filled form behind you.
@@ -46,11 +49,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **No more drawn iPhone**: tablets and phones turned sideways now use the whole screen, and computers show the app as a plain centered column (`AppShell` replaces `DeviceFrame`).
 
 ### Fixed
+- **Add Item waits for a selected photo before saving**: Save is disabled with a loading indicator while a photo is being prepared or having its background removed, a newer photo isn't replaced by an older unfinished load, and controls recover cleanly if a photo fails to open (`src/screens/AddItemScreen.tsx`).
+- **Pulling down the Closet quick look slides it back into its card** instead of snapping shut, while keeping reduced-motion closes immediate (`src/components/GarmentPeek.tsx`).
+- **Quick look on narrow sideways screens** checks whether the preview and menu fit side by side and stacks them vertically with scrolling when they don't, so neither extends past the screen edges (`src/components/GarmentPeek.tsx`).
+- **Fit Gen keeps a pinned jacket in its Jacket slot** when only outerwear is available for the upper body, without shuffling it into Top or duplicating pieces (`src/components/FitBoard.tsx`).
+- **Worn → Laundry looks like the button beside it**: solid blue with white words, instead of blue words on orange.
+- **Bigger cards in Closet**: a larger picture and name make each piece easier to see. Pack Bag keeps the small ones.
+- **Even spacing in Settings**: the title lines up with the cards, headings and notes line up with the text in the rows, two-line rows have more room, and groups are further apart. The tab bar also sits a little lower, and messages and the Fit Gen buttons follow it (`src/utils/tabBar.ts`).
+- **Sheets stay still when the keyboard opens**: a sheet you type in is now tall from the start and hangs from the top, so the keyboard covers its empty lower part. Before, the keyboard pushed and resized the sheet while it was still sliding in.
+- **Sheets can be pulled down in Expo Go**: a garment, the Closet filter, renaming a place and the other small sheets ignored the finger there unless it started on a button. `tests/native.mjs` now replays touches the way phones handle them.
 - **Guided Fit only says "clean & ready" when it's true**: laundry, misplaced and away pieces are now counted and labeled as what they are.
 - **A saved outfit whose clothes were all deleted can't be worn**: Wear This is off and the card says why. If some pieces are left, only those are logged.
-- **Home's three buttons show their full names** on phones 360 wide, where they read "Get Dress…" and "Pack B…".
 - **A saved outfit with a misplaced piece says so** in the Lookbook, instead of "Ready".
-- **A renamed bag goes by its new name** on Home, in Pack Bag and in its messages, instead of "Transit Bag".
+- **A renamed bag goes by its new name** in Pack Bag and its messages, instead of "Transit Bag".
 - **The Privacy Policy and Terms describe where the closet is kept** in a browser, the installed app and Expo Go, not only "this browser".
 - **The README matches the app again**, and the picture shown with shared links has the current look.
 - **Privacy and the footer in Settings read cleanly**: the long paragraph under Privacy is now a short line in each row, Turn On looks like a button, Expo Go no longer shows an empty Privacy section, and the footer is centered in short lines.
