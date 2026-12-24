@@ -354,6 +354,77 @@ await run('sheets', {
     await row(/^Dorm.*Batangas Dorm/).waitFor()
   },
 
+  async 'Guided Fit only calls an outfit clean & ready when it is'({open: start}) {
+    const app = await (await start()).seed({
+      clothing: [
+        item('1', 'Shirt'), item('2', 'Jeans', {category: 'bottoms'}),
+        item('3', 'Bag Tee', {location: 'in_transit_bag'}), item('4', 'Wet Jeans', {category: 'bottoms', status: 'in_laundry'}),
+        item('5', 'Worn Tee', {status: 'worn', wearCount: 1}), item('6', 'Home Jeans', {category: 'bottoms', location: 'calamba_home'}),
+        item('7', 'Lost Cap', {category: 'accessories', status: 'misplaced'}),
+      ],
+      saved_outfits: [
+        outfit('Clean', {topId: '1', bottomId: '2'}), outfit('Packed', {topId: '3', bottomId: '2'}),
+        outfit('Wet', {topId: '1', bottomId: '4'}), outfit('Mixed', {topId: '5', bottomId: '6', accessoriesId: '7'}),
+        outfit('Worn', {topId: '5', bottomId: '2'}),
+      ],
+      wear_history: [],
+    })
+    const {page} = app
+    const shown = text => page.getByText(text).filter({visible: true})
+    const names = ['Clean', 'Packed', 'Wet', 'Mixed', 'Worn']
+    const recap = async name => {
+      await app.tab('Outfits'); await page.getByRole('tab', {name: /^Lookbook/}).click(); await settle(app)
+      await page.getByRole('button', {name: 'Review / Swap'}).nth(names.indexOf(name)).click()
+      await shown('Here is your outfit today.').waitFor(); await settle(app)
+    }
+    const says = {
+      Clean: ['All 2 pieces are clean & ready', 'White · Clean'],
+      Packed: ['All 2 pieces are clean & ready', 'White · Clean'],
+      Wet: ["1 piece isn't available right now (tap to swap)", 'White · In Laundry'],
+      Mixed: ["2 pieces aren't available, 1 re-worn (tap to swap)", 'White · Clean · At Calamba Home', 'White · Misplaced'],
+      Worn: ['Includes 1 re-worn piece (tap to swap)', 'White · Worn · 1x → 2x'],
+    }
+    for (const name of names) {
+      await recap(name)
+      for (const text of says[name]) {
+        assert.ok(await page.getByText(text, {exact: true}).filter({visible: true}).count(), `${name} should say: ${text}`)
+      }
+      if (!says[name][0].startsWith('All')) assert.equal(await shown(/clean & ready/).count(), 0, `${name} is not clean & ready`)
+      await app.reload()
+    }
+  },
+
+  async 'a saved outfit only logs clothes that still exist'({open: start}) {
+    const app = await (await start()).seed({
+      clothing: [item('1', 'Shirt'), item('2', 'Jeans', {category: 'bottoms'})],
+      saved_outfits: [
+        outfit('Emptied'), outfit('Leftovers', {topId: 'gone', bottomId: 'gone too'}),
+        outfit('Partly', {topId: '1', bottomId: 'gone', shoesId: ''}),
+      ],
+      wear_history: [],
+    })
+    const {page} = app
+    const history = async () => JSON.parse(await db.get(page, 'wear_history') ?? '[]')
+    const wear = page.getByRole('button', {name: 'Wear This'})
+    await app.tab('Outfits'); await page.getByRole('tab', {name: /^Lookbook/}).click(); await settle(app)
+    assert.equal(await page.getByText(/^These clothes are no longer in your closet/).count(), 2)
+    for (const i of [0, 1]) {
+      assert.equal(await wear.nth(i).getAttribute('aria-disabled'), 'true')
+      await wear.nth(i).click({force: true}); await settle(app, 600)
+      assert.equal(await page.getByRole('status').count(), 0, 'nothing is logged')
+      assert.deepEqual(await history(), [])
+    }
+
+    assert.notEqual(await wear.nth(2).getAttribute('aria-disabled'), 'true')
+    await wear.nth(2).click(); await page.getByText('Logged "Partly" as worn').waitFor(); await settle(app, 600)
+    assert.deepEqual((await history()).map(log => log.itemIds), [['1']])
+
+    // The emptied one can still be rebuilt from the first step.
+    await page.getByRole('button', {name: 'Review / Swap'}).first().click()
+    await page.getByText('"Emptied" has no pieces left, so pick new ones').waitFor()
+    await page.getByText('What will you wear today?').waitFor()
+  },
+
   async 'only the first Guided Fit step takes its time'({open: start}) {
     const app = await (await start()).start()
     await app.tab('Outfits')

@@ -46,6 +46,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **No more drawn iPhone**: tablets and phones turned sideways now use the whole screen, and computers show the app as a plain centered column (`AppShell` replaces `DeviceFrame`).
 
 ### Fixed
+- **Guided Fit only says "clean & ready" when it's true**: laundry, misplaced and away pieces are now counted and labeled as what they are.
+- **A saved outfit whose clothes were all deleted can't be worn**: Wear This is off and the card says why. If some pieces are left, only those are logged.
+- **A renamed bag goes by its new name** on Home, in Pack Bag and in its messages, instead of "Transit Bag".
+- **The Privacy Policy and Terms describe where the closet is kept** in a browser, the installed app and Expo Go, not only "this browser".
+- **The README matches the app again**, and the picture shown with shared links has the current look.
 - **Privacy and the footer in Settings read cleanly**: the long paragraph under Privacy is now a short line in each row, Turn On looks like a button, Expo Go no longer shows an empty Privacy section, and the footer is centered in short lines.
 - **Cards slide down from anywhere**, not only by their top area, and a short card like the place name one no longer needs a longer pull than the screen has room for.
 - **No more ringing buzz in Expo Go**: iPhones played a long phone-call vibration for every tap. The short ticks in Android browsers and the installed app are unchanged.

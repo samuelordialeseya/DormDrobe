@@ -177,7 +177,8 @@ interface RewearRequest {
  * - Any piece already Worn → re-wear prompt.
  * - Otherwise `onConfirm` runs straight away, no prompt.
  *
- * Render `rewearModal` once in the calling component.
+ * Render `rewearModal` once in the calling component. `unavailableReason` says why a piece
+ * can't be worn here, or null when it can.
  */
 export function useRewearPrompt() {
   const { batchSetStatusByIds, currentLocation, getLocationLabel } = useWardrobe();
@@ -277,7 +278,7 @@ export function useRewearPrompt() {
     />
   );
 
-  return { requestWear, rewearModal };
+  return { requestWear, rewearModal, unavailableReason };
 }
 
 function uniqueById(list: ClothingItem[]): ClothingItem[] {
