@@ -1142,7 +1142,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
-    paddingHorizontal: 9,
+    paddingHorizontal: 5, // buttons share the spare width, so this only shows at 360 wide
     borderRadius: Radii.pill,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,

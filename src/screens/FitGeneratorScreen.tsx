@@ -446,6 +446,9 @@ export default function FitGeneratorScreen() {
     if (outfitItems.length < outfitItemIds.length) {
       return { status: 'missing', label: '1+ Piece Removed', color: Colors.statusMisplaced };
     }
+    if (outfitItems.some((i) => i?.status === 'misplaced')) {
+      return { status: 'misplaced', label: 'Piece Misplaced', color: Colors.statusMisplaced };
+    }
     const inLaundry = outfitItems.some((i) => i?.status === 'in_laundry' || i?.status === 'drying');
     if (inLaundry) {
       return { status: 'laundry', label: 'Piece in Laundry', color: Colors.statusLaundry };

@@ -48,6 +48,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - **Guided Fit only says "clean & ready" when it's true**: laundry, misplaced and away pieces are now counted and labeled as what they are.
 - **A saved outfit whose clothes were all deleted can't be worn**: Wear This is off and the card says why. If some pieces are left, only those are logged.
+- **Home's three buttons show their full names** on phones 360 wide, where they read "Get Dress…" and "Pack B…".
+- **A saved outfit with a misplaced piece says so** in the Lookbook, instead of "Ready".
 - **A renamed bag goes by its new name** on Home, in Pack Bag and in its messages, instead of "Transit Bag".
 - **The Privacy Policy and Terms describe where the closet is kept** in a browser, the installed app and Expo Go, not only "this browser".
 - **The README matches the app again**, and the picture shown with shared links has the current look.

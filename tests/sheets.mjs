@@ -425,6 +425,26 @@ await run('sheets', {
     await page.getByText('What will you wear today?').waitFor()
   },
 
+  async 'a saved outfit with a misplaced piece is not ready'({open: start}) {
+    const app = await (await start()).seed({
+      clothing: [item('1', 'Shirt'), item('2', 'Jeans', {category: 'bottoms'}), item('3', 'Lost Jeans', {category: 'bottoms', status: 'misplaced'})],
+      saved_outfits: [outfit('Lost', {topId: '1', bottomId: '3'}), outfit('Fine', {topId: '1', bottomId: '2'})],
+    })
+    const {page} = app
+    await app.tab('Outfits'); await page.getByRole('tab', {name: /^Lookbook/}).click(); await settle(app)
+    assert.deepEqual(await page.getByText(/^(Piece Misplaced|Ready at .*)$/).allInnerTexts(), ['Piece Misplaced', 'Ready at Batangas Dorm'])
+  },
+
+  async 'the buttons on Home show their full names on any phone'({open: start}) {
+    const app = await (await start()).start()
+    for (const width of [320, 344, 360, 375, 390]) {
+      await app.page.setViewportSize({width, height: 640}); await settle(app)
+      for (const label of ['Get Dressed', 'Pack Bag', 'Add Clothes']) {
+        assert.ok(await app.text(label).evaluate(el => el.scrollWidth <= el.clientWidth), `${label} is cut off at ${width}`)
+      }
+    }
+  },
+
   async 'only the first Guided Fit step takes its time'({open: start}) {
     const app = await (await start()).start()
     await app.tab('Outfits')
