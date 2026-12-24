@@ -36,6 +36,8 @@ try {
     const [chooser] = await Promise.all([page.waitForEvent('filechooser'),click('Restore from Backup')])
     await chooser.setFiles({name:'test.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))})
     await answer('Restore')
+    // It closes as the result is shown. Until then, an earlier result may still be up.
+    await page.getByRole('alertdialog').waitFor({state:'detached'})
     await page.getByText(success?/Restored \d+ garments?/:/Restore failed/).last().waitFor()
   }
   const response = await page.goto(base)

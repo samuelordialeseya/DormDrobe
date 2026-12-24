@@ -101,6 +101,8 @@ export function drive(page, origin) {
     async restore(data) {
       await app.pickBackup(data)
       await app.answer('Restore')
+      // It closes as the result is shown. Until then, an earlier result may still be up.
+      await page.getByRole('alertdialog').waitFor({state: 'detached'})
       const message = page.getByText(/^(Restored \d+ garments?|Restore failed)/).last()
       await message.waitFor()
       return message.innerText()
